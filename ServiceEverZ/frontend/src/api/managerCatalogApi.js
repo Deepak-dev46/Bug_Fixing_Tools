@@ -35,3 +35,15 @@ export const createItem = (body) =>
 // automatically via the interceptor. The controller checks X-User-Role = ITSM_MANAGER.
 export const toggleServiceActive = (id) =>
   authAxios.patch(`/api/service-catalog/services/${id}/toggle-active`);
+
+// ─── Manager: Toggle Service Type Active/Inactive ────────────────────────────
+export const toggleTypeActive = (id) =>
+  authAxios.patch(`/api/service-catalog/serviceTypes/${id}/toggle-active`);
+
+// ─── Manager: Toggle Category Active/Inactive ────────────────────────────────
+export const toggleCategoryActive = (id) =>
+  authAxios.patch(`/api/service-catalog/categories/${id}/toggle-active`);
+
+// ─── Manager: Toggle Subcategory Active/Inactive ─────────────────────────────
+export const toggleSubcategoryActive = (id) =>
+  authAxios.patch(`/api/service-catalog/subcategories/${id}/toggle-active`);

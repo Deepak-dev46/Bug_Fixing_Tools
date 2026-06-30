@@ -18,6 +18,9 @@ public class Category {
     @JoinColumn(name = "service_type_id", nullable = false)
     private ServiceType serviceType;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     @Column
     private LocalDateTime createdAt;
 
@@ -34,6 +37,9 @@ public class Category {
     public void setServiceType(ServiceType serviceType) { this.serviceType = serviceType; }
 
     public Long getServiceTypeId() { return serviceType != null ? serviceType.getId() : null; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

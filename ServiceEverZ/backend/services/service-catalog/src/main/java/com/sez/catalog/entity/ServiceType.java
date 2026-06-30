@@ -14,6 +14,9 @@ public class ServiceType {
     @Column(unique = true, nullable = false, length = 100)
     private String name;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     @Column
     private LocalDateTime createdAt;
 
@@ -25,6 +28,9 @@ public class ServiceType {
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
