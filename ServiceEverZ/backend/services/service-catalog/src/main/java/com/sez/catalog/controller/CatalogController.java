@@ -19,8 +19,9 @@ public class CatalogController {
 
     // ── Service Types ──────────────────────────────────────────────
     @GetMapping("/serviceTypes")
-    public ResponseEntity<List<CatalogDtos.ServiceTypeResponse>> getAllTypes() {
-        return ResponseEntity.ok(catalogService.getAllTypes());
+    public ResponseEntity<List<CatalogDtos.ServiceTypeResponse>> getAllTypes(
+            @RequestParam(defaultValue = "false") boolean activeOnly) {
+        return ResponseEntity.ok(catalogService.getAllTypes(activeOnly));
     }
 
     @PostMapping("/serviceTypes")
@@ -35,6 +36,15 @@ public class CatalogController {
         return ResponseEntity.ok(catalogService.updateType(id, req));
     }
 
+    /**
+     * PATCH /serviceTypes/{id}/toggle-active
+     * ITSM Manager toggles a Service Type between active and inactive.
+     */
+    @PatchMapping("/serviceTypes/{id}/toggle-active")
+    public ResponseEntity<CatalogDtos.ServiceTypeResponse> toggleTypeActive(@PathVariable Long id) {
+        return ResponseEntity.ok(catalogService.toggleTypeActive(id));
+    }
+
     @DeleteMapping("/serviceTypes/{id}")
     public ResponseEntity<Void> deleteType(@PathVariable Long id) {
         catalogService.deleteType(id);
@@ -44,11 +54,12 @@ public class CatalogController {
     // ── Categories ──────────────────────────────────────────────
     @GetMapping("/categories")
     public ResponseEntity<List<CatalogDtos.CategoryResponse>> getCategories(
-            @RequestParam(required = false) Long serviceTypeId) {
+            @RequestParam(required = false) Long serviceTypeId,
+            @RequestParam(defaultValue = "false") boolean activeOnly) {
         if (serviceTypeId != null) {
-            return ResponseEntity.ok(catalogService.getCategoriesByType(serviceTypeId));
+            return ResponseEntity.ok(catalogService.getCategoriesByType(serviceTypeId, activeOnly));
         }
-        return ResponseEntity.ok(catalogService.getAllCategories());
+        return ResponseEntity.ok(catalogService.getAllCategories(activeOnly));
     }
 
     @PostMapping("/categories")
@@ -63,6 +74,15 @@ public class CatalogController {
         return ResponseEntity.ok(catalogService.updateCategory(id, req));
     }
 
+    /**
+     * PATCH /categories/{id}/toggle-active
+     * ITSM Manager toggles a Category between active and inactive.
+     */
+    @PatchMapping("/categories/{id}/toggle-active")
+    public ResponseEntity<CatalogDtos.CategoryResponse> toggleCategoryActive(@PathVariable Long id) {
+        return ResponseEntity.ok(catalogService.toggleCategoryActive(id));
+    }
+
     @DeleteMapping("/categories/{id}")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id) {
         catalogService.deleteCategory(id);
@@ -72,8 +92,9 @@ public class CatalogController {
     // ── Subcategories ──────────────────────────────────────────────
     @GetMapping("/subcategories")
     public ResponseEntity<List<CatalogDtos.SubcategoryResponse>> getSubcategories(
-            @RequestParam(required = false) Long categoryId) {
-        return ResponseEntity.ok(catalogService.getSubcategoriesByCategory(categoryId));
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(defaultValue = "false") boolean activeOnly) {
+        return ResponseEntity.ok(catalogService.getSubcategoriesByCategory(categoryId, activeOnly));
     }
 
     @PostMapping("/subcategories")
@@ -86,6 +107,15 @@ public class CatalogController {
     public ResponseEntity<CatalogDtos.SubcategoryResponse> updateSubcategory(
             @PathVariable Long id, @RequestBody CatalogDtos.SubcategoryRequest req) {
         return ResponseEntity.ok(catalogService.updateSubcategory(id, req));
+    }
+
+    /**
+     * PATCH /subcategories/{id}/toggle-active
+     * ITSM Manager toggles a Subcategory between active and inactive.
+     */
+    @PatchMapping("/subcategories/{id}/toggle-active")
+    public ResponseEntity<CatalogDtos.SubcategoryResponse> toggleSubcategoryActive(@PathVariable Long id) {
+        return ResponseEntity.ok(catalogService.toggleSubcategoryActive(id));
     }
 
     @DeleteMapping("/subcategories/{id}")

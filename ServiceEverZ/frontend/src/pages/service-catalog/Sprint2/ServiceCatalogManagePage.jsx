@@ -33,7 +33,12 @@ import {
 
 // FIX: toggleServiceActive moved to managerCatalogApi so authAxios sends
 // JWT + X-User-Role header automatically (required by the backend controller).
-import { toggleServiceActive } from '../../../api/managerCatalogApi';
+import {
+  toggleServiceActive,
+  toggleTypeActive,
+  toggleCategoryActive,
+  toggleSubcategoryActive,
+} from '../../../api/managerCatalogApi';
 
 import PageHeader from '../../../components/common/PageHeader';
 
@@ -294,7 +299,7 @@ function getColumns(kind, typeMap, catMap, subMap, categories) {
     return [
       { id: 'id',     label: 'ID',     render: r => <Typography sx={{ fontFamily: 'monospace', fontSize: '0.72rem', color: TEXT_MUTED }}>{r.id}</Typography> },
       { id: 'name',   label: 'Name',   render: r => r.name },
-      { id: 'status', label: 'Status', render: () => <StatusChip /> },
+      { id: 'status', label: 'Status', render: r => <StatusChip active={r.active} /> },
     ];
   }
   if (kind === 'category') {
@@ -302,7 +307,7 @@ function getColumns(kind, typeMap, catMap, subMap, categories) {
       { id: 'id',          label: 'ID',           render: r => <Typography sx={{ fontFamily: 'monospace', fontSize: '0.72rem', color: TEXT_MUTED }}>{r.id}</Typography> },
       { id: 'name',        label: 'Name',         render: r => r.name },
       { id: 'serviceType', label: 'Service Type', render: r => typeMap[r.serviceTypeId] ?? '—' },
-      { id: 'status',      label: 'Status',       render: () => <StatusChip /> },
+      { id: 'status',      label: 'Status',       render: r => <StatusChip active={r.active} /> },
     ];
   }
   if (kind === 'subcategory') {
@@ -311,7 +316,7 @@ function getColumns(kind, typeMap, catMap, subMap, categories) {
       { id: 'name',        label: 'Name',         render: r => r.name },
       { id: 'serviceType', label: 'Service Type', render: r => { const cat = (categories || []).find(c => c.id === r.categoryId); return typeMap[cat?.serviceTypeId] ?? '—'; } },
       { id: 'category',    label: 'Category',     render: r => catMap[r.categoryId] ?? '—' },
-      { id: 'status',      label: 'Status',       render: () => <StatusChip /> },
+      { id: 'status',      label: 'Status',       render: r => <StatusChip active={r.active} /> },
     ];
   }
   if (kind === 'item') {
@@ -732,29 +737,27 @@ function RightPanel({
                           <EditIcon sx={{ fontSize: 14 }} />
                         </IconButton>
                       </Tooltip>
-                      {activeKey === 'item' && (
-                        <Tooltip title={row.active !== false ? 'Deactivate (hide from end users)' : 'Activate (show to end users)'} arrow>
-                          <IconButton
-                            size="small"
-                            onClick={() => onToggleActive(row)}
-                            sx={{
-                              p: 0.7,
-                              borderRadius: '7px',
-                              color: row.active !== false ? '#16A34A' : TEXT_MUTED,
-                              '&:hover': {
-                                bgcolor: row.active !== false ? '#DCFCE7' : NAVY_LIGHT,
-                                color:   row.active !== false ? '#15803D' : NAVY,
-                              },
-                              transition: 'all 0.12s',
-                            }}
-                          >
-                            {row.active !== false
-                              ? <ToggleOnIcon  sx={{ fontSize: 18 }} />
-                              : <ToggleOffIcon sx={{ fontSize: 18 }} />
-                            }
-                          </IconButton>
-                        </Tooltip>
-                      )}
+                      <Tooltip title={row.active !== false ? 'Deactivate (hide from end users)' : 'Activate (show to end users)'} arrow>
+                        <IconButton
+                          size="small"
+                          onClick={() => onToggleActive(row)}
+                          sx={{
+                            p: 0.7,
+                            borderRadius: '7px',
+                            color: row.active !== false ? '#16A34A' : TEXT_MUTED,
+                            '&:hover': {
+                              bgcolor: row.active !== false ? '#DCFCE7' : NAVY_LIGHT,
+                              color:   row.active !== false ? '#15803D' : NAVY,
+                            },
+                            transition: 'all 0.12s',
+                          }}
+                        >
+                          {row.active !== false
+                            ? <ToggleOnIcon  sx={{ fontSize: 18 }} />
+                            : <ToggleOffIcon sx={{ fontSize: 18 }} />
+                          }
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Delete" arrow>
                         <IconButton
                           size="small"
@@ -1038,7 +1041,11 @@ export default function ServiceCatalogManagePage() {
 
   const handleToggleActive = async (row) => {
     try {
-      await toggleServiceActive(row.id);
+      if (activeKey === 'type')        await toggleTypeActive(row.id);
+      else if (activeKey === 'category')    await toggleCategoryActive(row.id);
+      else if (activeKey === 'subcategory') await toggleSubcategoryActive(row.id);
+      else if (activeKey === 'item')        await toggleServiceActive(row.id);
+
       const action = row.active !== false ? 'deactivated' : 'activated';
       setTimeout(() => toast.success(`"${row.name}" ${action} successfully.`), 150);
       loadAll();

@@ -8,6 +8,8 @@ import java.util.List;
 public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     List<Category> findByServiceType_Id(Long serviceTypeId);
+    List<Category> findByServiceType_IdAndActiveTrue(Long serviceTypeId);
+    List<Category> findByActiveTrue();
     boolean existsByServiceType_Id(Long serviceTypeId);
     boolean existsByNameAndServiceType_Id(String name, Long serviceTypeId);
 }

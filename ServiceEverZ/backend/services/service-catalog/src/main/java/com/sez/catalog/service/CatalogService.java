@@ -41,18 +41,35 @@ public class CatalogService {
 
     // ── Service Types ──────────────────────────────────────────────
     public List<CatalogDtos.ServiceTypeResponse> getAllTypes() {
-        return typeRepo.findAll().stream().map(this::toTypeResponse).collect(Collectors.toList());
+        return getAllTypes(false);
+    }
+
+    public List<CatalogDtos.ServiceTypeResponse> getAllTypes(boolean activeOnly) {
+        List<ServiceType> types = activeOnly ? typeRepo.findByActiveTrue() : typeRepo.findAll();
+        return types.stream().map(this::toTypeResponse).collect(Collectors.toList());
     }
 
     public CatalogDtos.ServiceTypeResponse createType(CatalogDtos.ServiceTypeRequest req) {
         ServiceType t = new ServiceType();
         t.setName(req.getName());
+        t.setActive(true);
         return toTypeResponse(typeRepo.save(t));
     }
 
     public CatalogDtos.ServiceTypeResponse updateType(Long id, CatalogDtos.ServiceTypeRequest req) {
         ServiceType t = typeRepo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
         t.setName(req.getName());
+        return toTypeResponse(typeRepo.save(t));
+    }
+
+    /**
+     * Toggle active/inactive status of a Service Type.
+     * Only ITSM Manager should call this (enforced at gateway/controller level).
+     */
+    @Transactional
+    public CatalogDtos.ServiceTypeResponse toggleTypeActive(Long id) {
+        ServiceType t = typeRepo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
+        t.setActive(!t.isActive());
         return toTypeResponse(typeRepo.save(t));
     }
 
@@ -68,11 +85,23 @@ public class CatalogService {
 
     // ── Categories ──────────────────────────────────────────────
     public List<CatalogDtos.CategoryResponse> getAllCategories() {
-        return catRepo.findAll().stream().map(this::toCatResponse).collect(Collectors.toList());
+        return getAllCategories(false);
+    }
+
+    public List<CatalogDtos.CategoryResponse> getAllCategories(boolean activeOnly) {
+        List<Category> cats = activeOnly ? catRepo.findByActiveTrue() : catRepo.findAll();
+        return cats.stream().map(this::toCatResponse).collect(Collectors.toList());
     }
 
     public List<CatalogDtos.CategoryResponse> getCategoriesByType(Long typeId) {
-        return catRepo.findByServiceType_Id(typeId).stream().map(this::toCatResponse).collect(Collectors.toList());
+        return getCategoriesByType(typeId, false);
+    }
+
+    public List<CatalogDtos.CategoryResponse> getCategoriesByType(Long typeId, boolean activeOnly) {
+        List<Category> cats = activeOnly
+                ? catRepo.findByServiceType_IdAndActiveTrue(typeId)
+                : catRepo.findByServiceType_Id(typeId);
+        return cats.stream().map(this::toCatResponse).collect(Collectors.toList());
     }
 
     public CatalogDtos.CategoryResponse createCategory(CatalogDtos.CategoryRequest req) {
@@ -81,6 +110,7 @@ public class CatalogService {
         Category c = new Category();
         c.setName(req.getName());
         c.setServiceType(type);
+        c.setActive(true);
         return toCatResponse(catRepo.save(c));
     }
 
@@ -95,13 +125,31 @@ public class CatalogService {
         return toCatResponse(catRepo.save(c));
     }
 
+    /**
+     * Toggle active/inactive status of a Category.
+     * Only ITSM Manager should call this (enforced at gateway/controller level).
+     */
+    @Transactional
+    public CatalogDtos.CategoryResponse toggleCategoryActive(Long id) {
+        Category c = catRepo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
+        c.setActive(!c.isActive());
+        return toCatResponse(catRepo.save(c));
+    }
+
     public void deleteCategory(Long id) {
         catRepo.deleteById(id);
     }
 
     // ── Subcategories ──────────────────────────────────────────────
     public List<CatalogDtos.SubcategoryResponse> getSubcategoriesByCategory(Long catId) {
-        return subRepo.findByCategory_Id(catId).stream().map(this::toSubResponse).collect(Collectors.toList());
+        return getSubcategoriesByCategory(catId, false);
+    }
+
+    public List<CatalogDtos.SubcategoryResponse> getSubcategoriesByCategory(Long catId, boolean activeOnly) {
+        List<Subcategory> subs = activeOnly
+                ? subRepo.findByCategory_IdAndActiveTrue(catId)
+                : subRepo.findByCategory_Id(catId);
+        return subs.stream().map(this::toSubResponse).collect(Collectors.toList());
     }
 
     public CatalogDtos.SubcategoryResponse createSubcategory(CatalogDtos.SubcategoryRequest req) {
@@ -110,6 +158,7 @@ public class CatalogService {
         Subcategory s = new Subcategory();
         s.setName(req.getName());
         s.setCategory(cat);
+        s.setActive(true);
         return toSubResponse(subRepo.save(s));
     }
 
@@ -121,6 +170,17 @@ public class CatalogService {
                     .orElseThrow(() -> new RuntimeException("Category not found"));
             s.setCategory(cat);
         }
+        return toSubResponse(subRepo.save(s));
+    }
+
+    /**
+     * Toggle active/inactive status of a Subcategory.
+     * Only ITSM Manager should call this (enforced at gateway/controller level).
+     */
+    @Transactional
+    public CatalogDtos.SubcategoryResponse toggleSubcategoryActive(Long id) {
+        Subcategory s = subRepo.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
+        s.setActive(!s.isActive());
         return toSubResponse(subRepo.save(s));
     }
 
@@ -256,16 +316,19 @@ public class CatalogService {
             CatalogDtos.CatalogTreeNode node = new CatalogDtos.CatalogTreeNode();
             node.setId(type.getId());
             node.setName(type.getName());
+            node.setActive(type.isActive());
 
             List<CatalogDtos.CategoryTreeNode> catNodes = catRepo.findByServiceType_Id(type.getId()).stream().map(cat -> {
                 CatalogDtos.CategoryTreeNode catNode = new CatalogDtos.CategoryTreeNode();
                 catNode.setId(cat.getId());
                 catNode.setName(cat.getName());
+                catNode.setActive(cat.isActive());
 
                 List<CatalogDtos.SubcategoryTreeNode> subNodes = subRepo.findByCategory_Id(cat.getId()).stream().map(sub -> {
                     CatalogDtos.SubcategoryTreeNode subNode = new CatalogDtos.SubcategoryTreeNode();
                     subNode.setId(sub.getId());
                     subNode.setName(sub.getName());
+                    subNode.setActive(sub.isActive());
                     // Manager tree shows ALL items including inactive
                     subNode.setItems(itemRepo.findBySubcategory_Id(sub.getId()).stream()
                             .map(this::toItemResponse).collect(Collectors.toList()));
@@ -286,6 +349,7 @@ public class CatalogService {
         CatalogDtos.ServiceTypeResponse r = new CatalogDtos.ServiceTypeResponse();
         r.setId(t.getId());
         r.setName(t.getName());
+        r.setActive(t.isActive());
         return r;
     }
 
@@ -294,6 +358,7 @@ public class CatalogService {
         r.setId(c.getId());
         r.setName(c.getName());
         r.setServiceTypeId(c.getServiceTypeId());
+        r.setActive(c.isActive());
         return r;
     }
 
@@ -302,6 +367,7 @@ public class CatalogService {
         r.setId(s.getId());
         r.setName(s.getName());
         r.setCategoryId(s.getCategoryId());
+        r.setActive(s.isActive());
         return r;
     }
 

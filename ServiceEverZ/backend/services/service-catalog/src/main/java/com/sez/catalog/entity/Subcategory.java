@@ -18,6 +18,9 @@ public class Subcategory {
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     @Column
     private LocalDateTime createdAt;
 
@@ -36,6 +39,9 @@ public class Subcategory {
     public void setCategory(Category category) { this.category = category; }
 
     public Long getCategoryId() { return category != null ? category.getId() : null; }
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
