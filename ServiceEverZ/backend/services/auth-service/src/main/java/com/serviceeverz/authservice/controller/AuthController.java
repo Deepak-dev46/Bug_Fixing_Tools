@@ -18,6 +18,11 @@ public class AuthController {
         this.authService = authService;
         this.forgotPasswordService = forgotPasswordService;
     }
+    
+    @PostMapping("/logoutStatus")
+    public ResponseEntity<String> logoutStatus(@RequestBody UserDetailDto dto){
+    	return ResponseEntity.ok(authService.logoutStatus(dto));
+    }
  
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {
