@@ -20,12 +20,15 @@ export default function ResolutionAckSection({
   const [loading,      setLoading]      = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const [error,        setError]        = useState('');
+  const [ackMessage,   setAckMessage]   = useState('');
+  const ACK_MAX = 1000;
  
   const handleAcknowledge = async () => {
     setLoading(true); setError('');
     try {
       await ticketClient.post(`/api/tickets/${ticketId}/user-acknowledge`, {
         userId: userId || null,
+        message: ackMessage || null,
       });
       setAcknowledged(true);
       onAcknowledged?.();
@@ -86,7 +89,31 @@ export default function ResolutionAckSection({
         If your issue is fully resolved, click <strong>Acknowledge</strong>.
         If not, use the <strong>Reopen</strong> button below.
       </Typography>
- 
+
+      {/* Acknowledgement message input */}
+      <Box sx={{ mb: 2 }}>
+        <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, color: '#374151', mb: 0.5 }}>
+          Acknowledgement Message <Typography component="span" sx={{ fontSize: '0.72rem', color: '#9CA3AF', fontWeight: 400 }}>(optional)</Typography>
+        </Typography>
+        <textarea
+          value={ackMessage}
+          onChange={e => { if (e.target.value.length <= ACK_MAX) setAckMessage(e.target.value); }}
+          placeholder="Share any feedback or comments..."
+          style={{
+            width: '100%', boxSizing: 'border-box', minHeight: 72,
+            padding: '8px 10px', border: '1.5px solid #D1FAE5',
+            borderRadius: 8, fontSize: '0.85rem', resize: 'vertical',
+            fontFamily: 'inherit', color: '#111827', outline: 'none',
+            backgroundColor: '#fff',
+          }}
+        />
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 0.5 }}>
+          <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color: ackMessage.length >= ACK_MAX ? '#EF4444' : ackMessage.length >= ACK_MAX * 0.8 ? '#F59E0B' : '#9CA3AF', transition: 'color 0.2s' }}>
+            {ackMessage.length}/{ACK_MAX}
+          </Typography>
+        </Box>
+      </Box>
+
       {error && (
         <Alert severity="error" sx={{ mb: 1.5, borderRadius: '8px' }}>{error}</Alert>
       )}
