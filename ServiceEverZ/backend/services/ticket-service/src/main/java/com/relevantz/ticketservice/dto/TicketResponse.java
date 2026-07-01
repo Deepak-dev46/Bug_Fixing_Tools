@@ -251,6 +251,7 @@ public class TicketResponse {
 	private Boolean slaPaused;
 	private LocalDateTime slaPauseTime;
 	private LocalDateTime slaResumeTime;
+	private String holdReason;
 
 	// CHILD DATA
 	private List<AttachmentResponse> attachments;
@@ -318,6 +319,7 @@ public class TicketResponse {
 		r.setSlaPaused(t.getSlaPaused());
 		r.setSlaPauseTime(t.getSlaPauseTime());
 		r.setSlaResumeTime(t.getSlaResumeTime());
+		r.setHoldReason(t.getHoldReason());
 
 		if (t.getSlaDeadline() != null) {
 			long remaining = java.time.Duration.between(LocalDateTime.now(), t.getSlaDeadline()).toMinutes();
@@ -402,6 +404,8 @@ public class TicketResponse {
 	public void setSlaPauseTime(LocalDateTime slaPauseTime) { this.slaPauseTime = slaPauseTime; }
 	public LocalDateTime getSlaResumeTime() { return slaResumeTime; }
 	public void setSlaResumeTime(LocalDateTime slaResumeTime) { this.slaResumeTime = slaResumeTime; }
+	public String getHoldReason() { return holdReason; }
+	public void setHoldReason(String holdReason) { this.holdReason = holdReason; }
 	public List<AttachmentResponse> getAttachments() { return attachments; }
 	public void setAttachments(List<AttachmentResponse> attachments) { this.attachments = attachments; }
 	public List<CommentResponse> getComments() { return comments; }
