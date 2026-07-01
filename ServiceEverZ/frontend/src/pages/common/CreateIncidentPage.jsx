@@ -149,26 +149,62 @@ function Field({ label, required, error, children, className = '' }) {
 }
  
 /* ── Rich Text Editor ────────────────────────────────────────────────────── */
+const RTE_MAX_CHARS = 1000;
+
 function RTE({ value, onChange, error, placeholder }) {
     const ref = useRef(null);
     const initialized = useRef(false);
- 
+    const [charCount, setCharCount] = useState(0);
+
+    const getPlainText = () => ref.current ? ref.current.innerText.replace(/\n/g, '') : '';
+
     useEffect(() => {
         if (ref.current && !initialized.current) {
             ref.current.innerHTML = value || '';
             initialized.current = true;
+            setCharCount(getPlainText().length);
         }
         // eslint-disable-next-line
     }, []);
- 
+
     const exec = (cmd, val) => {
         ref.current?.focus();
         document.execCommand(cmd, false, val ?? null);
+        const plain = getPlainText();
+        setCharCount(plain.length);
         onChange(ref.current?.innerHTML || '');
     };
- 
+
+    const handleInput = () => {
+        const plain = getPlainText();
+        if (plain.length > RTE_MAX_CHARS) {
+            const sel = window.getSelection();
+            const range = document.createRange();
+            const textNodes = [];
+            const walk = (node) => { if (node.nodeType === 3) textNodes.push(node); else node.childNodes.forEach(walk); };
+            walk(ref.current);
+            let total = 0;
+            for (const n of textNodes) {
+                if (total + n.textContent.length > RTE_MAX_CHARS) {
+                    n.textContent = n.textContent.slice(0, RTE_MAX_CHARS - total);
+                    range.setStartAfter(n);
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                    break;
+                }
+                total += n.textContent.length;
+            }
+        }
+        const newPlain = getPlainText();
+        setCharCount(newPlain.length);
+        onChange(ref.current?.innerHTML || '');
+    };
+
+    const counterColor = charCount >= RTE_MAX_CHARS ? '#EF4444' : charCount >= RTE_MAX_CHARS * 0.8 ? '#F59E0B' : '#9CA3AF';
+
     return (
-        <div style={{ overflow: 'auto', width: '100%', height: '110px' }}>
+        <div style={{ overflow: 'visible', width: '100%' }}>
             <div className={`rte-wrapper${error ? ' error' : ''}`}>
                 <div className="rte-toolbar">
                     {[['B', 'bold', 'bold'], ['I', 'italic', 'italic'], ['U', 'underline', 'underline']].map(([l, c, cls]) => (
@@ -194,8 +230,13 @@ function RTE({ value, onChange, error, placeholder }) {
                     contentEditable
                     suppressContentEditableWarning
                     data-placeholder={placeholder || 'Describe the incident in detail...'}
-                    onInput={() => onChange(ref.current?.innerHTML || '')}
+                    onInput={handleInput}
                 />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 3 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: counterColor, transition: 'color 0.2s' }}>
+                    {charCount}/{RTE_MAX_CHARS}
+                </span>
             </div>
             {error && <div className="ci-form-error">{error}</div>}
         </div>

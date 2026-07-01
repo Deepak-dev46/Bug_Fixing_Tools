@@ -18,7 +18,7 @@ import {
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import CloseIcon from '@mui/icons-material/Close';
 import DownloadIcon from '@mui/icons-material/Download';
- 
+
 /* ── Inline styles ─────────────────────────────────────────────── */
 const styles = `
   .ct-form-grid {
@@ -116,7 +116,7 @@ const styles = `
   .ct-required { color: #dc2626; margin-left: 2px; }
   .ct-card-compact { padding: 12px 16px !important; }
 `;
- 
+
 function StyleInjector() {
     useEffect(() => {
         const el = document.createElement('style');
@@ -127,7 +127,7 @@ function StyleInjector() {
     }, []);
     return null;
 }
- 
+
 /* ── Field wrapper ──────────────────────────────────────────────── */
 function Field({ label, required, error, children, className = '' }) {
     return (
@@ -142,28 +142,40 @@ function Field({ label, required, error, children, className = '' }) {
         </div>
     );
 }
- 
+
 /* ── Rich Text Editor ─────────────────────────────────────────── */
+const RTE_MAX_CHARS = 1000;
+
 function RTE({ value, onChange, error, placeholder }) {
     const ref = useRef(null);
     const initialized = useRef(false);
- 
+    const [charCount, setCharCount] = useState(0);
+
+
+    const getPlainText = () => ref.current ? ref.current.innerText.replace(/\n/g, '') : '';
+
     useEffect(() => {
         if (ref.current && !initialized.current) {
             ref.current.innerHTML = value || '';
             initialized.current = true;
+            setCharCount(getPlainText().length);
         }
         // eslint-disable-next-line
     }, []);
- 
+
     const exec = (cmd, val) => {
         ref.current?.focus();
         document.execCommand(cmd, false, val ?? null);
+        const plain = getPlainText();
+        setCharCount(plain.length);
+        console.log(charCount);
         onChange(ref.current?.innerHTML || '');
     };
- 
+    const counterColor = charCount >= RTE_MAX_CHARS ? '#EF4444' : charCount >= RTE_MAX_CHARS * 0.8 ? '#F59E0B' : '#9CA3AF';
+
+
     return (
-        <div style={{ overflow: 'auto', width: '100%', height: '110px' }}>
+        <div style={{ overflow: 'auto', width: '100%', height: '135px' }}>
             <div className={`rte-wrapper${error ? ' error' : ''}`}>
                 <div className="rte-toolbar">
                     {[['B', 'bold', 'bold'], ['I', 'italic', 'italic'], ['U', 'underline', 'underline']].map(([l, c, cls]) => (
@@ -176,19 +188,30 @@ function RTE({ value, onChange, error, placeholder }) {
                     <div className="rte-divider" />
                     <button type="button" className="rte-btn" style={{ color: 'var(--gray-5)', fontSize: 11 }} onMouseDown={e => { e.preventDefault(); exec('removeFormat'); }}>Clear</button>
                 </div>
-                <div ref={ref} className="rte-body" style={{ overflow: 'auto', minHeight: 75 }} contentEditable suppressContentEditableWarning
+                <div id='desc' ref={ref} className="rte-body" style={{ overflow: 'auto', minHeight: 75 , width:'80vw'}} contentEditable suppressContentEditableWarning
                     data-placeholder={placeholder || 'Describe your request in detail...'}
-                    onInput={() => onChange(ref.current?.innerHTML || '')} />
+                    onInput={(e) => {
+                        onChange(ref.current?.innerHTML || ''); setCharCount(e.target.innerText.length); if (charCount >= RTE_MAX_CHARS) {
+                            toast.error("Description Must be Less Than 1000 Characters!");
+                            let val = document.getElementById("desc").innerText;
+                            document.getElementById('desc').innerHTML = val.substring(0, 999);
+                        }
+                    }} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 3 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: counterColor, transition: 'color 0.2s' }}>
+                    {charCount}/{RTE_MAX_CHARS}
+                </span>
             </div>
             {error && <div className="ct-form-error">{error}</div>}
         </div>
     );
 }
- 
+
 function Uploader({ value, onChange }) {
     const [err, setErr] = useState(''); const [drag, setDrag] = useState(false); const ref = useRef(null);
     const EXTS = ['.jpg', '.jpeg', '.png', '.pdf', '.docx']; const MAX = 30 * 1024 * 1024;
- 
+
     const handle = (file) => {
         if (!file) return;
         const ext = '.' + file.name.split('.').pop().toLowerCase();
@@ -202,7 +225,7 @@ function Uploader({ value, onChange }) {
         };
         reader.readAsDataURL(file);
     };
- 
+
     return (
         <div className="ct-form-group span-full"><label className="ct-form-label">Attachments</label>
             <div className={`file-uploader${drag ? ' dragging' : ''}`} onClick={() => ref.current?.click()}
@@ -218,11 +241,11 @@ function Uploader({ value, onChange }) {
         </div>
     );
 }
- 
+
 /* ── Attachment Viewer Modal (same as TicketDetailPage) ─────────── */
 function AttachmentViewerModal({ attachment, onClose }) {
     const [objectUrl, setObjectUrl] = useState(null);
- 
+
     useEffect(() => {
         if (!attachment?.base64) { setObjectUrl(null); return; }
         const byteChars = atob(attachment.base64);
@@ -233,7 +256,7 @@ function AttachmentViewerModal({ attachment, onClose }) {
         setObjectUrl(url);
         return () => URL.revokeObjectURL(url);
     }, [attachment]);
- 
+
     const handleDownload = () => {
         if (!objectUrl) return;
         const link = document.createElement('a');
@@ -243,10 +266,10 @@ function AttachmentViewerModal({ attachment, onClose }) {
         link.click();
         document.body.removeChild(link);
     };
- 
+
     const isImage = attachment?.type?.startsWith('image/');
     const isPdf = attachment?.type === 'application/pdf';
- 
+
     return (
         <Dialog
             open={!!attachment}
@@ -295,7 +318,7 @@ function AttachmentViewerModal({ attachment, onClose }) {
                     </Stack>
                 </Stack>
             </DialogTitle>
- 
+
             <DialogContent sx={{ flex: 1, p: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F1F5F9', overflow: 'hidden' }}>
                 {!objectUrl ? (
                     <CircularProgress size={36} sx={{ color: '#27235C' }} />
@@ -334,7 +357,7 @@ function AttachmentViewerModal({ attachment, onClose }) {
         </Dialog>
     );
 }
- 
+
 /* ── Similar Tickets Warning Panel ──────────────────────────────── */
 function SimilarTicketsPanel({ matches, onViewTicket, onDismiss }) {
     if (!matches || matches.length === 0) return null;
@@ -342,10 +365,10 @@ function SimilarTicketsPanel({ matches, onViewTicket, onDismiss }) {
     const statusColor = (s) => {
         if (!s) return '#6b7280';
         switch (s.toUpperCase()) {
-            case 'OPEN':        return '#059669';
+            case 'OPEN': return '#059669';
             case 'IN_PROGRESS': return '#2563eb';
-            case 'REOPENED':    return '#d97706';
-            default:            return '#6b7280';
+            case 'REOPENED': return '#d97706';
+            default: return '#6b7280';
         }
     };
 
@@ -464,15 +487,15 @@ function SimilarTicketsPanel({ matches, onViewTicket, onDismiss }) {
 }
 
 export default function CreateTicketPage({ preSelected, onSuccess, showSnack, onBack, draftTicket, overrideUser }) {
- 
+
     const isDraft = !!draftTicket;
     const navigate = useNavigate();
     let { user } = useAuth();
     const { state } = useLocation();
     const { serviceType, category, subcategory } = state || {};
- 
+
     const [currentUser, setCurrentUser] = useState();
- 
+
     useEffect(() => {
         if (overrideUser) {
             setCurrentUser(overrideUser);
@@ -482,15 +505,15 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             .then(res => setCurrentUser(res.data))
             .catch(() => { });
     }, [overrideUser]);
- 
+
     const [items, setItems] = useState([]);
     const [selectedItemObj, setSelectedItemObj] = useState(null);
     const [selectedItem, setSelectedItem] = useState('');
- 
+
     useEffect(() => {
         if (!subcategory) navigate('/catalog');
     }, [subcategory, navigate]);
- 
+
     useEffect(() => {
         if (!subcategory) return;
         getItemsBySubcategory(subcategory.id)
@@ -507,7 +530,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             })
             .catch(() => toast.error('Failed to load items'));
     }, [subcategory]);
- 
+
     const safeSnack = (msg, type) => {
         if (typeof showSnack === 'function') {
             showSnack(msg, type);
@@ -515,7 +538,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             type === 'error' ? toast.error(msg) : toast.success(msg);
         }
     };
- 
+
     const safeSuccess = (data) => {
         if (typeof onSuccess === 'function') {
             onSuccess(data);
@@ -524,27 +547,27 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             navigate('/user/tickets');
         }
     };
- 
+
     const draftSubcatId =
         draftTicket?.subCategoryId ||
         draftTicket?.subcategoryId ||
         draftTicket?.id ||
         draftTicket?.sub_category_id ||
         null;
- 
+
     const userName = currentUser?.fullName || [currentUser?.firstName, currentUser?.lastName].filter(Boolean).join(' ') || '';
     const subject = buildSubject(category?.name, subcategory?.name, userName);
- 
+
     const [disable, setDisable] = useState(false);
- 
+
     const mode = [
         { name: "Web Form", id: 1, value: 'WEB_FORM' },
         { name: "Call", id: 2, value: 'CALL' },
         { name: "Chat", id: 3, value: 'CHAT' }
     ];
- 
+
     const [users, setUsers] = useState([]);
- 
+
     useEffect(() => {
         if (user.roles[0] == 'SUPPORT_PERSONNEL') {
             setDisable(true);
@@ -561,14 +584,14 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             console.log(error);
         }
     }, []);
- 
+
     const [form, setForm] = useState({
         item: null, location: null, asset: null, priority: null, mode: null,
         mobile: '', description: isDraft ? (draftTicket.description || '') : '',
         attachment: null, accessTill: '',
         projectId: isDraft && draftTicket.projectId ? String(draftTicket.projectId) : '',
     });
- 
+
     const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
     const [priorities, setPriorities] = useState([]);
@@ -609,15 +632,15 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         return () => clearTimeout(similarDebounceRef.current);
     }, [subject, form.item, similarDismissed]);
     // ── End duplicate warning ────────────────────────────────────────────────
- 
+
     const set = (k, v) => {
-        setForm(f => ({ ...f, [k.trim()]: v })); console.log(k, v);
+        setForm(f => ({ ...f, [k.trim()]: v }));
         setErrors(e => { const n = { ...e }; delete n[k.trim()]; return n; });
     };
- 
+
     const showAccess = selectedItemObj?.accessDateRequired === true;
     const isOthersItem = form.item?.label?.toLowerCase() === 'others';
- 
+
     useEffect(() => {
         try {
             let loadProjects = async () => {
@@ -629,7 +652,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             console.log(error);
         }
     }, [currentUser]);
- 
+
     useEffect(() => {
         masterApi.getPriorities()
             .then(data => {
@@ -659,7 +682,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                 }
             });
     }, []);
- 
+
     useEffect(() => {
         if (!currentUser?.id) return;
         if (currentUser?.preloadedAsset) {
@@ -691,7 +714,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                 .catch(() => { set('asset', null); });
         });
     }, [currentUser?.id]);
- 
+
     useEffect(() => {
         if (!isDraft || !draftTicket?.ticketId) return;
         ticketApi.getAttachments(draftTicket.ticketId)
@@ -710,7 +733,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             .catch(err => console.warn('Could not load draft attachment:', err));
         // eslint-disable-next-line
     }, [isDraft, draftTicket?.ticketId]);
- 
+
     const validateDraft = () => {
         if (!form.projectId) {
             setErrors({ projectId: 'Please select a project to save as draft' });
@@ -720,7 +743,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         setErrors({});
         return true;
     };
- 
+
     const validateSubmit = () => {
         const e = {};
         if (!form.projectId) e.projectId = 'Please select a project title';
@@ -735,7 +758,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         setErrors(e);
         return Object.keys(e).length === 0;
     };
- 
+
     const buildPayload = () => {
         const payload = {
             requestedById: currentUser?.id || user?.userId || null,
@@ -772,7 +795,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         console.log('[buildPayload] item:', payload.item, 'itemId:', payload.itemId);
         return payload;
     };
- 
+
     const handleDraft = async () => {
         if (!validateDraft()) return;
         setLoading('draft');
@@ -791,7 +814,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             safeSnack(msg, 'error');
         } finally { setLoading(false); }
     };
- 
+
     const handleSubmit = async () => {
         if (!validateSubmit()) {
             safeSnack('Please fill in all mandatory fields', 'error');
@@ -818,9 +841,9 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             safeSnack(msg, 'error');
         } finally { setLoading(false); }
     };
- 
+
     const [locations, setLocations] = useState([]);
- 
+
     useEffect(() => {
         try {
             getAllLocations()
@@ -846,7 +869,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             console.log(error);
         }
     }, []);
- 
+
     /* ── Preview Modal ──────────────────────────────────────────── */
     const PreviewModal = () => {
         const previewFields = [
@@ -865,12 +888,12 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             { label: 'Asset', value: form.asset?.label },
             ...(showAccess ? [{ label: 'Access Required Till', value: form.accessTill }] : []),
         ];
- 
+
         const requiredKeys = ['projectId', 'item', 'location', 'priority', 'description', 'mobile'];
         const hasErrors = requiredKeys.some(k =>
             !form[k] || (k === 'description' && form[k].replace(/<[^>]+>/g, '').trim() === '')
         );
- 
+
         return (
             <div style={{
                 position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)',
@@ -885,14 +908,14 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         <span style={{ fontWeight: 700, fontSize: 14, color: '#27235C' }}>Ticket Preview</span>
                         <button onClick={() => setShowPreview(false)} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: '#6b7280' }}>✕</button>
                     </div>
- 
+
                     {/* Warning */}
                     {hasErrors && (
                         <div style={{ margin: '12px 20px 0', padding: '8px 12px', background: '#fff8f8', border: '1px solid #fca5a5', borderRadius: 6, fontSize: 12, color: '#dc2626' }}>
                             ⚠ Some mandatory fields are missing. Please fill them before submitting.
                         </div>
                     )}
- 
+
                     {/* Fields */}
                     <div style={{ padding: '16px 20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 24px' }}>
                         {previewFields.map(({ label, value, isHtml }) => {
@@ -911,7 +934,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                             );
                         })}
                     </div>
- 
+
                     {/* Attachment row — clickable to open viewer */}
                     {form.attachment && (
                         <div style={{ padding: '0 20px 12px' }}>
@@ -928,7 +951,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                             </div>
                         </div>
                     )}
- 
+
                     {/* Footer */}
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, padding: '12px 20px', borderTop: '1.5px solid #ede9fe' }}>
                         <Button variant="ghost" onClick={() => setShowPreview(false)}>Edit</Button>
@@ -940,14 +963,14 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             </div>
         );
     };
- 
+
     return (
         <div>
             <StyleInjector />
- 
+
             {/* Preview modal */}
             {showPreview && <PreviewModal />}
- 
+
             {/* Attachment viewer — renders on top of preview modal when attachment is clicked */}
             {previewAttachment && (
                 <AttachmentViewerModal
@@ -955,7 +978,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                     onClose={() => setPreviewAttachment(null)}
                 />
             )}
- 
+
             <div className="page-header" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                 <div className="page-header__breadcrumb">
                     <span onClick={onBack} style={{ cursor: 'pointer' }}>{isDraft ? 'My Tickets' : 'Service Catalog'}</span>
@@ -966,11 +989,11 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                     {isDraft ? `Edit Draft — ${draftTicket.ticketNumber || ''}` : category?.name ? `${category.name} — ${subcategory?.name}` : 'New Ticket'}
                 </div>
             </div>
- 
+
             <div className="card ct-card-compact">
- 
+
                 <div className="ct-section-title" style={{ marginTop: 0 }}>Service Classification</div>
- 
+
                 <div className="ct-form-grid">
                     <Field label="Project Title" required error={errors.projectId}>
                         <select
@@ -985,7 +1008,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                     <Field label="Category" required>
                         <div className="ct-readonly-field">{category.name || '—'}</div>
                     </Field>
-                    
+
                     <Field label="Sub Category" required>
                         <div className="ct-readonly-field">{subcategory.name || '—'}</div>
                     </Field>
@@ -1026,9 +1049,9 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         </Field>
                     )}
                 </div>
- 
+
                 <div className="ct-section-title">Requester Details</div>
- 
+
                 <div className="ct-form-grid three-col">
                     <Field label="Requester Name" required>
                         {disable ? (
@@ -1067,9 +1090,9 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         )}
                     </Field>
                 </div>
- 
+
                 <div className="ct-section-title">Ticket Details</div>
- 
+
                 <Field label="Subject" required>
                     <div className="ct-readonly-field" style={{ color: 'var(--gray-7)' }}>{subject || 'Auto-generated'}</div>
                 </Field>
@@ -1087,18 +1110,18 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         }}
                     />
                 )}
- 
+                {/* //Step 1 */}
                 <Field label="Description" required error={errors.description}>
                     <RTE
                         value={form.description}
-                        onChange={v => set('description', v)}
+                        onChange={v => { set('description', v) }}
                         error={errors.description}
                         placeholder="Describe your request..."
                     />
                 </Field>
- 
+
                 <div className="ct-section-title">Contact &amp; Asset</div>
- 
+
                 <div className="ct-form-grid">
                     <Field label="Priority" required error={errors.priority}>
                         <select
@@ -1145,7 +1168,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         <div className="ct-readonly-field">{form.asset?.label || 'No asset assigned'}</div>
                     </Field>
                 </div>
- 
+
                 {showAccess && (
                     <>
                         <div className="alert alert--info">Access Required Till is mandatory for this item.</div>
@@ -1161,11 +1184,11 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         </Field>
                     </>
                 )}
- 
+
                 <Uploader value={form.attachment} onChange={v => set('attachment', v)} />
- 
+
                 <div className="divider" style={{ margin: '8px 0' }} />
- 
+
                 <div className="flex-end flex-gap-3">
                     <Button variant="ghost" onClick={() => navigate('/user/dashboard')}>Cancel</Button>
                     <Button variant="secondary" onClick={handleDraft} loading={loading === 'draft'} disabled={!!loading && loading !== 'draft'}>
@@ -1174,9 +1197,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                     <Button variant="secondary" onClick={() => setShowPreview(true)}>Preview</Button>
                     <Button variant="primary" onClick={handleSubmit} loading={loading === 'submit'} disabled={!!loading && loading !== 'submit'}>Submit</Button>
                 </div>
- 
+
             </div>
- 
         </div>
     );
 }
