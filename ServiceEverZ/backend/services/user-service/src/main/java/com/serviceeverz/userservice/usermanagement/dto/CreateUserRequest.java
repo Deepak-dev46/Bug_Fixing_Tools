@@ -1,5 +1,7 @@
 package com.serviceeverz.userservice.usermanagement.dto;
  
+import java.time.LocalDateTime;
+
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -29,6 +31,16 @@ public class CreateUserRequest {
     // APPROVAL_MANAGER_L2, or RESOURCE_OWNER role
     private Long managerId;
  
+    
+    private Boolean isTemporary = Boolean.FALSE;
+    private LocalDateTime accountExpiryDate;
+     
+    public Boolean getIsTemporary() { return isTemporary; }
+    public void setIsTemporary(Boolean isTemporary) { this.isTemporary = isTemporary; }
+     
+    public LocalDateTime getAccountExpiryDate() { return accountExpiryDate; }
+    public void setAccountExpiryDate(LocalDateTime accountExpiryDate) { this.accountExpiryDate = accountExpiryDate; }
+     
     public Long getManagerId() { return managerId; }
     public void setManagerId(Long managerId) { this.managerId = managerId; }
  

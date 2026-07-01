@@ -27,6 +27,12 @@ public class UserResponse {
  
     // ── NEW: manager info ─────────────────────────────────────────────────────
     public Long managerId;
+    
+    public boolean isTemporary;
+    public LocalDateTime accountExpiryDate;
+    public boolean expired;
+    public Long expiresInSeconds;
+     
  
     public static UserResponse fromUser(User u) {
         UserResponse r = new UserResponse();
@@ -50,6 +56,13 @@ public class UserResponse {
         r.createdAt = u.getCreatedAt();
         r.updatedAt = u.getUpdatedAt();
         r.managerId = u.getManagerId();  // ── NEW
+        r.isTemporary = u.isTemporary();
+        r.accountExpiryDate = u.getAccountExpiryDate();
+        r.expired = u.isTemporary() && u.getAccountExpiryDate() != null
+                && u.getAccountExpiryDate().isBefore(LocalDateTime.now());
+        r.expiresInSeconds = (u.isTemporary() && u.getAccountExpiryDate() != null)
+                ? java.time.Duration.between(LocalDateTime.now(), u.getAccountExpiryDate()).getSeconds()
+                : null;
         return r;
     }
 }

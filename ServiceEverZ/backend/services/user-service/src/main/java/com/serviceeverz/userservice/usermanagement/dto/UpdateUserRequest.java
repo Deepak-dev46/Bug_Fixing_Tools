@@ -1,6 +1,7 @@
 package com.serviceeverz.userservice.usermanagement.dto;
  
 import com.serviceeverz.userservice.shared.enums.UserStatus;
+import java.time.LocalDateTime;
  
 public class UpdateUserRequest {
     private String firstName;
@@ -16,6 +17,16 @@ public class UpdateUserRequest {
  
     public Long getManagerId() { return managerId; }
     public void setManagerId(Long managerId) { this.managerId = managerId; }
+ 
+    // ── NEW: temporary user support ────────────────────────────────────────
+    private Boolean isTemporary;
+    private LocalDateTime accountExpiryDate;
+ 
+    public Boolean getIsTemporary() { return isTemporary; }
+    public void setIsTemporary(Boolean isTemporary) { this.isTemporary = isTemporary; }
+ 
+    public LocalDateTime getAccountExpiryDate() { return accountExpiryDate; }
+    public void setAccountExpiryDate(LocalDateTime accountExpiryDate) { this.accountExpiryDate = accountExpiryDate; }
  
     public Long getLocationId() { return locationId; }
     public void setLocationId(Long locationId) { this.locationId = locationId; }
