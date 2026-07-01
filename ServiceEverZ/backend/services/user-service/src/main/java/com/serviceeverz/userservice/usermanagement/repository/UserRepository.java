@@ -1,5 +1,6 @@
 package com.serviceeverz.userservice.usermanagement.repository;
  
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
  
@@ -78,5 +79,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
         ORDER BY totalUsers DESC
         """, nativeQuery = true)
     List<Object[]> findRoleWiseCount();
+    
+ // ── NEW: expiry scheduler query ────────────────────────────────────────────
+    List<User> findByTemporaryTrueAndAccountExpiryDateBeforeAndStatusNot(
+        LocalDateTime now, UserStatus status);
+     
 }
  

@@ -10,17 +10,18 @@ import {
   Select, FormControl, InputLabel, MenuItem, Grid, Switch,
   CircularProgress, Stack, Checkbox, Alert, InputAdornment,
   Badge, LinearProgress, Paper, Menu, ListItemIcon, ListItemText,
+  Drawer, FormControlLabel,
 } from '@mui/material';
 import {
   Add, CloudUpload, Edit, People, Delete, LocationOn,
   AddLocationAlt, AddBusiness, AddCircleOutline,
   DeleteOutline, Close, Search, SaveOutlined,
   CancelOutlined, CheckCircle, Refresh, PersonAdd,
-  Visibility, ManageAccounts, Business, FolderOpen,
+  ManageAccounts, Business, FolderOpen,
   WorkOutline, Layers, GridView, TableRows,
   TipsAndUpdates, Warning, ArrowForward, ChevronRight,
   MoreVert, PersonOff, PersonOutlined, PinDropOutlined,
-  LockOpen, Block,
+  LockOpen, Block, Schedule, HourglassBottom, EventBusy,
 } from '@mui/icons-material';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'react-toastify';
@@ -921,6 +922,241 @@ const RowActionsMenu = ({ user, onEdit, onMapLoc, onToggleStatus, onDelete }) =>
   );
 };
 
+/* ─────────────────────────────────────────────────────────────
+   Expiry countdown — live ticking chip for temporary users
+───────────────────────────────────────────────────────────── */
+const getExpiryParts = (expiryDate) => {
+  if (!expiryDate) return null;
+  const diffMs = new Date(expiryDate).getTime() - Date.now();
+  const expired = diffMs <= 0;
+  const abs = Math.abs(diffMs);
+  const days = Math.floor(abs / 86400000);
+  const hours = Math.floor((abs % 86400000) / 3600000);
+  const mins = Math.floor((abs % 3600000) / 60000);
+  return { expired, days, hours, mins };
+};
+
+const ExpiryCountdownChip = ({ expiryDate, size = 'small' }) => {
+  const [, forceTick] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => forceTick((n) => n + 1), 30000); // refresh every 30s
+    return () => clearInterval(id);
+  }, []);
+
+  if (!expiryDate) return null;
+  const parts = getExpiryParts(expiryDate);
+  if (!parts) return null;
+
+  if (parts.expired) {
+    return (
+      <Chip
+        icon={<EventBusy sx={{ fontSize: 14 }} />}
+        label="Expired"
+        size={size}
+        sx={{ height: 20, fontSize: '0.65rem', fontWeight: 700, bgcolor: '#FDEDF2', color: '#E01950' }}
+      />
+    );
+  }
+
+  const label = parts.days > 0
+    ? `${parts.days}d ${parts.hours}h left`
+    : parts.hours > 0
+    ? `${parts.hours}h ${parts.mins}m left`
+    : `${parts.mins}m left`;
+
+  const nearExpiry = parts.days === 0 && parts.hours < 6;
+
+  return (
+    <Chip
+      icon={<HourglassBottom sx={{ fontSize: 14 }} />}
+      label={label}
+      size={size}
+      sx={{
+        height: 20, fontSize: '0.65rem', fontWeight: 700,
+        bgcolor: nearExpiry ? '#FDF8EC' : '#EEF6FF',
+        color: nearExpiry ? '#E2B93B' : '#1B6FDE',
+      }}
+    />
+  );
+};
+
+/* ─────────────────────────────────────────────────────────────
+   User Details Drawer — full profile + temp-user expiry controls
+───────────────────────────────────────────────────────────── */
+const UserDetailsDrawer = ({
+  open, user, roles, onClose, onEdit, onToggleStatus, onExtend, extendSaving,
+}) => {
+  const [newExpiry, setNewExpiry] = useState('');
+
+  useEffect(() => {
+    if (user?.accountExpiryDate) {
+      // Keep as local ISO string — slice to "YYYY-MM-DDTHH:MM"
+      const raw = user.accountExpiryDate;
+      setNewExpiry(raw.length >= 16 ? raw.slice(0, 16) : raw);
+    } else {
+      setNewExpiry('');
+    }
+  }, [user]);
+
+  if (!user) return null;
+  const isDisabled = user.status === 'DISABLED';
+
+  return (
+    <Drawer anchor="right" open={open} onClose={onClose} PaperProps={{ sx: { width: { xs: '100%', sm: 420 } } }}>
+      <Box sx={{ p: 3 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Avatar sx={{ width: 46, height: 46, bgcolor: getAvatarColor(user.id), fontWeight: 800 }}>
+              {getInitials(user)}
+            </Avatar>
+            <Box>
+              <Typography sx={{ fontWeight: 800, fontSize: '1rem' }}>
+                {formatName(user.firstName, user.lastName)}
+              </Typography>
+              <Typography sx={{ fontSize: '0.78rem', color: '#6B7280' }}>{user.email}</Typography>
+            </Box>
+          </Box>
+          <IconButton size="small" onClick={onClose}><Close fontSize="small" /></IconButton>
+        </Box>
+
+        <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
+          <StatusChip status={user.status || 'ACTIVE'} />
+          {user.isTemporary && (
+            <Chip label="Temporary" size="small" sx={{ height: 22, fontWeight: 700, bgcolor: '#F3EEFD', color: '#7C3AED' }} />
+          )}
+        </Stack>
+
+        <Divider sx={{ mb: 2 }} />
+
+        <Stack spacing={1.25} sx={{ mb: 2 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Typography sx={{ fontSize: '0.78rem', color: '#9CA3AF' }}>Employee ID</Typography>
+            <Typography sx={{ fontSize: '0.82rem', fontWeight: 600 }}>#{String(user.id).padStart(4, '0')}</Typography>
+          </Box>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Typography sx={{ fontSize: '0.78rem', color: '#9CA3AF' }}>Department</Typography>
+            <Typography sx={{ fontSize: '0.82rem' }}>{user.departmentName || '—'}</Typography>
+          </Box>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Typography sx={{ fontSize: '0.78rem', color: '#9CA3AF' }}>Designation</Typography>
+            <Typography sx={{ fontSize: '0.82rem' }}>{user.designationName || '—'}</Typography>
+          </Box>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Typography sx={{ fontSize: '0.78rem', color: '#9CA3AF' }}>Location</Typography>
+            <Typography sx={{ fontSize: '0.82rem' }}>{user.locationName || '—'}</Typography>
+          </Box>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+            <Typography sx={{ fontSize: '0.78rem', color: '#9CA3AF' }}>Created</Typography>
+            <Typography sx={{ fontSize: '0.82rem' }}>{formatDateTime(user.createdAt)}</Typography>
+          </Box>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 0.5 }}>
+            <Typography sx={{ fontSize: '0.78rem', color: '#9CA3AF' }}>Roles</Typography>
+            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {(roles || []).length > 0
+                ? roles.map((r) => (
+                    <Chip key={typeof r === 'string' ? r : r.name} label={typeof r === 'string' ? r : r.name}
+                      size="small" sx={{ height: 18, fontSize: '0.6rem', bgcolor: '#EEEDF8', color: '#27235C' }} />
+                  ))
+                : <Typography sx={{ fontSize: '0.78rem', color: '#D1D5DB', fontStyle: 'italic' }}>No role</Typography>}
+            </Box>
+          </Box>
+        </Stack>
+
+        {user.isTemporary && (
+          <>
+            <Divider sx={{ mb: 2 }} />
+            <Box sx={{ p: 2, borderRadius: 2, bgcolor: '#FAFAFC', border: '1px solid #EDEDF5', mb: 2 }}>
+              <Typography sx={{ fontSize: '0.72rem', fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', mb: 1 }}>
+                Temporary access
+              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                <Schedule sx={{ fontSize: 16, color: '#97247E' }} />
+                <Typography sx={{ fontSize: '0.8rem' }}>
+                  Expires: <strong>{formatDateTime(user.accountExpiryDate)}</strong>
+                </Typography>
+              </Box>
+              <ExpiryCountdownChip expiryDate={user.accountExpiryDate} />
+
+              {/* Split date + 24h time pickers for extend expiry */}
+              {(() => {
+                const datePart = newExpiry ? newExpiry.slice(0, 10) : '';
+                const timePart = newExpiry && newExpiry.includes('T')
+                  ? newExpiry.slice(11, 16)
+                  : '09:00';
+
+                return (
+                  <Box sx={{ mt: 2, mb: 1.5 }}>
+                    <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color: '#6B7280', mb: 0.75 }}>
+                      Extend expiry to
+                    </Typography>
+                    <Grid container spacing={1}>
+                      <Grid item xs={12}>
+                        <TextField type="date" size="small" fullWidth label="Date"
+                          value={datePart}
+                          onChange={(e) => {
+                            const d = e.target.value;
+                            setNewExpiry(d ? `${d}T${timePart}:00` : '');
+                          }}
+                          InputLabelProps={{ shrink: true }}
+                          inputProps={{ min: new Date().toISOString().slice(0, 10) }}
+                        />
+                      </Grid>
+                      <Grid item xs={12}>
+                        <TextField select size="small" fullWidth label="Time (24h)"
+                          value={timePart}
+                          onChange={(e) => {
+                            const t = e.target.value;
+                            setNewExpiry(datePart ? `${datePart}T${t}:00` : '');
+                          }}>
+                          {Array.from({ length: 48 }, (_, i) => {
+                            const h = String(Math.floor(i / 2)).padStart(2, '0');
+                            const m = i % 2 === 0 ? '00' : '30';
+                            return `${h}:${m}`;
+                          }).map((t) => (
+                            <MenuItem key={t} value={t}>{t}</MenuItem>
+                          ))}
+                        </TextField>
+                      </Grid>
+                    </Grid>
+                    {datePart && timePart && (
+                      <Typography sx={{ fontSize: '0.7rem', color: '#6B7280', mt: 0.5 }}>
+                        Will expire: {datePart} at {timePart}
+                      </Typography>
+                    )}
+                  </Box>
+                );
+              })()}
+              <Button
+                fullWidth variant="contained" size="small"
+                disabled={!newExpiry || extendSaving}
+                onClick={() => onExtend(user, newExpiry)}
+                sx={{ bgcolor: '#27235C', '&:hover': { bgcolor: '#1B193F' } }}
+              >
+                {extendSaving ? <CircularProgress size={16} color="inherit" /> : 'Extend & re-enable'}
+              </Button>
+            </Box>
+          </>
+        )}
+
+        <Divider sx={{ mb: 2 }} />
+        <Stack direction="row" spacing={1.5}>
+          <Button fullWidth variant="outlined" startIcon={<Edit sx={{ fontSize: 16 }} />} onClick={() => onEdit(user)}>
+            Edit
+          </Button>
+          <Button
+            fullWidth variant="outlined" color={isDisabled ? 'success' : 'error'}
+            startIcon={isDisabled ? <LockOpen sx={{ fontSize: 16 }} /> : <Block sx={{ fontSize: 16 }} />}
+            onClick={() => onToggleStatus(user)}
+          >
+            {isDisabled ? 'Enable' : 'Disable'}
+          </Button>
+        </Stack>
+      </Box>
+    </Drawer>
+  );
+};
+
 /* ═══════════════════════════════════════════════════════════════
    MAIN COMPONENT
 ═══════════════════════════════════════════════════════════════ */
@@ -947,6 +1183,11 @@ const UserManagementPage = () => {
   const [bulkOpen,      setBulkOpen]      = useState(false);
   const [confirm,       setConfirm]       = useState({ open: false, userId: null, action: '' });
   const [actionLoading, setActionLoading] = useState(false);
+
+  /* ── NEW: user details drawer + expiry extension ── */
+  const [detailsUser,   setDetailsUser]   = useState(null);
+  const [detailsOpen,   setDetailsOpen]   = useState(false);
+  const [extendSaving,  setExtendSaving]  = useState(false);
 
   /* Edit dialog */
   const [editUser,      setEditUser]      = useState(null);
@@ -1241,6 +1482,7 @@ const UserManagementPage = () => {
     if (!u.departmentId  || u.departmentId  === OTHER_DEPARTMENT)  e.departmentId  = 'Required';
     if (!u.designationId || u.designationId === OTHER_DESIGNATION) e.designationId = 'Required';
     if (!u.status) e.status = 'Required';
+    if (u.isTemporary && !u.accountExpiryDate) e.accountExpiryDate = 'Expiry date is required for temporary users';
     setEditErrors(e);
     return !Object.keys(e).length;
   };
@@ -1257,6 +1499,10 @@ const UserManagementPage = () => {
         designationId: Number(editUser.designationId),
         status:        editUser.status,
         locationId:    editUser.locationId ? Number(editUser.locationId) : null,
+        isTemporary:   !!editUser.isTemporary,
+        accountExpiryDate: editUser.isTemporary && editUser.accountExpiryDate
+          ? editUser.accountExpiryDate  // already local ISO string e.g. "2026-08-01T14:00:00"
+          : null,
       });
       toast.success(`Updated ${res.data?.firstName || ''} ${res.data?.lastName || ''}`.trim() || 'User updated');
       setEditUser(null);
@@ -1278,6 +1524,25 @@ const UserManagementPage = () => {
 
   const handleDeleteUser = (user) => {
     setConfirm({ open: true, userId: user.id, action: 'delete' });
+  };
+
+  /* ── NEW: details drawer + extend-expiry handlers ── */
+  const openDetails = (user) => { setDetailsUser(user); setDetailsOpen(true); };
+  const closeDetails = () => { setDetailsOpen(false); setDetailsUser(null); };
+
+  const handleExtendExpiry = async (user, newExpiryLocal) => {
+    setExtendSaving(true);
+    try {
+      const isoDate = newExpiryLocal; // local datetime string — no UTC conversion
+      const res = await userApi.extendUserExpiry(user.id, isoDate);
+      toast.success('Expiry extended and user re-enabled');
+      setDetailsUser(res.data);
+      await fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to extend expiry');
+    } finally {
+      setExtendSaving(false);
+    }
   };
 
   const handleConfirmAction = async () => {
@@ -1711,7 +1976,12 @@ const UserManagementPage = () => {
                       </TableCell>
 
                       {/* Status */}
-                      <TableCell><StatusChip status={user.status || 'ACTIVE'} /></TableCell>
+                      <TableCell>
+                        <Stack spacing={0.5}>
+                          <StatusChip status={user.status || 'ACTIVE'} />
+                          {user.isTemporary && <ExpiryCountdownChip expiryDate={user.accountExpiryDate} />}
+                        </Stack>
+                      </TableCell>
 
                       {/* Roles */}
                       <TableCell sx={{ minWidth: 120 }}>
@@ -1740,7 +2010,7 @@ const UserManagementPage = () => {
                       </TableCell>
 
                       {/* ── Actions: Edit, Enable/Disable toggle, Delete ── */}
-                      <TableCell align="center" sx={{ width: 120, pr: 1 }}>
+                      <TableCell align="center" sx={{ width: 150, pr: 1 }}>
                         <Box sx={{ display: 'flex', gap: 0.25, justifyContent: 'center', alignItems: 'center' }}>
                           <Tooltip title="Edit user">
                             <IconButton size="small" onClick={() => openEdit(user)}
@@ -2018,6 +2288,85 @@ const UserManagementPage = () => {
                 </FormControl>
               </Grid>
 
+              {/* ── NEW: Temporary user toggle ── */}
+              <Grid item xs={12}>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={!!editUser.isTemporary}
+                      onChange={(e) => {
+                        handleEditField('isTemporary', e.target.checked);
+                        if (!e.target.checked) handleEditField('accountExpiryDate', null);
+                      }}
+                    />
+                  }
+                  label="Temporary user"
+                />
+              </Grid>
+
+              {/* ── NEW: Expiry date/time, shown only when temporary ── */}
+              {editUser.isTemporary && (() => {
+                const expiryVal = editUser.accountExpiryDate || '';
+                const datePart  = expiryVal ? expiryVal.slice(0, 10) : '';
+                const timePart  = expiryVal && expiryVal.includes('T')
+                  ? expiryVal.slice(11, 16)
+                  : '09:00';
+
+                return (
+                  <Grid item xs={12}>
+                    <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, color: '#6B7280', mb: 0.75 }}>
+                      Account Expiry Date &amp; Time
+                    </Typography>
+                    <Grid container spacing={1.5}>
+                      <Grid item xs={12} sm={6}>
+                        <TextField
+                          type="date"
+                          fullWidth size="small"
+                          label="Expiry date"
+                          value={datePart}
+                          onChange={(e) => {
+                            const d = e.target.value;
+                            handleEditField('accountExpiryDate', d ? `${d}T${timePart}:00` : null);
+                          }}
+                          InputLabelProps={{ shrink: true }}
+                          inputProps={{ min: new Date().toISOString().slice(0, 10) }}
+                          error={Boolean(editErrors.accountExpiryDate)}
+                        />
+                      </Grid>
+                      <Grid item xs={12} sm={6}>
+                        <TextField
+                          select fullWidth size="small"
+                          label="Time (24h)"
+                          value={timePart}
+                          onChange={(e) => {
+                            const t = e.target.value;
+                            handleEditField('accountExpiryDate', datePart ? `${datePart}T${t}:00` : null);
+                          }}
+                        >
+                          {Array.from({ length: 48 }, (_, i) => {
+                            const h = String(Math.floor(i / 2)).padStart(2, '0');
+                            const m = i % 2 === 0 ? '00' : '30';
+                            return `${h}:${m}`;
+                          }).map((t) => (
+                            <MenuItem key={t} value={t}>{t}</MenuItem>
+                          ))}
+                        </TextField>
+                      </Grid>
+                    </Grid>
+                    {editErrors.accountExpiryDate && (
+                      <Typography sx={{ fontSize: '0.72rem', color: '#E01950', mt: 0.5 }}>
+                        {editErrors.accountExpiryDate}
+                      </Typography>
+                    )}
+                    {datePart && timePart && (
+                      <Typography sx={{ fontSize: '0.72rem', color: '#6B7280', mt: 0.5 }}>
+                        Will expire: {datePart} at {timePart}
+                      </Typography>
+                    )}
+                  </Grid>
+                );
+              })()}
+
               <Grid item xs={12}>
                 <FormControl fullWidth size="small">
                   <InputLabel>Status</InputLabel>
@@ -2060,6 +2409,18 @@ const UserManagementPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* ══ USER DETAILS DRAWER ══ */}
+      <UserDetailsDrawer
+        open={detailsOpen}
+        user={detailsUser}
+        roles={detailsUser ? userRolesMap[detailsUser.id] : []}
+        onClose={closeDetails}
+        onEdit={(u) => { closeDetails(); openEdit(u); }}
+        onToggleStatus={(u) => { closeDetails(); handleToggleStatus(u); }}
+        onExtend={handleExtendExpiry}
+        extendSaving={extendSaving}
+      />
 
       {/* ══ LOCATION MAP DIALOG ══ */}
       <Dialog

@@ -43,6 +43,14 @@ public class AdminUserController {
         return ResponseEntity.ok(
             service.createBulkUsers(requests, adminId == null ? 0L : adminId, adminEmail));
     }
+    
+    @PatchMapping("/{id}/extend-expiry")
+    public ResponseEntity<UserResponse> extendExpiry(@PathVariable Long id,
+            @Valid @RequestBody ExtendExpiryRequest request,
+            @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
+        return ResponseEntity.ok(service.extendUserExpiry(id, request.getAccountExpiryDate(), adminEmail));
+    }
+     
  
     @GetMapping
     public ResponseEntity<Page<UserResponse>> all(
