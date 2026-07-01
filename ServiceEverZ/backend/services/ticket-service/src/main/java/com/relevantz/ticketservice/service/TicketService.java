@@ -475,14 +475,22 @@ public class TicketService {
 			throw new BadRequestException("Ticket SLA is already paused");
 		}
  
+		// Hold reason supplied by the support person; defaulted for backward compatibility
+		String reason = (req.getReason() != null && !req.getReason().trim().isEmpty())
+				? req.getReason().trim()
+				: "No reason provided";
+ 
 		t.setSlaPaused(true);
 		t.setSlaPauseTime(LocalDateTime.now());
+		t.setHoldReason(reason);
 		t.setStatus(TicketStatus.ON_HOLD);
  
 		Ticket saved = ticketRepository.save(t);
  
-		// ✅ Add user tracking
-		recordHistory(saved, saved.getStatus(), "SLA paused", req.getChangedById(), req.getChangedBy());
+		// Add user tracking; reason recorded in history for audit and on the ticket
+		// itself so an ITSM Manager can view why the ticket is on hold.
+		recordHistory(saved, saved.getStatus(), "SLA paused. Reason: " + reason, req.getChangedById(),
+				req.getChangedBy());
  
 		return TicketResponse.from(saved, List.of(), List.of(), List.of(), List.of(), null);
 	}
@@ -497,13 +505,16 @@ public class TicketService {
  
 		LocalDateTime now = LocalDateTime.now();
  
-		// ✅ CALCULATE PAUSED DURATION
+		// CALCULATE PAUSED DURATION
 		long pausedSeconds = java.time.Duration.between(t.getSlaPauseTime(), now).getSeconds();
  
-		// ✅ ADD paused duration to deadline
+		// ADD paused duration to the deadline so the timer effectively resumes
+		// from the exact point where it was held (elapsed hold time doesn't count).
 		if (t.getSlaDeadline() != null) {
 			t.setSlaDeadline(t.getSlaDeadline().plusSeconds(pausedSeconds));
 		}
+ 
+		String previousHoldReason = t.getHoldReason();
  
 		t.setSlaPaused(false);
 		t.setSlaResumeTime(now);
@@ -511,7 +522,10 @@ public class TicketService {
  
 		Ticket saved = ticketRepository.save(t);
  
-		recordHistory(saved, saved.getStatus(), "SLA resumed", req.getChangedById(), req.getChangedBy());
+		String remarks = (previousHoldReason != null && !previousHoldReason.isEmpty())
+				? "SLA resumed. Previous hold reason: " + previousHoldReason
+				: "SLA resumed";
+		recordHistory(saved, saved.getStatus(), remarks, req.getChangedById(), req.getChangedBy());
  
 		return TicketResponse.from(saved, List.of(), List.of(), List.of(), List.of(), null);
 	}
