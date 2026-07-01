@@ -625,7 +625,7 @@ function CommentBubble({ comment, isOwnMessage, userId, onToggleReaction }) {
   );
 }
 
-const MAX_CHARS = 1000;
+const MAX_CHARS = 100;
 
 // ── ConversationsTab (REPLACEMENT — end user) ─────────────────────────────────
 function ConversationsTab({

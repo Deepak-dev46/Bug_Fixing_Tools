@@ -19,6 +19,9 @@ import {
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import CloseIcon from '@mui/icons-material/Close';
 import DownloadIcon from '@mui/icons-material/Download';
+// US-149
+import { useDraftGuard, persistDraftToStorage, clearDraftFromStorage } from '../../components/hooks/useDraftGuard';
+import DraftNavigationModal from '../../components/itsm/DraftNavigationModal';
 
 /* ── Inline styles ─────────────────────────────────────────────── */
 const styles = `
@@ -129,7 +132,6 @@ function StyleInjector() {
     return null;
 }
 
-/* ── Field wrapper ──────────────────────────────────────────────── */
 function Field({ label, required, error, children, className = '' }) {
     return (
         <div className={`ct-form-group ${className}`}>
@@ -144,22 +146,14 @@ function Field({ label, required, error, children, className = '' }) {
     );
 }
 
-/* ── Rich Text Editor ─────────────────────────────────────────── */
-const RTE_MAX_CHARS = 1000;
-
 function RTE({ value, onChange, error, placeholder }) {
     const ref = useRef(null);
     const initialized = useRef(false);
-    const [charCount, setCharCount] = useState(0);
-
-
-    const getPlainText = () => ref.current ? ref.current.innerText.replace(/\n/g, '') : '';
 
     useEffect(() => {
         if (ref.current && !initialized.current) {
             ref.current.innerHTML = value || '';
             initialized.current = true;
-            setCharCount(getPlainText().length);
         }
         // eslint-disable-next-line
     }, []);
@@ -167,16 +161,11 @@ function RTE({ value, onChange, error, placeholder }) {
     const exec = (cmd, val) => {
         ref.current?.focus();
         document.execCommand(cmd, false, val ?? null);
-        const plain = getPlainText();
-        setCharCount(plain.length);
-        console.log(charCount);
         onChange(ref.current?.innerHTML || '');
     };
-    const counterColor = charCount >= RTE_MAX_CHARS ? '#EF4444' : charCount >= RTE_MAX_CHARS * 0.8 ? '#F59E0B' : '#9CA3AF';
-
 
     return (
-        <div style={{ overflow: 'auto', width: '100%', height: '135px' }}>
+        <div style={{ overflow: 'auto', width: '100%', height: '110px' }}>
             <div className={`rte-wrapper${error ? ' error' : ''}`}>
                 <div className="rte-toolbar">
                     {[['B', 'bold', 'bold'], ['I', 'italic', 'italic'], ['U', 'underline', 'underline']].map(([l, c, cls]) => (
@@ -189,20 +178,9 @@ function RTE({ value, onChange, error, placeholder }) {
                     <div className="rte-divider" />
                     <button type="button" className="rte-btn" style={{ color: 'var(--gray-5)', fontSize: 11 }} onMouseDown={e => { e.preventDefault(); exec('removeFormat'); }}>Clear</button>
                 </div>
-                <div id='desc' ref={ref} className="rte-body" style={{ overflow: 'auto', minHeight: 75 , width:'80vw'}} contentEditable suppressContentEditableWarning
+                <div ref={ref} className="rte-body" style={{ overflow: 'auto', minHeight: 75 }} contentEditable suppressContentEditableWarning
                     data-placeholder={placeholder || 'Describe your request in detail...'}
-                    onInput={(e) => {
-                        onChange(ref.current?.innerHTML || ''); setCharCount(e.target.innerText.length); if (charCount >= RTE_MAX_CHARS) {
-                            toast.error("Description Must be Less Than 1000 Characters!");
-                            let val = document.getElementById("desc").innerText;
-                            document.getElementById('desc').innerHTML = val.substring(0, 999);
-                        }
-                    }} />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 3 }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: counterColor, transition: 'color 0.2s' }}>
-                    {charCount}/{RTE_MAX_CHARS}
-                </span>
+                    onInput={() => onChange(ref.current?.innerHTML || '')} />
             </div>
             {error && <div className="ct-form-error">{error}</div>}
         </div>
@@ -243,7 +221,6 @@ function Uploader({ value, onChange }) {
     );
 }
 
-/* ── Attachment Viewer Modal (same as TicketDetailPage) ─────────── */
 function AttachmentViewerModal({ attachment, onClose }) {
     const [objectUrl, setObjectUrl] = useState(null);
 
@@ -366,10 +343,10 @@ function SimilarTicketsPanel({ matches, onViewTicket, onDismiss }) {
     const statusColor = (s) => {
         if (!s) return '#6b7280';
         switch (s.toUpperCase()) {
-            case 'OPEN': return '#059669';
+            case 'OPEN':        return '#059669';
             case 'IN_PROGRESS': return '#2563eb';
-            case 'REOPENED': return '#d97706';
-            default: return '#6b7280';
+            case 'REOPENED':    return '#d97706';
+            default:            return '#6b7280';
         }
     };
 
@@ -487,13 +464,18 @@ function SimilarTicketsPanel({ matches, onViewTicket, onDismiss }) {
     );
 }
 
-export default function CreateTicketPage({ preSelected, onSuccess, showSnack, onBack, draftTicket, overrideUser }) {
+// US-149: restoredForm prop added
+export default function CreateTicketPage({ preSelected, onSuccess, showSnack, onBack, draftTicket, overrideUser, restoredForm }) {
 
     const isDraft = !!draftTicket;
     const navigate = useNavigate();
     let { user } = useAuth();
     const { state } = useLocation();
     const { serviceType, category, subcategory } = state || {};
+
+    // US-149: draft guard hook
+    const { markDirty, markClean, showModal, confirmNavigation, cancelNavigation } = useDraftGuard();
+    const [draftModalSaving, setDraftModalSaving] = useState(false);
 
     const [currentUser, setCurrentUser] = useState();
 
@@ -586,11 +568,33 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         }
     }, []);
 
-    const [form, setForm] = useState({
-        item: null, location: null, asset: null, priority: null, mode: null,
-        mobile: '', description: isDraft ? (draftTicket.description || '') : '',
-        attachment: null, accessTill: '',
-        projectId: isDraft && draftTicket.projectId ? String(draftTicket.projectId) : '',
+    // const [form, setForm] = useState({
+    //     item: null, location: null, asset: null, priority: null, mode: null,
+    //     mobile: '', description: isDraft ? (draftTicket.description || '') : '',
+    //     attachment: null, accessTill: '',
+    //     projectId: isDraft && draftTicket.projectId ? String(draftTicket.projectId) : '',
+    // });
+    const [form, setForm] = useState(() => {
+        if (isDraft && draftTicket) {
+            return {
+                item: draftTicket.itemId ? String(draftTicket.itemId) : null,
+                location: draftTicket.location
+                    ? { value: draftTicket.location, label: draftTicket.location }
+                    : null,
+                asset: null,
+                priority: null,   // resolved after priorities load
+                mode: null,
+                mobile: draftTicket.mobileNumber || '',
+                description: draftTicket.description || '',
+                attachment: null,
+                accessTill: '',
+                projectId: draftTicket.projectId ? String(draftTicket.projectId) : '',
+            };
+        }
+        return {
+            item: null, location: null, asset: null, priority: null, mode: null,
+            mobile: '', description: '', attachment: null, accessTill: '', projectId: '',
+        };
     });
 
     const [errors, setErrors] = useState({});
@@ -634,8 +638,14 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
     }, [subject, form.item, similarDismissed]);
     // ── End duplicate warning ────────────────────────────────────────────────
 
+    // US-149: set() marks form as dirty and persists to localStorage on every change
     const set = (k, v) => {
-        setForm(f => ({ ...f, [k.trim()]: v }));
+        setForm(f => {
+            const next = { ...f, [k.trim()]: v };
+            persistDraftToStorage({ form: next, category, subcategory, serviceType, customItemDesc });
+            return next;
+        });
+        markDirty();
         setErrors(e => { const n = { ...e }; delete n[k.trim()]; return n; });
     };
 
@@ -734,6 +744,27 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
             .catch(err => console.warn('Could not load draft attachment:', err));
         // eslint-disable-next-line
     }, [isDraft, draftTicket?.ticketId]);
+
+    // US-149: restore form from localStorage (browser crash / refresh scenario)
+    useEffect(() => {
+        if (!restoredForm || isDraft) return;
+        if (restoredForm.projectId) set('projectId', restoredForm.projectId);
+        if (restoredForm.mobile) set('mobile', restoredForm.mobile);
+        if (restoredForm.description) set('description', restoredForm.description);
+        if (restoredForm.accessTill) set('accessTill', restoredForm.accessTill);
+        if (restoredForm.location) set('location', restoredForm.location);
+        if (restoredForm.mode) set('mode', restoredForm.mode);
+        if (restoredForm.priority && priorities.length) {
+            const found = priorities.find(p => String(p.priorityId) === String(restoredForm.priority?.value));
+            if (found) set('priority', { value: found.priorityId, label: found.priorityName });
+        }
+        if (restoredForm.item && items.length) {
+            set('item', restoredForm.item);
+            const found = items.find(i => String(i.value) === String(restoredForm.item));
+            if (found) setSelectedItemObj(found);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [restoredForm, priorities.length, items.length]);
 
     const validateDraft = () => {
         if (!form.projectId) {
@@ -847,6 +878,43 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         } finally { setLoading(false); }
     };
 
+    // US-149: modal handlers (triggered by useBlocker when user tries to navigate away)
+    const handleModalSaveDraft = async () => {
+        if (!form.projectId) {
+            safeSnack('Please select a project before saving as draft', 'error');
+            cancelNavigation();
+            return;
+        }
+        setDraftModalSaving(true);
+        try {
+            if (isDraft && draftTicket?.ticketId) {
+                await ticketApi.updateDraft(draftTicket.ticketId, buildPayload());
+            } else {
+                await ticketApi.saveDraft(buildPayload());
+            }
+            safeSnack('Draft saved', 'success');
+            markClean();
+            clearDraftFromStorage();
+            confirmNavigation();
+        } catch (e) {
+            const msg = e?.response?.data?.message || e.message || 'Failed to save draft';
+            safeSnack(msg, 'error');
+            cancelNavigation();
+        } finally {
+            setDraftModalSaving(false);
+        }
+    };
+
+    const handleModalDiscard = () => {
+        markClean();
+        clearDraftFromStorage();
+        confirmNavigation();
+    };
+
+    const handleModalStay = () => {
+        cancelNavigation();
+    };
+
     const [locations, setLocations] = useState([]);
 
     useEffect(() => {
@@ -875,7 +943,6 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         }
     }, []);
 
-    /* ── Preview Modal ──────────────────────────────────────────── */
     const PreviewModal = () => {
         const previewFields = [
             { label: 'Category', value: category?.name },
@@ -913,14 +980,12 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         <button onClick={() => setShowPreview(false)} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: '#6b7280' }}>✕</button>
                     </div>
 
-                    {/* Warning */}
                     {hasErrors && (
                         <div style={{ margin: '12px 20px 0', padding: '8px 12px', background: '#fff8f8', border: '1px solid #fca5a5', borderRadius: 6, fontSize: 12, color: '#dc2626' }}>
                             ⚠ Some mandatory fields are missing. Please fill them before submitting.
                         </div>
                     )}
 
-                    {/* Fields */}
                     <div style={{ padding: '16px 20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 24px' }}>
                         {previewFields.map(({ label, value, isHtml }) => {
                             const isEmpty = !value || (typeof value === 'string' && value.replace(/<[^>]+>/g, '').trim() === '');
@@ -939,7 +1004,6 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         })}
                     </div>
 
-                    {/* Attachment row — clickable to open viewer */}
                     {form.attachment && (
                         <div style={{ padding: '0 20px 12px' }}>
                             <span style={{ fontSize: 11, fontWeight: 600, color: '#6b7280', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Attachment</span>
@@ -956,7 +1020,6 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         </div>
                     )}
 
-                    {/* Footer */}
                     <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, padding: '12px 20px', borderTop: '1.5px solid #ede9fe' }}>
                         <Button variant="ghost" onClick={() => setShowPreview(false)}>Edit</Button>
                         <Button variant="primary" onClick={() => { setShowPreview(false); handleSubmit(); }} loading={loading === 'submit'}>
@@ -972,16 +1035,23 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         <div>
             <StyleInjector />
 
-            {/* Preview modal */}
             {showPreview && <PreviewModal />}
 
-            {/* Attachment viewer — renders on top of preview modal when attachment is clicked */}
             {previewAttachment && (
                 <AttachmentViewerModal
                     attachment={previewAttachment}
                     onClose={() => setPreviewAttachment(null)}
                 />
             )}
+
+            {/* US-149: unsaved-changes modal — fires when user tries to navigate away */}
+            <DraftNavigationModal
+                open={showModal}
+                saving={draftModalSaving}
+                onSaveDraft={handleModalSaveDraft}
+                onDiscard={handleModalDiscard}
+                onStay={handleModalStay}
+            />
 
             <div className="page-header" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
                 <div className="page-header__breadcrumb">
@@ -1114,11 +1184,11 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         }}
                     />
                 )}
-                {/* //Step 1 */}
+
                 <Field label="Description" required error={errors.description}>
                     <RTE
                         value={form.description}
-                        onChange={v => { set('description', v) }}
+                        onChange={v => set('description', v)}
                         error={errors.description}
                         placeholder="Describe your request..."
                     />
@@ -1203,6 +1273,7 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                 </div>
 
             </div>
+
         </div>
     );
 }
