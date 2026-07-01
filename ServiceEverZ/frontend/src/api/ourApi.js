@@ -151,4 +151,9 @@ export const userApi = {
   searchByName: (name) => userClient.get('/api/v1/admin/users', { params: { search: name } }).then(raw),
   getById: (id) => userClient.get(`/api/v1/admin/users/${id}`).then(raw),
 };
-
+export const templateApi = {
+  save: (body) => gatewayClient.post('/api/tickets/templates', body).then(uw),
+  getMine: (requesterId) => gatewayClient.get('/api/tickets/templates', { params: { requesterId } }).then(uw),
+  remove: (templateId, requesterId) =>
+    gatewayClient.delete(`/api/tickets/templates/${templateId}`, { params: { requesterId } }).then(uw),
+};
