@@ -8,6 +8,8 @@ import java.util.List;
 public interface SubcategoryRepository extends JpaRepository<Subcategory, Long> {
 
     List<Subcategory> findByCategory_Id(Long categoryId);
+    List<Subcategory> findByCategory_IdAndActiveTrue(Long categoryId);
+    List<Subcategory> findByActiveTrue();
 
     boolean existsByNameAndCategory_Id(String name, Long categoryId);
 }

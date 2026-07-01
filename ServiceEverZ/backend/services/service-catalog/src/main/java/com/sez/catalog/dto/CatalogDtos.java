@@ -17,10 +17,13 @@ public class CatalogDtos {
     public static class ServiceTypeResponse {
         private Long id;
         private String name;
+        private boolean active;
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
+        public boolean isActive() { return active; }
+        public void setActive(boolean active) { this.active = active; }
     }
 
     // ── Category ──────────────────────────────────────────────
@@ -37,12 +40,15 @@ public class CatalogDtos {
         private Long id;
         private String name;
         private Long serviceTypeId;
+        private boolean active;
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
         public Long getServiceTypeId() { return serviceTypeId; }
         public void setServiceTypeId(Long serviceTypeId) { this.serviceTypeId = serviceTypeId; }
+        public boolean isActive() { return active; }
+        public void setActive(boolean active) { this.active = active; }
     }
 
     // ── Subcategory ──────────────────────────────────────────────
@@ -59,12 +65,15 @@ public class CatalogDtos {
         private Long id;
         private String name;
         private Long categoryId;
+        private boolean active;
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
         public Long getCategoryId() { return categoryId; }
         public void setCategoryId(Long categoryId) { this.categoryId = categoryId; }
+        public boolean isActive() { return active; }
+        public void setActive(boolean active) { this.active = active; }
     }
 
     // ── Service Item ──────────────────────────────────────────────
@@ -77,6 +86,7 @@ public class CatalogDtos {
         private boolean requiresApproval;
         private Role approvalRole;
         private boolean accessDateRequired;
+        private boolean active = true;
 
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
@@ -98,6 +108,8 @@ public class CatalogDtos {
 		}
         public boolean isAccessDateRequired() { return accessDateRequired; }
         public void setAccessDateRequired(boolean accessDateRequired) { this.accessDateRequired = accessDateRequired; }
+        public boolean isActive() { return active; }
+        public void setActive(boolean active) { this.active = active; }
     }
 
     public static class ServiceItemResponse {
@@ -110,10 +122,13 @@ public class CatalogDtos {
         private boolean requiresApproval;
         private Role approvalRole;
         private boolean accessDateRequired;
-        
+        private boolean active;
+
         public void setApprovalRole(Role approvalRole) {
 			this.approvalRole = approvalRole;
 		}
+		public boolean isActive() { return active; }
+        public void setActive(boolean active) { this.active = active; }
 		public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
         public String getName() { return name; }
@@ -193,12 +208,15 @@ public void setAccessDateRequired(boolean accessDateRequired) { this.accessDateR
     public static class CatalogTreeNode {
         private Long id;
         private String name;
+        private boolean active;
         private List<CategoryTreeNode> categories;
 
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
+        public boolean isActive() { return active; }
+        public void setActive(boolean active) { this.active = active; }
         public List<CategoryTreeNode> getCategories() { return categories; }
         public void setCategories(List<CategoryTreeNode> categories) { this.categories = categories; }
     }
@@ -206,12 +224,15 @@ public void setAccessDateRequired(boolean accessDateRequired) { this.accessDateR
     public static class CategoryTreeNode {
         private Long id;
         private String name;
+        private boolean active;
         private List<SubcategoryTreeNode> subcategories;
 
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
+        public boolean isActive() { return active; }
+        public void setActive(boolean active) { this.active = active; }
         public List<SubcategoryTreeNode> getSubcategories() { return subcategories; }
         public void setSubcategories(List<SubcategoryTreeNode> subcategories) { this.subcategories = subcategories; }
     }
@@ -219,12 +240,15 @@ public void setAccessDateRequired(boolean accessDateRequired) { this.accessDateR
     public static class SubcategoryTreeNode {
         private Long id;
         private String name;
+        private boolean active;
         private List<ServiceItemResponse> items;
 
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
         public String getName() { return name; }
         public void setName(String name) { this.name = name; }
+        public boolean isActive() { return active; }
+        public void setActive(boolean active) { this.active = active; }
         public List<ServiceItemResponse> getItems() { return items; }
         public void setItems(List<ServiceItemResponse> items) { this.items = items; }
     }

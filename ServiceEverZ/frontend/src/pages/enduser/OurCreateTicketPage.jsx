@@ -1,10 +1,11 @@
+
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { masterApi, ticketApi } from '../../api/ourApi';
 import { getSimilarTickets } from '../../api/ticketApi';
 import { rmoApi } from '../../api/rmoApi';
 import { buildSubject, validateMobile } from '../../utils/helpers';
 import { userApi } from '../../api/userApi';
-import { Button, Spinner } from '../../components/itsm/UI'
+import { Button, Spinner } from '../../components/itsm/UI';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getItemsBySubcategory } from '../../api/serviceCatalogApi';
@@ -807,6 +808,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                 await ticketApi.saveDraft(buildPayload());
                 safeSnack('Draft saved', 'success');
             }
+            markClean();              // US-149
+            clearDraftFromStorage();  // US-149
             if (typeof onBack === 'function') onBack();
             else navigate('/user/drafts');
         } catch (e) {
@@ -835,6 +838,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                 console.log(buildPayload());
             }
             safeSnack('Ticket submitted.', 'success');
+            markClean();              // US-149
+            clearDraftFromStorage();  // US-149
             safeSuccess(t);
         } catch (e) {
             const msg = e?.response?.data?.message || e.message || 'Submission failed';
@@ -903,7 +908,6 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                     background: '#fff', borderRadius: 10, width: '90%', maxWidth: 680,
                     maxHeight: '85vh', overflow: 'auto', boxShadow: '0 8px 32px rgba(0,0,0,0.18)',
                 }}>
-                    {/* Header */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 20px', borderBottom: '1.5px solid #ede9fe' }}>
                         <span style={{ fontWeight: 700, fontSize: 14, color: '#27235C' }}>Ticket Preview</span>
                         <button onClick={() => setShowPreview(false)} style={{ background: 'none', border: 'none', fontSize: 18, cursor: 'pointer', color: '#6b7280' }}>✕</button>
@@ -1194,8 +1198,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                     <Button variant="secondary" onClick={handleDraft} loading={loading === 'draft'} disabled={!!loading && loading !== 'draft'}>
                         {isDraft ? 'Save Draft' : 'Save as Draft'}
                     </Button>
-                    <Button variant="secondary" onClick={() => setShowPreview(true)}>Preview</Button>
-                    <Button variant="primary" onClick={handleSubmit} loading={loading === 'submit'} disabled={!!loading && loading !== 'submit'}>Submit</Button>
+                    {/* <Button variant="secondary" onClick={() => setShowPreview(true)}>Preview</Button> */}
+                    <Button variant="primary" onClick={() => setShowPreview(true)} loading={loading === 'submit'} disabled={!!loading && loading !== 'submit'}>Submit</Button>
                 </div>
 
             </div>

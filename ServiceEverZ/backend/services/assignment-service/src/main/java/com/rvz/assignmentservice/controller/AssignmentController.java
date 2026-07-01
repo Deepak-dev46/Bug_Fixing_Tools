@@ -1,20 +1,28 @@
 package com.rvz.assignmentservice.controller;
 
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.rvz.assignmentservice.dto.ApiResponse;
 import com.rvz.assignmentservice.dto.request.AcknowledgeRequest;
 import com.rvz.assignmentservice.dto.request.TriggerAssignmentRequest;
 import com.rvz.assignmentservice.dto.response.AssignmentResponse;
 import com.rvz.assignmentservice.entity.SupportPersonnelCapacity;
 import com.rvz.assignmentservice.repository.SupportPersonnelCapacityRepository;
+import com.rvz.assignmentservice.repository.TicketAssignmentRepository;
 import com.rvz.assignmentservice.service.AssignmentService;
-import jakarta.validation.Valid;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/assignments")
@@ -22,11 +30,12 @@ public class AssignmentController {
 
     private final AssignmentService assignmentService;
     private final SupportPersonnelCapacityRepository capacityRepo;
-
+    private final TicketAssignmentRepository ticketAssignmentRepo;
     public AssignmentController(AssignmentService assignmentService,
-                                SupportPersonnelCapacityRepository capacityRepo) {
+                                SupportPersonnelCapacityRepository capacityRepo,TicketAssignmentRepository ticketAssignmentRepo) {
         this.assignmentService = assignmentService;
         this.capacityRepo      = capacityRepo;
+        this.ticketAssignmentRepo = ticketAssignmentRepo;
     }
 
     @PostMapping("/trigger")
@@ -41,6 +50,29 @@ public class AssignmentController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/workload-summary")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getWorkloadSummary() {
+        List<SupportPersonnelCapacity> agents = capacityRepo.findByActiveTrue();
+ 
+        List<Map<String, Object>> result = agents.stream().map(agent -> {
+            long activeCount = ticketAssignmentRepo
+                .findBySupportPersonIdAndStatusNot(agent.getSupportPersonId(), "CLOSED")
+                .size();
+ 
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("supportPersonId",     agent.getSupportPersonId());
+            m.put("supportPersonName",   agent.getSupportPersonName());
+            m.put("assignedTicketCount", activeCount);
+            return m;
+        }).toList();
+ 
+        ApiResponse<List<Map<String, Object>>> res = new ApiResponse<>();
+        res.setSuccess(true);
+        res.setMessage("Workload summary fetched");
+        res.setData(result);
+        res.setTimestamp(LocalDateTime.now());
+        return ResponseEntity.ok(res);
+    }
     @PostMapping("/acknowledge")
     public ResponseEntity<ApiResponse<AssignmentResponse>> acknowledge(
             @Valid @RequestBody AcknowledgeRequest request) {
