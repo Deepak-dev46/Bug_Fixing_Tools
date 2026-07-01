@@ -33,13 +33,7 @@ export default function L2ApprovalPage({ showSnack, defaultTab = 'PENDING' }) {
   const [modalLoading, setModalLoading] = useState(false);
   const [action, setAction] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [approvalDesc, setApprovalDesc] = useState('');
-  const [rejectReason, setRejectReason] = useState('');
-  const [rejectDesc, setRejectDesc] = useState('');
   const [processing, setProcessing] = useState(false);
-  const APPROVAL_MAX = 1000;
-  const REJECT_MAX   = 1000;
-  const REJECT_OPTIONS = ['Wrong Version', 'Not Necessary', 'Others'];
 
   useEffect(() => { setTab(defaultTab); }, [defaultTab]);
 
@@ -54,24 +48,21 @@ export default function L2ApprovalPage({ showSnack, defaultTab = 'PENDING' }) {
 
   const openModal = async (a, mode) => {
     setModal({ approval: a, ticket: null, mode });
-    setAction(''); setRemarks(''); setApprovalDesc(''); setRejectReason(''); setRejectDesc('');
+    setAction(''); setRemarks('');
     setModalLoading(true);
     try { const t = await ticketApi.getById(a.ticketId); setModal(prev => ({ ...prev, ticket: t })); } catch { }
     finally { setModalLoading(false); }
   };
 
-  const closeModal = () => { setModal(null); setAction(''); setRemarks(''); setApprovalDesc(''); setRejectReason(''); setRejectDesc(''); };
+  const closeModal = () => { setModal(null); setAction(''); setRemarks(''); };
 
   const handleSubmit = async () => {
     if (!action) { showSnack('Select Approve or Reject', 'warning'); return; }
     setProcessing(true);
     try {
-      const finalRemarks = action === 'APPROVED'
-        ? approvalDesc
-        : (rejectReason === 'Others' ? rejectDesc : rejectReason);
-      await approvalApi.processAction({ ticketId: modal.approval.ticketId, approverLevel: 'L2', action, remarks: finalRemarks });
+      await approvalApi.processAction({ ticketId: modal.approval.ticketId, approverLevel: 'L2', action, remarks });
       showSnack(action === 'APPROVED' ? 'L2 Approved — Assignment triggered' : 'L2 Rejected', action === 'APPROVED' ? 'success' : 'error');
-      const entry = { ...modal.approval, l2Status: action, remarks: finalRemarks, processedAt: new Date().toISOString() };
+      const entry = { ...modal.approval, l2Status: action, remarks, processedAt: new Date().toISOString() };
       const nh = [entry, ...history]; setHistory(nh); saveHistory(nh);
       setApprovals(prev => prev.filter(a => a.ticketId !== modal.approval.ticketId));
       closeModal();
@@ -193,42 +184,17 @@ export default function L2ApprovalPage({ showSnack, defaultTab = 'PENDING' }) {
               {/* Pending: action buttons RIGHT-aligned */}
               {modal.mode === 'pending' && (
                 <div style={{ borderTop: '1px solid var(--gray-1)', paddingTop: 'var(--space-4)' }}>
-
-                  {/* Approval description */}
-                  {action === 'APPROVED' && (
-                    <div className="form-group" style={{ marginBottom: 'var(--space-3)' }}>
-                      <label className="form-label">Approval Remarks <span style={{ fontSize: 10, color: '#9CA3AF' }}>(optional)</span></label>
-                      <textarea className="form-control" value={approvalDesc} onChange={e => { if (e.target.value.length <= APPROVAL_MAX) setApprovalDesc(e.target.value); }} placeholder="Add any notes for your approval..." style={{ minHeight: 72, resize: 'vertical' }} />
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 2 }}>
-                        <span style={{ fontSize: 11, fontWeight: 600, color: approvalDesc.length >= APPROVAL_MAX ? '#EF4444' : approvalDesc.length >= APPROVAL_MAX * 0.8 ? '#F59E0B' : '#9CA3AF' }}>{approvalDesc.length}/{APPROVAL_MAX}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Rejection reason dropdown + conditional description */}
                   {action === 'REJECTED' && (
-                    <div className="form-group" style={{ marginBottom: 'var(--space-3)' }}>
+                    <div className="form-group" style={{ maxWidth: 480, marginBottom: 'var(--space-3)' }}>
                       <label className="form-label">Reason for Rejection <span className="required">*</span></label>
-                      <select className="form-control" value={rejectReason} onChange={e => { setRejectReason(e.target.value); setRejectDesc(''); }} style={{ marginBottom: 8 }}>
-                        <option value="">— Select reason —</option>
-                        {REJECT_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                      {rejectReason === 'Others' && (
-                        <>
-                          <textarea className="form-control" value={rejectDesc} onChange={e => { if (e.target.value.length <= REJECT_MAX) setRejectDesc(e.target.value); }} placeholder="Please describe the reason..." style={{ minHeight: 72, resize: 'vertical' }} />
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 2 }}>
-                            <span style={{ fontSize: 11, fontWeight: 600, color: rejectDesc.length >= REJECT_MAX ? '#EF4444' : rejectDesc.length >= REJECT_MAX * 0.8 ? '#F59E0B' : '#9CA3AF' }}>{rejectDesc.length}/{REJECT_MAX}</span>
-                          </div>
-                        </>
-                      )}
+                      <textarea className="form-control" value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Provide reason..." style={{ minHeight: 72 }} />
                     </div>
                   )}
-
                   <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, alignItems: 'center' }}>
                     <Button variant="ghost" onClick={closeModal}>Cancel</Button>
-                    <button className={`btn btn--sm${action === 'REJECTED' ? ' btn--danger' : ' btn--ghost'}`} onClick={() => { setAction(action === 'REJECTED' ? '' : 'REJECTED'); setApprovalDesc(''); setRejectReason(''); setRejectDesc(''); }}>Reject</button>
-                    <button className={`btn btn--sm${action === 'APPROVED' ? ' btn--success' : ' btn--ghost'}`} onClick={() => { setAction(action === 'APPROVED' ? '' : 'APPROVED'); setRejectReason(''); setRejectDesc(''); }}>Approve</button>
-                    {action && <Button variant={action === 'APPROVED' ? 'success' : 'danger'} onClick={handleSubmit} loading={processing} disabled={action === 'REJECTED' && (!rejectReason || (rejectReason === 'Others' && !rejectDesc.trim()))}>Confirm {action === 'APPROVED' ? 'Approval' : 'Rejection'}</Button>}
+                    <button className={`btn btn--sm${action === 'REJECTED' ? ' btn--danger' : ' btn--ghost'}`} onClick={() => setAction(action === 'REJECTED' ? '' : 'REJECTED')}>Reject</button>
+                    <button className={`btn btn--sm${action === 'APPROVED' ? ' btn--success' : ' btn--ghost'}`} onClick={() => setAction(action === 'APPROVED' ? '' : 'APPROVED')}>Approve</button>
+                    {action && <Button variant={action === 'APPROVED' ? 'success' : 'danger'} onClick={handleSubmit} loading={processing}>Confirm {action === 'APPROVED' ? 'Approval' : 'Rejection'}</Button>}
                   </div>
                 </div>
               )}
