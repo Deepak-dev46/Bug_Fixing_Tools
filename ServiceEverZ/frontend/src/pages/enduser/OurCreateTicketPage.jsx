@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { masterApi, ticketApi } from '../../api/ourApi';
+import { masterApi, ticketApi, templateApi } from '../../api/ourApi';
 import { getSimilarTickets } from '../../api/ticketApi';
 import { rmoApi } from '../../api/rmoApi';
 import { buildSubject, validateMobile } from '../../utils/helpers';
@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getItemsBySubcategory } from '../../api/serviceCatalogApi';
 import { getAllLocations } from '../../api/LocationApi';
 import { getMappingsByUser } from '../../api/assetApi';
-import toast from 'react-hot-toast';
+import toast from '../../utils/toast';
 import {
     Dialog, DialogTitle, DialogContent,
     Stack, Box, Typography, IconButton, CircularProgress
@@ -157,6 +157,13 @@ function RTE({ value, onChange, error, placeholder }) {
         }
         // eslint-disable-next-line
     }, []);
+
+    // NEW: sync when value is changed externally (e.g. template applied)
+    useEffect(() => {
+        if (ref.current && initialized.current && value !== ref.current.innerHTML) {
+            ref.current.innerHTML = value || '';
+        }
+    }, [value]);
 
     const exec = (cmd, val) => {
         ref.current?.focus();
@@ -343,10 +350,10 @@ function SimilarTicketsPanel({ matches, onViewTicket, onDismiss }) {
     const statusColor = (s) => {
         if (!s) return '#6b7280';
         switch (s.toUpperCase()) {
-            case 'OPEN':        return '#059669';
+            case 'OPEN': return '#059669';
             case 'IN_PROGRESS': return '#2563eb';
-            case 'REOPENED':    return '#d97706';
-            default:            return '#6b7280';
+            case 'REOPENED': return '#d97706';
+            default: return '#6b7280';
         }
     };
 
@@ -515,12 +522,9 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
     }, [subcategory]);
 
     const safeSnack = (msg, type) => {
-        if (typeof showSnack === 'function') {
-            showSnack(msg, type);
-        } else {
-            type === 'error' ? toast.error(msg) : toast.success(msg);
-        }
+        type === 'error' ? toast.error(msg) : toast.success(msg);
     };
+
 
     const safeSuccess = (data) => {
         if (typeof onSuccess === 'function') {
@@ -765,6 +769,77 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [restoredForm, priorities.length, items.length]);
+
+    // US-154: fetch this user's own saved templates for the "Select Template" dropdown
+    const [myTemplates, setMyTemplates] = useState([]);
+    const [selectedTemplateId, setSelectedTemplateId] = useState('');
+    useEffect(() => {
+        const uid = currentUser?.id || user?.userId;
+        if (!uid || isDraft) return;
+        templateApi.getMine(uid)
+            .then(list => setMyTemplates(Array.isArray(list) ? list : []))
+            .catch(() => setMyTemplates([]));
+    }, [currentUser, isDraft]);
+
+    // US-154: applying a template only fills fields that don't depend on the
+    // category/sub-category already locked in by navigation (project, item,
+    // priority, description, location, mobile). Category/sub-category are
+    // left untouched since this page can't change them.
+    const applyTemplate = (templateId) => {
+        setSelectedTemplateId(templateId);
+        const t = myTemplates.find(x => String(x.templateId) === String(templateId));
+        if (!t) return;
+        if (t.projectId) set('projectId', String(t.projectId));
+        if (t.mobileNumber) set('mobile', t.mobileNumber);
+        if (t.description) set('description', t.description);
+        if (t.location) set('location', { value: t.location, label: t.location });
+        if (t.priorityId && priorities.length) {
+            const found = priorities.find(p => String(p.priorityId) === String(t.priorityId));
+            if (found) set('priority', { value: found.priorityId, label: found.priorityName });
+        }
+        if (t.itemId && items.length) {
+            const found = items.find(i => String(i.value) === String(t.itemId));
+            if (found) {
+                set('item', t.itemId);
+                setSelectedItemObj(found);
+            }
+            // if not found, the template's item belongs to a different sub-category —
+            // silently skipped rather than filling in a mismatched item.
+        }
+    };
+
+    // US-154: "Save as Template" — always saved under the current user's own id
+    const [savingTemplate, setSavingTemplate] = useState(false);
+    const handleSaveAsTemplate = async () => {
+        const name = window.prompt('Template name:');
+        if (!name || !name.trim()) return;
+        setSavingTemplate(true);
+        try {
+            await templateApi.save({
+                requesterId: currentUser?.id || user?.userId || null,
+                templateName: name.trim(),
+                typeId: serviceType?.id || null,
+                typeName: serviceType?.name || '',
+                categoryId: category?.id ? Number(category.id) : null,
+                categoryName: category?.name || '',
+                subCategoryId: subcategory?.id ? Number(subcategory.id) : null,
+                subCategoryName: subcategory?.name || '',
+                itemId: form.item ? Number(form.item) : null,
+                itemName: selectedItemObj?.name || selectedItemObj?.label || '',
+                priorityId: form.priority?.value ? Number(form.priority.value) : null,
+                priorityName: form.priority?.label || '',
+                projectId: form.projectId ? Number(form.projectId) : null,
+                mobileNumber: form.mobile || '',
+                description: form.description || '',
+                location: form.location?.label || form.location?.value || '',
+            });
+            safeSnack('Template saved', 'success');
+        } catch (err) {
+            safeSnack('Failed to save template', 'error');
+        } finally {
+            setSavingTemplate(false);
+        }
+    };
 
     const validateDraft = () => {
         if (!form.projectId) {
@@ -1066,6 +1141,24 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
 
             <div className="card ct-card-compact">
 
+                {/* ── US-154: Select Template — only ever this user's own templates ── */}
+                {!isDraft && myTemplates.length > 0 && (
+                    <div className="ct-form-grid" style={{ marginBottom: 4 }}>
+                        <Field label="Select Template">
+                            <select
+                                className="ct-form-control"
+                                value={selectedTemplateId}
+                                onChange={e => applyTemplate(e.target.value)}
+                            >
+                                <option value="">— Choose a saved template —</option>
+                                {myTemplates.map(t => (
+                                    <option key={t.templateId} value={t.templateId}>{t.templateName}</option>
+                                ))}
+                            </select>
+                        </Field>
+                    </div>
+                )}
+
                 <div className="ct-section-title" style={{ marginTop: 0 }}>Service Classification</div>
 
                 <div className="ct-form-grid">
@@ -1265,9 +1358,15 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
 
                 <div className="flex-end flex-gap-3">
                     <Button variant="ghost" onClick={() => navigate('/user/dashboard')}>Cancel</Button>
+                    {!isDraft && (
+                        <Button variant="secondary" onClick={handleSaveAsTemplate} loading={savingTemplate} disabled={savingTemplate}>
+                            Save as Template
+                        </Button>
+                    )}
                     <Button variant="secondary" onClick={handleDraft} loading={loading === 'draft'} disabled={!!loading && loading !== 'draft'}>
                         {isDraft ? 'Save Draft' : 'Save as Draft'}
                     </Button>
+
                     {/* <Button variant="secondary" onClick={() => setShowPreview(true)}>Preview</Button> */}
                     <Button variant="primary" onClick={() => setShowPreview(true)} loading={loading === 'submit'} disabled={!!loading && loading !== 'submit'}>Submit</Button>
                 </div>
