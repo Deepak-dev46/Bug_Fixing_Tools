@@ -427,7 +427,7 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 		if (article.getStatus() != ArticleStatus.PUBLISHED)
 			throw new BadRequestException("Feedback only allowed on PUBLISHED articles.");
 		if (req.getUserId() != null && !Boolean.TRUE.equals(req.getIsAnonymous()))
-			if (feedbackRepo.existsByArticleIdAndUserId(articleId, req.getUserId()))
+			if (feedbackRepo.existsByArticle_IdAndUserId(articleId, req.getUserId()))
 				throw new BadRequestException("User already submitted feedback for this article.");
 		KbFeedback fb = new KbFeedback();
 		fb.setArticle(article);
@@ -442,7 +442,7 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 	@Transactional(readOnly = true)
 	public List<FeedbackResponse> getFeedbackByArticle(Long articleId) {
 		findArticleOrThrow(articleId);
-		return feedbackRepo.findByArticleId(articleId).stream().map(this::toFeedback).collect(Collectors.toList());
+		return feedbackRepo.findByArticle_Id(articleId).stream().map(this::toFeedback).collect(Collectors.toList());
 	}
 
 	// ── Categories ────────────────────────────────────────────────────────────
@@ -472,6 +472,95 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 		}
 		return categoryRepo.findByNameContainingIgnoreCaseAndIsActiveTrue(query.trim())
 				.stream().map(this::toCategory).collect(Collectors.toList());
+	}
+
+	// ── Article Lifecycle (Support Personnel) ────────────────────────────────
+
+	@Override
+	@Transactional
+	public ArticleDetailResponse activateArticle(Long articleId) {
+		KbArticle article = findArticleOrThrow(articleId);
+		if (article.getStatus() == ArticleStatus.PUBLISHED)
+			throw new BadRequestException("Article is already PUBLISHED (active).");
+		if (article.getStatus() != ArticleStatus.ARCHIVED && article.getStatus() != ArticleStatus.EXPIRED
+				&& article.getStatus() != ArticleStatus.REJECTED)
+			throw new BadRequestException(
+					"Only ARCHIVED, EXPIRED, or REJECTED articles can be reactivated. Current: "
+							+ article.getStatus());
+		article.setStatus(ArticleStatus.PUBLISHED);
+		articleRepo.save(article);
+		KbArticleVersion ver = versionRepo.findByArticleIdAndIsActiveVersionTrue(articleId)
+				.orElseGet(() -> versionRepo.findByArticleIdOrderByVersionNumberDesc(articleId).stream()
+						.findFirst().orElseThrow(() -> new ResourceNotFoundException("No version found.")));
+		return toDetail(article, ver);
+	}
+
+	@Override
+	@Transactional
+	public ArticleDetailResponse deactivateArticle(Long articleId) {
+		KbArticle article = findArticleOrThrow(articleId);
+		if (article.getStatus() == ArticleStatus.ARCHIVED)
+			throw new BadRequestException("Article is already ARCHIVED (deactivated).");
+		if (article.getStatus() != ArticleStatus.PUBLISHED)
+			throw new BadRequestException(
+					"Only PUBLISHED articles can be deactivated. Current: " + article.getStatus());
+		article.setStatus(ArticleStatus.ARCHIVED);
+		articleRepo.save(article);
+		KbArticleVersion ver = versionRepo.findByArticleIdAndIsActiveVersionTrue(articleId)
+				.orElseGet(() -> versionRepo.findByArticleIdOrderByVersionNumberDesc(articleId).stream()
+						.findFirst().orElseThrow(() -> new ResourceNotFoundException("No version found.")));
+		return toDetail(article, ver);
+	}
+
+	@Override
+	@Transactional
+	public void deleteArticle(Long articleId) {
+		KbArticle article = findArticleOrThrow(articleId);
+		if (article.getStatus() == ArticleStatus.PUBLISHED || article.getStatus() == ArticleStatus.UNDER_REVIEW)
+			throw new BadRequestException(
+					"Cannot delete a PUBLISHED or UNDER_REVIEW article. Deactivate it first.");
+		article.setIsDeleted(true);
+		articleRepo.save(article);
+	}
+
+	// ── Ratings Summary ───────────────────────────────────────────────────────
+
+	@Override
+	@Transactional(readOnly = true)
+	public ArticleRatingSummaryResponse getArticleRatingSummary(Long articleId) {
+		KbArticle article = findArticleOrThrow(articleId);
+		return buildRatingSummary(article);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public List<ArticleRatingSummaryResponse> getAllArticlesRatingSummary() {
+		return articleRepo.findByIsDeletedFalse().stream()
+				.map(this::buildRatingSummary)
+				.collect(Collectors.toList());
+	}
+
+	private ArticleRatingSummaryResponse buildRatingSummary(KbArticle article) {
+		ArticleRatingSummaryResponse r = new ArticleRatingSummaryResponse();
+		r.setArticleId(article.getId());
+		r.setKbNumber(article.getKbNumber());
+		r.setTitle(article.getTitle());
+		Double avg = feedbackRepo.findAverageRatingByArticleId(article.getId());
+		Long count = feedbackRepo.countByArticleId(article.getId());
+		r.setAverageRating(avg != null ? Math.round(avg * 10.0) / 10.0 : null);
+		r.setTotalFeedbackCount(count != null ? count : 0L);
+		// Rating distribution
+		Map<Integer, Long> dist = new java.util.LinkedHashMap<>();
+		for (int i = 1; i <= 5; i++) dist.put(i, 0L);
+		feedbackRepo.findRatingDistributionByArticleId(article.getId())
+				.forEach(row -> dist.put(((Number) row[0]).intValue(), ((Number) row[1]).longValue()));
+		r.setRatingDistribution(dist);
+		// Quality label
+		if (avg == null || count == 0) r.setQualityLabel("No Data");
+		else if (avg >= 4.0) r.setQualityLabel("High");
+		else if (avg >= 2.5) r.setQualityLabel("Medium");
+		else r.setQualityLabel("Low");
+		return r;
 	}
 
 	// ── Private Helpers ───────────────────────────────────────────────────────

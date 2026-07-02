@@ -98,4 +98,17 @@ public class ProblemNotificationService {
 				+ "<p>This problem has been fully resolved and closed.</p>";
 		send(to, subject, body);
 	}
+
+	// FIX (Bug): this method was missing entirely even though
+	// ProblemServiceImpl.reopenProblem() calls notifService.notifyManagerProblemReopened(p, reason),
+	// which caused a compile failure across the whole module.
+	public void notifyManagerProblemReopened(Problem p, String reason) {
+		String to = resolveEmail(p.getManagerId());
+		String subject = "[Problem Management] Problem Reopened: " + p.getProblemNumber();
+		String body = "<h3>Problem Reopened</h3>" + "<p><b>Problem #:</b> " + p.getProblemNumber() + "</p>"
+				+ "<p><b>Title:</b> " + p.getTitle() + "</p>" + "<p><b>Reopen Count:</b> " + p.getReopenCount()
+				+ "</p>" + "<p><b>Reason:</b> " + (reason != null ? reason : "N/A") + "</p>"
+				+ "<p>This problem is being reassessed by the support team.</p>";
+		send(to, subject, body);
+	}
 }

@@ -33,9 +33,14 @@ public class ProblemResponse {
 	private LocalDateTime permanentFixAppliedAt;
 	private Boolean hasKnownErrorRecord;
 	private LocalDateTime closedAt;
+	private LocalDateTime reopenedAt;
+	private Integer reopenCount;
 	private LocalDateTime createdAt;
 	private LocalDateTime updatedAt;
 	private List<LinkedIncidentDto> linkedIncidents;
+
+	/** Internal notes logged by ITSM Managers against this problem (most recent first) */
+	private List<ProblemNoteResponse> notes;
 
 	/** All file attachments grouped across all sections (SOLUTION, ROOT_CAUSE, WORKAROUND, PERMANENT_FIX) */
 	private List<ProblemAttachmentResponse> attachments;
@@ -270,6 +275,30 @@ public class ProblemResponse {
 
 	public void setClosedAt(LocalDateTime closedAt) {
 		this.closedAt = closedAt;
+	}
+
+	public LocalDateTime getReopenedAt() {
+		return reopenedAt;
+	}
+
+	public void setReopenedAt(LocalDateTime reopenedAt) {
+		this.reopenedAt = reopenedAt;
+	}
+
+	public Integer getReopenCount() {
+		return reopenCount;
+	}
+
+	public void setReopenCount(Integer reopenCount) {
+		this.reopenCount = reopenCount;
+	}
+
+	public List<ProblemNoteResponse> getNotes() {
+		return notes;
+	}
+
+	public void setNotes(List<ProblemNoteResponse> notes) {
+		this.notes = notes;
 	}
 
 	public LocalDateTime getCreatedAt() {

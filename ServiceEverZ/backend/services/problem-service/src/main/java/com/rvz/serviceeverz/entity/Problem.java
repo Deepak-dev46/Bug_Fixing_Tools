@@ -80,6 +80,13 @@ public class Problem {
 
 	private LocalDateTime closedAt;
 
+	/** Timestamp of the most recent reopen action (null if never reopened) */
+	private LocalDateTime reopenedAt;
+
+	/** How many times this problem has been reopened after being closed */
+	@Column(nullable = false)
+	private Integer reopenCount = 0;
+
 	@Column(updatable = false)
 	private LocalDateTime createdAt;
 
@@ -246,6 +253,22 @@ public class Problem {
 
 	public void setClosedAt(LocalDateTime closedAt) {
 		this.closedAt = closedAt;
+	}
+
+	public LocalDateTime getReopenedAt() {
+		return reopenedAt;
+	}
+
+	public void setReopenedAt(LocalDateTime reopenedAt) {
+		this.reopenedAt = reopenedAt;
+	}
+
+	public Integer getReopenCount() {
+		return reopenCount;
+	}
+
+	public void setReopenCount(Integer reopenCount) {
+		this.reopenCount = reopenCount;
 	}
 
 	public LocalDateTime getCreatedAt() {

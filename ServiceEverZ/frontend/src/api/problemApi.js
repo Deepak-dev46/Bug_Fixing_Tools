@@ -31,6 +31,30 @@ export const createProblem = (body) =>
 export const linkIncident = (problemId, body) =>
   problemApi.post(`/api/problems/${problemId}/link-incident`, body);
 
+/**
+ * Link MULTIPLE incidents to a problem in one call.
+ * @param {number} problemId
+ * @param {{ incidentIds: number[], linkedBySpId: number, notes?: string }} body
+ */
+export const linkIncidents = (problemId, body) =>
+  problemApi.post(`/api/problems/${problemId}/link-incidents`, body);
+
+/**
+ * Unlink a single incident from a problem. Removes only the relationship —
+ * the incident record itself is untouched.
+ * @param {number} problemId
+ * @param {number} linkId - the linkId from problem.linkedIncidents[].linkId
+ */
+export const unlinkIncident = (problemId, linkId) =>
+  problemApi.delete(`/api/problems/${problemId}/incident-links/${linkId}`);
+
+/**
+ * Trending Problems — problems with the most recurring (linked) incidents,
+ * sorted by linked incident count descending.
+ */
+export const getTrendingProblems = () =>
+  problemApi.get('/api/problems/trending');
+
 /** Submit Root Cause Analysis */
 export const submitRca = (problemId, body) =>
   problemApi.put(`/api/problems/${problemId}/rca`, body);
@@ -48,6 +72,14 @@ export const closeProblem = (problemId, closedBySpId) =>
   problemApi.put(`/api/problems/${problemId}/close`, null, {
     params: { closedBySpId },
   });
+
+/**
+ * Reopen a closed problem (US75 — Support Personnel).
+ * @param {number} problemId
+ * @param {{ reopenedBySpId: number, reason: string }} body
+ */
+export const reopenProblem = (problemId, body) =>
+  problemApi.put(`/api/problems/${problemId}/reopen`, body);
 
 /** Get a problem by its internal ID */
 export const getProblemById = (id) =>
@@ -80,6 +112,29 @@ export const getProblemsByManager = (managerId) =>
 /** Search problems by keyword */
 export const searchProblems = (keyword) =>
   problemApi.get('/api/problems/search', { params: { keyword } });
+
+// ── Notes Management Endpoints (US68 / US69) ──────────────────────────────────
+
+/**
+ * Add an internal note to a problem (US68 — ITSM Manager).
+ * @param {number} problemId
+ * @param {{ noteText: string, createdBySpId: number }} body
+ */
+export const addProblemNote = (problemId, body) =>
+  problemApi.post(`/api/problems/${problemId}/notes`, body);
+
+/**
+ * Edit an existing internal note (US69 — ITSM Manager).
+ * @param {number} problemId
+ * @param {number} noteId
+ * @param {{ noteText: string, updatedBySpId: number }} body
+ */
+export const editProblemNote = (problemId, noteId, body) =>
+  problemApi.put(`/api/problems/${problemId}/notes/${noteId}`, body);
+
+/** List all internal notes logged against a problem (most recent first) */
+export const getProblemNotes = (problemId) =>
+  problemApi.get(`/api/problems/${problemId}/notes`);
 
 // ── KEDB Endpoints ─────────────────────────────────────────────────────────────
 

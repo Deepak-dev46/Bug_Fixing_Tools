@@ -8,6 +8,7 @@ import {
 import SearchIcon  from '@mui/icons-material/Search';
 import AddIcon     from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import { useNavigate } from 'react-router-dom';
 import { getAllProblems, getProblemById, searchProblems } from '../../api/problemApi';
 import { ProblemStatusChip, PriorityChip, ImpactChip } from '../../components/problem/ProblemStatusChip';
@@ -135,6 +136,14 @@ export default function ProblemListPage() {
                 <RefreshIcon fontSize="small" />
               </IconButton>
             </Tooltip>
+            <Button
+              variant="outlined"
+              startIcon={<TrendingUpIcon />}
+              onClick={() => navigate('/support/problem-records/trending')}
+              sx={{ borderColor: '#27235C', color: '#27235C' }}
+            >
+              Trending
+            </Button>
             <Button
               variant="contained"
               startIcon={<AddIcon />}

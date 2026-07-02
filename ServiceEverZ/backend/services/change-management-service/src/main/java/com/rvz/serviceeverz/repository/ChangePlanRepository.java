@@ -11,4 +11,5 @@ import java.util.List;
 public interface ChangePlanRepository extends JpaRepository<ChangePlan, Long> {
     List<ChangePlan> findAllByCreatedBySpId(Long spId);
     List<ChangePlan> findAllByStatus(ChangeStatus status);
+    List<ChangePlan> findAllByChangeNumberStartingWithOrderByChangeNumberDesc(String prefix);
 }

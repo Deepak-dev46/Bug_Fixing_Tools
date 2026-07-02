@@ -62,6 +62,11 @@ public interface AssetService {
 
 	byte[] generateBulkImportTemplate(String category);
 
+	// ── Export ───────────────────────────────────────────────────
+	byte[] exportAssetsAsCsv();
+
+	byte[] exportAssetsAsExcel();
+
 	/** Returns the raw JPA entity — used only by the invoice stream endpoint. */
 	Asset getRawAsset(Long id);
 }

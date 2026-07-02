@@ -38,6 +38,11 @@
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiResponse<>(false, ex.getMessage(), null));
         }
     
+        @ExceptionHandler(UnauthorizedAccessException.class)
+        public ResponseEntity<ApiResponse<String>> handleUnauthorized(UnauthorizedAccessException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiResponse<>(false, ex.getMessage(), null));
+        }
+
         @ExceptionHandler(IllegalStateException.class)
         public ResponseEntity<ApiResponse<String>> handleIllegalState(IllegalStateException ex) {
             return ResponseEntity.badRequest().body(new ApiResponse<>(false, ex.getMessage(), null));
