@@ -257,4 +257,9 @@ public class AuthServiceImpl {
 		}
 		return "Audited..";
 	}
+
+	
+	public List<SupportLogin> getLoginData() {
+		return supportLoginRepo.findAll();
+	}
 }
