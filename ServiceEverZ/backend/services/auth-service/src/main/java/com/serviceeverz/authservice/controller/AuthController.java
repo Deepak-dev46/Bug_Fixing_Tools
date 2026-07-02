@@ -1,6 +1,9 @@
 package com.serviceeverz.authservice.controller;
  
+
+import java.util.List;
 import com.serviceeverz.authservice.dto.*;
+import com.serviceeverz.authservice.entity.SupportLogin;
 import com.serviceeverz.authservice.service.AuthServiceImpl;
 import com.serviceeverz.authservice.service.IForgotPasswordService;
 import jakarta.validation.Valid;
@@ -18,6 +21,17 @@ public class AuthController {
         this.authService = authService;
         this.forgotPasswordService = forgotPasswordService;
     }
+    
+    @PostMapping("/logoutStatus")
+    public ResponseEntity<String> logoutStatus(@RequestBody UserDetailDto dto){
+    	return ResponseEntity.ok(authService.logoutStatus(dto));
+    }
+
+     
+    @GetMapping("/loginData")
+    public ResponseEntity<List<SupportLogin>> getLoginData() {
+        return ResponseEntity.ok(authService.getLoginData());
+    }   
  
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request) {

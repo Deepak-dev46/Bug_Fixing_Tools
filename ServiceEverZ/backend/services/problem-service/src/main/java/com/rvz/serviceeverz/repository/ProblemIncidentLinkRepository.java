@@ -1,6 +1,7 @@
 package com.rvz.serviceeverz.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -12,4 +13,11 @@ public interface ProblemIncidentLinkRepository extends JpaRepository<ProblemInci
 	boolean existsByProblemIdAndIncidentId(Long problemId, Long incidentId);
 
 	List<ProblemIncidentLink> findAllByIncidentId(Long incidentId);
+
+	/** Used by unlink: fetch a specific link scoped to its parent problem so a
+	 *  caller can't unlink a row that belongs to a different problem. */
+	Optional<ProblemIncidentLink> findByIdAndProblemId(Long id, Long problemId);
+
+	/** Used by Trending Problems: how many distinct incidents are linked to a problem */
+	long countByProblemId(Long problemId);
 }

@@ -527,6 +527,17 @@ function SlaTimerCard({ ticket, onTicketUpdate }) {
         )}
       </Stack>
 
+      {isPaused && ticket.holdReason && (
+        <Box sx={{ mt: 1.5, p: 1.2, borderRadius: '10px', backgroundColor: '#fff', border: '1px solid #E5E7EB' }}>
+          <Typography sx={{ fontSize: '0.68rem', color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 0.3 }}>
+            Hold Reason
+          </Typography>
+          <Typography sx={{ fontSize: '0.78rem', color: '#374151', wordBreak: 'break-word' }}>
+            {ticket.holdReason}
+          </Typography>
+        </Box>
+      )}
+
       {/* Pause / Resume buttons */}
       {/* {!isClosed && !isResolved && (
         <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>

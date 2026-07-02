@@ -17,6 +17,8 @@ import {
  Divider,
  IconButton,
  Stack,
+ Switch,
+ FormControlLabel,
 } from '@mui/material';
 import {
  PersonAdd,
@@ -26,6 +28,7 @@ import {
  AddBusiness,
  AddCircleOutline,
  LocationOn,
+ Schedule,
 } from '@mui/icons-material';
 import { toast } from 'react-toastify';
 import { createUserSchema } from '../../validations/userSchema';
@@ -65,6 +68,8 @@ const CreateUserDialog = ({ open, onClose, onSubmit, loading, error }) => {
    designationId: '',
    locationId: '',
    managerId: '',
+   isTemporary: false,
+   accountExpiryDate: '',
   },
  });
  
@@ -72,6 +77,7 @@ const CreateUserDialog = ({ open, onClose, onSubmit, loading, error }) => {
  const selectedDepartmentId = watch('departmentId');
  const selectedDesignationId = watch('designationId');
  const selectedLocationId = watch('locationId');
+ const isTemporary = watch('isTemporary');
  
  const [departments, setDepartments] = useState([]);
  const [designations, setDesignations] = useState([]);
@@ -401,6 +407,10 @@ const CreateUserDialog = ({ open, onClose, onSubmit, loading, error }) => {
    designationId: Number(formData.designationId),
    locationId: formData.locationId ? Number(formData.locationId) : null,
    managerId: formData.managerId ? Number(formData.managerId) : null,
+   isTemporary: !!formData.isTemporary,
+   accountExpiryDate: formData.isTemporary && formData.accountExpiryDate
+    ? formData.accountExpiryDate  // local ISO string — no UTC conversion
+    : null,
   };
  
   onSubmit(payload);
@@ -614,6 +624,105 @@ const CreateUserDialog = ({ open, onClose, onSubmit, loading, error }) => {
         )}
        />
       </Grid>
+
+      {/* ── NEW: Temporary user toggle ── */}
+      <Grid item xs={12}>
+       <Controller
+        name="isTemporary"
+        control={control}
+        render={({ field }) => (
+         <FormControlLabel
+          control={
+           <Switch
+            checked={!!field.value}
+            onChange={(e) => {
+             field.onChange(e.target.checked);
+             if (!e.target.checked) setValue('accountExpiryDate', '');
+            }}
+           />
+          }
+          label={
+           <Box>
+            <Typography sx={{ fontSize: '0.85rem', fontWeight: 600 }}>
+             Temporary user
+            </Typography>
+            <Typography sx={{ fontSize: '0.72rem', color: '#6B7280' }}>
+             Auto-disables login access once the expiry date/time is reached
+            </Typography>
+           </Box>
+          }
+         />
+        )}
+       />
+      </Grid>
+
+      {/* ── NEW: Expiry date/time, shown only when temporary ── */}
+      {isTemporary && (
+       <Grid item xs={12}>
+         <Controller
+           name="accountExpiryDate"
+           control={control}
+           render={({ field }) => {
+             const val      = field.value || '';
+             const datePart = val ? val.slice(0, 10) : '';
+             const timePart = val && val.includes('T') ? val.slice(11, 16) : '09:00';
+
+             return (
+               <Box>
+                 <Typography sx={{ fontSize: '0.78rem', fontWeight: 600, color: '#6B7280', mb: 0.75 }}>
+                   <Schedule sx={{ fontSize: 14, verticalAlign: 'middle', color: '#97247E', mr: 0.5 }} />
+                   Account Expiry Date &amp; Time
+                 </Typography>
+                 <Grid container spacing={1.5}>
+                   <Grid item xs={12} sm={6}>
+                     <TextField
+                       type="date" fullWidth size="small" label="Expiry date"
+                       value={datePart}
+                       onChange={(e) => {
+                         const d = e.target.value;
+                         field.onChange(d ? `${d}T${timePart}:00` : '');
+                       }}
+                       InputLabelProps={{ shrink: true }}
+                       inputProps={{ min: new Date().toISOString().slice(0, 10) }}
+                       error={!!errors.accountExpiryDate}
+                     />
+                   </Grid>
+                   <Grid item xs={12} sm={6}>
+                     <TextField
+                       select fullWidth size="small" label="Time (24h)"
+                       value={timePart}
+                       onChange={(e) => {
+                         const t = e.target.value;
+                         field.onChange(datePart ? `${datePart}T${t}:00` : '');
+                       }}
+                     >
+                       {Array.from({ length: 48 }, (_, i) => {
+                         const h = String(Math.floor(i / 2)).padStart(2, '0');
+                         const m = i % 2 === 0 ? '00' : '30';
+                         return `${h}:${m}`;
+                       }).map((t) => (
+                         <MenuItem key={t} value={t}>{t}</MenuItem>
+                       ))}
+                     </TextField>
+                   </Grid>
+                 </Grid>
+                 {errors.accountExpiryDate && (
+                   <Typography sx={{ fontSize: '0.72rem', color: '#E01950', mt: 0.5 }}>
+                     {errors.accountExpiryDate.message}
+                   </Typography>
+                 )}
+                 {datePart && timePart && (
+                   <Typography sx={{ fontSize: '0.72rem', color: '#6B7280', mt: 0.5 }}>
+                     Will expire: {datePart} at {timePart}
+                   </Typography>
+                 )}
+               </Box>
+             );
+           }}
+         />
+       </Grid>
+      )}
+
  {/* <Grid item xs={12}>
        <Controller
         name="managerId"
@@ -801,6 +910,7 @@ const CreateUserDialog = ({ open, onClose, onSubmit, loading, error }) => {
         {watched.email ? ` · ${watched.email}` : ''}
         {selectedDepartmentName ? ` · ${selectedDepartmentName}` : ''}
         {selectedLocationName ? ` · ${selectedLocationName}` : ''}
+        {watched.isTemporary ? ' · Temporary account' : ''}
        </Typography>
       </Box>
      )}

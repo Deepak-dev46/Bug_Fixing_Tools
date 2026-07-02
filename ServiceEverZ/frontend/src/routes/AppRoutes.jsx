@@ -67,6 +67,7 @@ import { ProblemStatusChip } from '../components/problem/ProblemStatusChip';
 import KEDBPage from '../pages/problems/KEDBPage';
 import ProblemFormPage from '../pages/problems/ProblemFormPage';
 import ProblemListPage from '../pages/problems/ProblemListPage';
+import TrendingProblemsPage from '../pages/problems/TrendingProblemsPage';
 import AssetFormPage from '../components/asset/AssetForm';
 import BulkImportPage from '../pages/assets/BulkImportPage';
 import DraftsPage from '../pages/enduser/DraftsPage';
@@ -84,6 +85,7 @@ import CreateTicketWrapper from '../pages/enduser/CreateTicketWrapper';
 import TicketMonitorPage from '../pages/itsm/TicketMonitorPage';
 import ITSMManagerDashboardPage from '../pages/itsm/ITSMManagerDashboardPage';
 import FeatureControlPage from '../pages/admin/FeatureControlPage';
+import SupportPersonLogin from '../pages/admin/SupportPersonLogin';
  
  
  
@@ -190,6 +192,7 @@ const AppRoutes = () => (
       <Route path="changeplan/create"                element={<Suspense fallback={<PageFallback />}><ChangeFormPage /></Suspense>} />
       <Route path="changeplan"                       element={<Suspense fallback={<PageFallback />}><ChangeListPage /></Suspense>} />
       <Route path="problem-records"                  element={<Suspense fallback={<PageFallback />}><ProblemListPage /></Suspense>} />
+      <Route path="problem-records/trending"         element={<Suspense fallback={<PageFallback />}><TrendingProblemsPage /></Suspense>} />
       <Route path="problem-records/create"           element={<Suspense fallback={<PageFallback />}><ProblemFormPage /></Suspense>} />
       <Route path="problem-records/:id"              element={<Suspense fallback={<PageFallback />}><ProblemDetailPanel /></Suspense>} />
     </Route>
@@ -210,10 +213,12 @@ const AppRoutes = () => (
   <Route path="assign-incidents"                 element={<ManualAssignPage defaultTab="incidents" />} />
   <Route path="monitor"                          element={<TicketMonitorPage />} />
   <Route path="sla"                              element={<SlaManagementPage />} />
+  <Route path="audit"                              element={<SupportPersonLogin />} />
   <Route path="asset-approval"                   element={<Suspense fallback={<PageFallback />}><ITSMManagerAssetPage /></Suspense>} />
   <Route path="retention"                        element={<Suspense fallback={<PageFallback />}><RetentionPolicyPage /></Suspense>} />
   <Route path="changemanagement"                 element={<Suspense fallback={<PageFallback />}><ITSMManagerChangePage /></Suspense>} />
   <Route path="problem-management"               element={<Suspense fallback={<PageFallback />}><ITSMManagerProblemPage /></Suspense>} />
+  <Route path="problem-management/trending"      element={<Suspense fallback={<PageFallback />}><TrendingProblemsPage /></Suspense>} />
   <Route path="knowledgebase"                    element={<Suspense fallback={<PageFallback />}><ITSMManagerPage /></Suspense>} />
   <Route path="reports"                          element={<Suspense fallback={<PageFallback />}><ReportsPage /></Suspense>} />
 </Route>

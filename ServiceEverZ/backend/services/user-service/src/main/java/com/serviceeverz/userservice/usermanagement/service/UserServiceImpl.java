@@ -19,6 +19,7 @@ import org.apache.commons.csv.CSVRecord;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 // ✅ CORRECT Transactional import (NOT jakarta.transaction.Transactional)
@@ -154,6 +155,18 @@ public class UserServiceImpl implements IUserService {
         return v == null ? "" : v.trim();
     }
  
+    // ── NEW: validate temporary-user expiry input ───────────────────────────
+    private void validateTemporaryUser(Boolean isTemporary, LocalDateTime accountExpiryDate) {
+        if (Boolean.TRUE.equals(isTemporary)) {
+            if (accountExpiryDate == null) {
+                throw new BusinessException("Account expiry date is required for temporary users");
+            }
+            if (!accountExpiryDate.isAfter(LocalDateTime.now())) {
+                throw new BusinessException("Account expiry date must be in the future");
+            }
+        }
+    }
+ 
     // ── User activation ───────────────────────────────────────────────────────
  
     public void activateUserOnFirstLogin(String email) {
@@ -186,6 +199,7 @@ public class UserServiceImpl implements IUserService {
         DepartmentEntity department = getDepartmentOrThrow(req.getDepartmentId());
         DesignationEntity designation = getDesignationOrThrow(req.getDesignationId());
         validateDepartmentDesignation(department, designation);
+        validateTemporaryUser(req.getIsTemporary(), req.getAccountExpiryDate());
  
         Location location = null;
         if (req.getLocationId() != null) {
@@ -207,6 +221,10 @@ public class UserServiceImpl implements IUserService {
         u.setFirstLogin(true);
         u.setStatus(UserStatus.PENDINGACTIVATION);
         u.setCreatedBy(adminId == null ? 0L : adminId);
+ 
+        // ── Set temporary user / expiry ─────────────────────────────────────
+        u.setTemporary(Boolean.TRUE.equals(req.getIsTemporary()));
+        u.setAccountExpiryDate(Boolean.TRUE.equals(req.getIsTemporary()) ? req.getAccountExpiryDate() : null);
  
         // ── Set manager ──────────────────────────────────────────────────────
         if (req.getManagerId() != null) {
@@ -469,6 +487,24 @@ public class UserServiceImpl implements IUserService {
             u.setManagerId(req.getManagerId());
         }
  
+        // ── Temporary user / expiry handling ────────────────────────────────
+        if (req.getIsTemporary() != null) {
+            if (Boolean.TRUE.equals(req.getIsTemporary())) {
+                LocalDateTime newExpiry = req.getAccountExpiryDate() != null
+                        ? req.getAccountExpiryDate() : u.getAccountExpiryDate();
+                validateTemporaryUser(true, newExpiry);
+                u.setTemporary(true);
+                u.setAccountExpiryDate(newExpiry);
+            } else {
+                u.setTemporary(false);
+                u.setAccountExpiryDate(null);
+                u.setAutoDisabledDueToExpiry(false);
+            }
+        } else if (req.getAccountExpiryDate() != null && u.isTemporary()) {
+            validateTemporaryUser(true, req.getAccountExpiryDate());
+            u.setAccountExpiryDate(req.getAccountExpiryDate());
+        }
+ 
         if (req.getStatus() != null) u.setStatus(req.getStatus());
  
         return UserResponse.fromUser(repo.save(u));
@@ -480,6 +516,41 @@ public class UserServiceImpl implements IUserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
         user.setLocation(getLocationOrThrow(locationId));
         return UserResponse.fromUser(repo.save(user));
+    }
+ 
+    // ── NEW: extend a temporary user's expiry and re-enable if disabled ───────
+    @Override
+    public UserResponse extendUserExpiry(Long id, LocalDateTime newExpiryDate, String adminEmail) {
+        User u = repo.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
+ 
+        if (!u.isTemporary()) {
+            throw new BusinessException("User is not a temporary account");
+        }
+        if (newExpiryDate == null || !newExpiryDate.isAfter(LocalDateTime.now())) {
+            throw new BusinessException("New expiry date must be in the future");
+        }
+ 
+        u.setAccountExpiryDate(newExpiryDate);
+        u.setAutoDisabledDueToExpiry(false);
+        if (u.getStatus() == UserStatus.DISABLED) {
+            u.setStatus(UserStatus.ACTIVE);
+        }
+        return UserResponse.fromUser(repo.save(u));
+    }
+ 
+    // ── NEW: auto-disable expired temporary users, runs every minute ──────────
+    @Scheduled(fixedRate = 60_000)
+    @Transactional
+    public void disableExpiredTemporaryUsers() {
+        List<User> expiredUsers = repo.findByTemporaryTrueAndAccountExpiryDateBeforeAndStatusNot(
+                LocalDateTime.now(), UserStatus.DISABLED);
+ 
+        for (User u : expiredUsers) {
+            u.setStatus(UserStatus.DISABLED);
+            u.setAutoDisabledDueToExpiry(true);
+            repo.save(u);
+        }
     }
  // ── NEW: get eligible managers ─────────────────────────────────────────────
  
@@ -533,8 +604,13 @@ public class UserServiceImpl implements IUserService {
     @Override
     public boolean isUserActive(Long id) {
         return repo.findById(id)
-                .map(u -> u.getStatus() == UserStatus.ACTIVE
-                        || u.getStatus() == UserStatus.PENDINGACTIVATION)
+                .map(u -> {
+                    boolean statusOk = u.getStatus() == UserStatus.ACTIVE
+                            || u.getStatus() == UserStatus.PENDINGACTIVATION;
+                    boolean notExpired = !(u.isTemporary() && u.getAccountExpiryDate() != null
+                            && u.getAccountExpiryDate().isBefore(LocalDateTime.now()));
+                    return statusOk && notExpired;
+                })
                 .orElse(false);
     }
  

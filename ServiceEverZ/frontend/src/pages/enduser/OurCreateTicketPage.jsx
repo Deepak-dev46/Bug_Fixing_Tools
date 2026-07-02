@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { masterApi, ticketApi } from '../../api/ourApi';
+import { masterApi, ticketApi, templateApi } from '../../api/ourApi';
 import { getSimilarTickets } from '../../api/ticketApi';
 import { rmoApi } from '../../api/rmoApi';
 import { buildSubject, validateMobile } from '../../utils/helpers';
@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getItemsBySubcategory } from '../../api/serviceCatalogApi';
 import { getAllLocations } from '../../api/LocationApi';
 import { getMappingsByUser } from '../../api/assetApi';
-import toast from 'react-hot-toast';
+import toast from '../../utils/toast';
 import {
     Dialog, DialogTitle, DialogContent,
     Stack, Box, Typography, IconButton, CircularProgress
@@ -111,6 +111,28 @@ const styles = `
     margin: 10px 0 8px;
     grid-column: 1 / -1;
   }
+    .rte-resizable {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 150px;
+    height: 180px;
+    max-height: 500px;
+    resize: vertical;
+    overflow: hidden;
+    border-radius: 6px;
+  }
+  .rte-resizable .rte-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .rte-resizable .rte-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
   @keyframes ct-shake {
     0%,100% { transform: translateX(0); }
     25% { transform: translateX(-3px); }
@@ -146,26 +168,83 @@ function Field({ label, required, error, children, className = '' }) {
     );
 }
 
-function RTE({ value, onChange, error, placeholder }) {
+function RTE({ value, onChange, error, placeholder, maxLength = 2000 }) {
     const ref = useRef(null);
     const initialized = useRef(false);
+    const [charCount, setCharCount] = useState(0);
 
     useEffect(() => {
         if (ref.current && !initialized.current) {
             ref.current.innerHTML = value || '';
             initialized.current = true;
+            setCharCount((ref.current.innerText || '').length);
         }
         // eslint-disable-next-line
     }, []);
+
+    useEffect(() => {
+        if (ref.current && initialized.current && value !== ref.current.innerHTML) {
+            ref.current.innerHTML = value || '';
+            setCharCount((ref.current.innerText || '').length);
+        }
+    }, [value]);
 
     const exec = (cmd, val) => {
         ref.current?.focus();
         document.execCommand(cmd, false, val ?? null);
         onChange(ref.current?.innerHTML || '');
+        setCharCount((ref.current?.innerText || '').length);
     };
 
+    const handleInput = () => {
+        const text = ref.current?.innerText || '';
+        if (text.length > maxLength) {
+            // trim back down to maxLength characters
+            const trimmed = text.slice(0, maxLength);
+            ref.current.innerText = trimmed;
+            // move cursor to end
+            const range = document.createRange();
+            const sel = window.getSelection();
+            range.selectNodeContents(ref.current);
+            range.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(range);
+        }
+        const finalText = ref.current?.innerText || '';
+        setCharCount(finalText.length);
+        onChange(ref.current?.innerHTML || '');
+    };
+
+    // return (
+    //     <div style={{ overflow: 'auto', width: '100%', height: '110px' }}>
+    //         <div className={`rte-wrapper${error ? ' error' : ''}`}>
+    //             <div className="rte-toolbar">
+    //                 {[['B', 'bold', 'bold'], ['I', 'italic', 'italic'], ['U', 'underline', 'underline']].map(([l, c, cls]) => (
+    //                     <button key={c} type="button" className={`rte-btn ${cls}`} onMouseDown={e => { e.preventDefault(); exec(c); }}>{l}</button>
+    //                 ))}
+    //                 <div className="rte-divider" />
+    //                 <button type="button" className="rte-btn" onMouseDown={e => { e.preventDefault(); exec('insertUnorderedList'); }}>Bullet List</button>
+    //                 <button type="button" className="rte-btn" onMouseDown={e => { e.preventDefault(); exec('insertOrderedList'); }}>Numbered List</button>
+    //                 <button type="button" className="rte-btn link" onMouseDown={e => { e.preventDefault(); const u = window.prompt('Enter URL:'); if (u) exec('createLink', u); }}>Link</button>
+    //                 <div className="rte-divider" />
+    //                 <button type="button" className="rte-btn" style={{ color: 'var(--gray-5)', fontSize: 11 }} onMouseDown={e => { e.preventDefault(); exec('removeFormat'); }}>Clear</button>
+    //             </div>
+    //             <div ref={ref} className="rte-body" style={{ overflow: 'auto', minHeight: 75 }} contentEditable suppressContentEditableWarning
+    //                 data-placeholder={placeholder || 'Describe your request in detail...'}
+    //                 onInput={handleInput} />
+    //         </div>
+    //         <div style={{
+    //             display: 'flex', justifyContent: 'flex-end',
+    //             fontSize: 11, color: charCount >= maxLength ? '#dc2626' : '#9ca3af',
+    //             marginTop: 2,
+    //         }}>
+    //             {charCount}/{maxLength}
+    //         </div>
+    //         {error && <div className="ct-form-error">{error}</div>}
+    //     </div>
+    // );
     return (
-        <div style={{ overflow: 'auto', width: '100%', height: '110px' }}>
+        <div className="rte-resizable">
             <div className={`rte-wrapper${error ? ' error' : ''}`}>
                 <div className="rte-toolbar">
                     {[['B', 'bold', 'bold'], ['I', 'italic', 'italic'], ['U', 'underline', 'underline']].map(([l, c, cls]) => (
@@ -178,11 +257,17 @@ function RTE({ value, onChange, error, placeholder }) {
                     <div className="rte-divider" />
                     <button type="button" className="rte-btn" style={{ color: 'var(--gray-5)', fontSize: 11 }} onMouseDown={e => { e.preventDefault(); exec('removeFormat'); }}>Clear</button>
                 </div>
-                <div ref={ref} className="rte-body" style={{ overflow: 'auto', minHeight: 75 }} contentEditable suppressContentEditableWarning
+                <div ref={ref} className="rte-body" contentEditable suppressContentEditableWarning
                     data-placeholder={placeholder || 'Describe your request in detail...'}
-                    onInput={() => onChange(ref.current?.innerHTML || '')} />
+                    onInput={handleInput} />
             </div>
-            {error && <div className="ct-form-error">{error}</div>}
+            <div style={{
+                display: 'flex', justifyContent: 'flex-end',
+                fontSize: 11, color: charCount >= maxLength ? '#dc2626' : '#9ca3af',
+                padding: '2px 4px 0',
+            }}>
+                {charCount}/{maxLength}
+            </div>
         </div>
     );
 }
@@ -343,10 +428,10 @@ function SimilarTicketsPanel({ matches, onViewTicket, onDismiss }) {
     const statusColor = (s) => {
         if (!s) return '#6b7280';
         switch (s.toUpperCase()) {
-            case 'OPEN':        return '#059669';
+            case 'OPEN': return '#059669';
             case 'IN_PROGRESS': return '#2563eb';
-            case 'REOPENED':    return '#d97706';
-            default:            return '#6b7280';
+            case 'REOPENED': return '#d97706';
+            default: return '#6b7280';
         }
     };
 
@@ -515,12 +600,9 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
     }, [subcategory]);
 
     const safeSnack = (msg, type) => {
-        if (typeof showSnack === 'function') {
-            showSnack(msg, type);
-        } else {
-            type === 'error' ? toast.error(msg) : toast.success(msg);
-        }
+        type === 'error' ? toast.error(msg) : toast.success(msg);
     };
+
 
     const safeSuccess = (data) => {
         if (typeof onSuccess === 'function') {
@@ -766,6 +848,77 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [restoredForm, priorities.length, items.length]);
 
+    // US-154: fetch this user's own saved templates for the "Select Template" dropdown
+    const [myTemplates, setMyTemplates] = useState([]);
+    const [selectedTemplateId, setSelectedTemplateId] = useState('');
+    useEffect(() => {
+        const uid = currentUser?.id || user?.userId;
+        if (!uid || isDraft) return;
+        templateApi.getMine(uid)
+            .then(list => setMyTemplates(Array.isArray(list) ? list : []))
+            .catch(() => setMyTemplates([]));
+    }, [currentUser, isDraft]);
+
+    // US-154: applying a template only fills fields that don't depend on the
+    // category/sub-category already locked in by navigation (project, item,
+    // priority, description, location, mobile). Category/sub-category are
+    // left untouched since this page can't change them.
+    const applyTemplate = (templateId) => {
+        setSelectedTemplateId(templateId);
+        const t = myTemplates.find(x => String(x.templateId) === String(templateId));
+        if (!t) return;
+        if (t.projectId) set('projectId', String(t.projectId));
+        if (t.mobileNumber) set('mobile', t.mobileNumber);
+        if (t.description) set('description', t.description);
+        if (t.location) set('location', { value: t.location, label: t.location });
+        if (t.priorityId && priorities.length) {
+            const found = priorities.find(p => String(p.priorityId) === String(t.priorityId));
+            if (found) set('priority', { value: found.priorityId, label: found.priorityName });
+        }
+        if (t.itemId && items.length) {
+            const found = items.find(i => String(i.value) === String(t.itemId));
+            if (found) {
+                set('item', t.itemId);
+                setSelectedItemObj(found);
+            }
+            // if not found, the template's item belongs to a different sub-category —
+            // silently skipped rather than filling in a mismatched item.
+        }
+    };
+
+    // US-154: "Save as Template" — always saved under the current user's own id
+    const [savingTemplate, setSavingTemplate] = useState(false);
+    const handleSaveAsTemplate = async () => {
+        const name = window.prompt('Template name:');
+        if (!name || !name.trim()) return;
+        setSavingTemplate(true);
+        try {
+            await templateApi.save({
+                requesterId: currentUser?.id || user?.userId || null,
+                templateName: name.trim(),
+                typeId: serviceType?.id || null,
+                typeName: serviceType?.name || '',
+                categoryId: category?.id ? Number(category.id) : null,
+                categoryName: category?.name || '',
+                subCategoryId: subcategory?.id ? Number(subcategory.id) : null,
+                subCategoryName: subcategory?.name || '',
+                itemId: form.item ? Number(form.item) : null,
+                itemName: selectedItemObj?.name || selectedItemObj?.label || '',
+                priorityId: form.priority?.value ? Number(form.priority.value) : null,
+                priorityName: form.priority?.label || '',
+                projectId: form.projectId ? Number(form.projectId) : null,
+                mobileNumber: form.mobile || '',
+                description: form.description || '',
+                location: form.location?.label || form.location?.value || '',
+            });
+            safeSnack('Template saved', 'success');
+        } catch (err) {
+            safeSnack('Failed to save template', 'error');
+        } finally {
+            setSavingTemplate(false);
+        }
+    };
+
     const validateDraft = () => {
         if (!form.projectId) {
             setErrors({ projectId: 'Please select a project to save as draft' });
@@ -784,6 +937,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         if (!form.location) e.location = 'Location is required';
         if (!form.priority) e.priority = 'Priority is required';
         if (!form.description || form.description.replace(/<[^>]+>/g, '').trim() === '') e.description = 'Description is required';
+        if (!form.description || form.description.replace(/<[^>]+>/g, '').trim() === '') e.description = 'Description is required';
+        else if (form.description.replace(/<[^>]+>/g, '').length > 2000) e.description = 'Description cannot exceed 2000 characters';
         const mErr = validateMobile(form.mobile);
         if (mErr) e.mobile = mErr;
         if (showAccess && !form.accessTill) e.accessTill = 'Access Required Till is required for this item';
@@ -1066,6 +1221,24 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
 
             <div className="card ct-card-compact">
 
+                {/* ── US-154: Select Template — only ever this user's own templates ── */}
+                {!isDraft && myTemplates.length > 0 && (
+                    <div className="ct-form-grid" style={{ marginBottom: 4 }}>
+                        <Field label="Select Template">
+                            <select
+                                className="ct-form-control"
+                                value={selectedTemplateId}
+                                onChange={e => applyTemplate(e.target.value)}
+                            >
+                                <option value="">— Choose a saved template —</option>
+                                {myTemplates.map(t => (
+                                    <option key={t.templateId} value={t.templateId}>{t.templateName}</option>
+                                ))}
+                            </select>
+                        </Field>
+                    </div>
+                )}
+
                 <div className="ct-section-title" style={{ marginTop: 0 }}>Service Classification</div>
 
                 <div className="ct-form-grid">
@@ -1191,8 +1364,10 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         onChange={v => set('description', v)}
                         error={errors.description}
                         placeholder="Describe your request..."
+                        maxLength={2000}
                     />
                 </Field>
+
 
                 <div className="ct-section-title">Contact &amp; Asset</div>
 
@@ -1265,9 +1440,15 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
 
                 <div className="flex-end flex-gap-3">
                     <Button variant="ghost" onClick={() => navigate('/user/dashboard')}>Cancel</Button>
+                    {!isDraft && (
+                        <Button variant="secondary" onClick={handleSaveAsTemplate} loading={savingTemplate} disabled={savingTemplate}>
+                            Save as Template
+                        </Button>
+                    )}
                     <Button variant="secondary" onClick={handleDraft} loading={loading === 'draft'} disabled={!!loading && loading !== 'draft'}>
                         {isDraft ? 'Save Draft' : 'Save as Draft'}
                     </Button>
+
                     {/* <Button variant="secondary" onClick={() => setShowPreview(true)}>Preview</Button> */}
                     <Button variant="primary" onClick={() => setShowPreview(true)} loading={loading === 'submit'} disabled={!!loading && loading !== 'submit'}>Submit</Button>
                 </div>

@@ -1,6 +1,6 @@
 // FILE: auth-service/src/main/java/com/serviceeverz/authservice/service/AuthServiceImpl.java
 package com.serviceeverz.authservice.service;
- 
+
 import com.serviceeverz.authservice.client.EmailClient;
 import com.serviceeverz.authservice.client.RmoServiceClient;
 import com.serviceeverz.authservice.client.RoleServiceClient;
@@ -11,20 +11,23 @@ import com.serviceeverz.authservice.dto.OtpRequest;
 import com.serviceeverz.authservice.dto.PasswordPolicyInternalDto;
 import com.serviceeverz.authservice.dto.UserDetailDto;
 import com.serviceeverz.authservice.entity.OtpVerification;
+import com.serviceeverz.authservice.entity.SupportLogin;
 import com.serviceeverz.authservice.repository.OtpRepository;
+import com.serviceeverz.authservice.repository.SupportLoginRepository;
 import com.serviceeverz.authservice.util.JwtUtil;
 import com.serviceeverz.authservice.util.PasswordExpiryUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
- 
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
- 
+
 @Service
 public class AuthServiceImpl {
+<<<<<<< ServiceEverZ/backend/services/auth-service/src/main/java/com/serviceeverz/authservice/service/AuthServiceImpl.java
  
     private final UserServiceClient userServiceClient;
     private final RoleServiceClient roleServiceClient;
@@ -240,5 +243,23 @@ public class AuthServiceImpl {
         otpRepository.save(new OtpVerification(req.getEmail(), otp, LocalDateTime.now().plusMinutes(5), false));
         emailClient.sendOtp(new OtpRequest(req.getEmail(), otp));
     }
+
+	public String logoutStatus(UserDetailDto dto) {
+		try {
+			SupportLogin records = new SupportLogin();
+			records.setEmail(dto.getEmail());
+			records.setStatus("LOGOUT");
+			records.setTime(LocalDateTime.now());
+			supportLoginRepo.save(records);
+		} catch (Exception e) {
+			e.printStackTrace();
+			return e.getMessage();
+		}
+		return "Audited..";
+	}
+
+	
+	public List<SupportLogin> getLoginData() {
+		return supportLoginRepo.findAll();
+	}
 }
- 

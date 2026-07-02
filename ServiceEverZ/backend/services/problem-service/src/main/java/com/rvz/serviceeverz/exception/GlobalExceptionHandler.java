@@ -30,6 +30,18 @@ public class GlobalExceptionHandler {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiResponse<>(false, ex.getMessage(), null));
 	}
 
+	@ExceptionHandler(ProblemNoteNotFoundException.class)
+	public ResponseEntity<ApiResponse<String>> handleNoteNotFound(ProblemNoteNotFoundException ex) {
+		log.warn("Note not found: {}", ex.getMessage());
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiResponse<>(false, ex.getMessage(), null));
+	}
+
+	@ExceptionHandler(IncidentLinkNotFoundException.class)
+	public ResponseEntity<ApiResponse<String>> handleIncidentLinkNotFound(IncidentLinkNotFoundException ex) {
+		log.warn("Incident link not found: {}", ex.getMessage());
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiResponse<>(false, ex.getMessage(), null));
+	}
+
 	@ExceptionHandler(MaxUploadSizeExceededException.class)
 	public ResponseEntity<ApiResponse<String>> handleMaxUploadSize(MaxUploadSizeExceededException ex) {
 		return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)

@@ -65,34 +65,40 @@ export const assignTicket = (id, body) =>
 //     resolutionNotes: "Data Paused",
 //     changedBy: 1
 //   });
-export const pauseTicket = (id) => {
+// options: { reason, changedBy, changedById }
+// `reason` is the hold reason given by the support person (required by the UI,
+// but defaulted server-side for any older/other callers that don't pass one).
+export const pauseTicket = (id, options = {}) => {
+  const {
+    reason = "",
+    changedBy = "Support Agent",
+    changedById = 1,
+  } = options;
+
   const payload = {
     status: "ON_HOLD",
     resolutionNotes: "Paused by user",
-    changedById: 1,
-    changedBy: "Support Agent"
+    reason,
+    changedById,
+    changedBy,
   };
-
-  console.log("✅ PAUSE PAYLOAD:", payload);
 
   return ticketAxios.post(`/api/tickets/${id}/pause`, payload);
 };
 
-// export const resumeTicket = (id) =>
-//   ticketAxios.post(`/api/tickets/${id}/resume`, {
-//     status: "ON_HOLD",
-//     resolutionNotes: "Data Paused",
-//     changedBy: 1
-//   });
-export const resumeTicket = (id) => {
+// options: { changedBy, changedById }
+export const resumeTicket = (id, options = {}) => {
+  const {
+    changedBy = "Support Agent",
+    changedById = 1,
+  } = options;
+
   const payload = {
     status: "OPEN",
     resolutionNotes: "Resumed",
-    changedById: 1,
-    changedBy: "Support Agent"
+    changedById,
+    changedBy,
   };
-
-  console.log("✅ RESUME PAYLOAD:", payload);
 
   return ticketAxios.post(`/api/tickets/${id}/resume`, payload);
 };
@@ -155,3 +161,4 @@ export const getSimilarTickets = (params) =>
 // =====================
 export const downloadTicketPdf = (ticketId) =>
   ticketAxios.get(`/api/tickets/${ticketId}/pdf`, { responseType: 'blob' });
+

@@ -11,28 +11,40 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rvz.serviceeverz.client.IncidentFeignClient;
 import com.rvz.serviceeverz.client.UserFeignClient;
+import com.rvz.serviceeverz.dto.request.AddNoteRequest;
 import com.rvz.serviceeverz.dto.request.CreateProblemRequest;
+import com.rvz.serviceeverz.dto.request.EditNoteRequest;
 import com.rvz.serviceeverz.dto.request.LinkIncidentRequest;
+import com.rvz.serviceeverz.dto.request.LinkIncidentsRequest;
 import com.rvz.serviceeverz.dto.request.PermanentFixRequest;
 import com.rvz.serviceeverz.dto.request.RcaRequest;
+import com.rvz.serviceeverz.dto.request.ReopenProblemRequest;
 import com.rvz.serviceeverz.dto.request.WorkaroundRequest;
 import com.rvz.serviceeverz.dto.response.KnownErrorRecordResponse;
+import com.rvz.serviceeverz.dto.response.ProblemNoteResponse;
 import com.rvz.serviceeverz.dto.response.ProblemResponse;
+import com.rvz.serviceeverz.dto.response.TrendingProblemResponse;
 import com.rvz.serviceeverz.entity.KnownErrorRecord;
 import com.rvz.serviceeverz.entity.Problem;
 import com.rvz.serviceeverz.entity.ProblemCategory;
 import com.rvz.serviceeverz.entity.ProblemIncidentLink;
+import com.rvz.serviceeverz.entity.ProblemNote;
 import com.rvz.serviceeverz.dto.response.ProblemAttachmentResponse;
 import com.rvz.serviceeverz.enums.ProblemPriority;
 import com.rvz.serviceeverz.enums.ProblemStatus;
+import com.rvz.serviceeverz.exception.IncidentLinkNotFoundException;
 import com.rvz.serviceeverz.exception.ProblemNotFoundException;
+import com.rvz.serviceeverz.exception.ProblemNoteNotFoundException;
 import com.rvz.serviceeverz.notification.ProblemNotificationService;
 import com.rvz.serviceeverz.repository.KnownErrorRecordRepository;
 import com.rvz.serviceeverz.repository.ProblemAttachmentRepository;
 import com.rvz.serviceeverz.repository.ProblemCategoryRepository;
 import com.rvz.serviceeverz.repository.ProblemIncidentLinkRepository;
+import com.rvz.serviceeverz.repository.ProblemNoteRepository;
 import com.rvz.serviceeverz.repository.ProblemRepository;
 import com.rvz.serviceeverz.repository.ProblemSubCategoryRepository;
+import java.util.ArrayList;
+import java.util.Comparator;
 
 @Service
 public class ProblemServiceImpl implements ProblemService {
@@ -45,6 +57,7 @@ public class ProblemServiceImpl implements ProblemService {
     private final ProblemIncidentLinkRepository linkRepo;
     private final KnownErrorRecordRepository    kerRepo;
     private final ProblemAttachmentRepository   attachmentRepo;
+    private final ProblemNoteRepository         noteRepo;
     private final IncidentFeignClient           incidentClient;
     private final UserFeignClient               userClient;
     private final ProblemNotificationService    notifService;
@@ -55,6 +68,7 @@ public class ProblemServiceImpl implements ProblemService {
                               ProblemIncidentLinkRepository linkRepo,
                               KnownErrorRecordRepository kerRepo,
                               ProblemAttachmentRepository attachmentRepo,
+                              ProblemNoteRepository noteRepo,
                               IncidentFeignClient incidentClient,
                               UserFeignClient userClient,
                               ProblemNotificationService notifService) {
@@ -64,6 +78,7 @@ public class ProblemServiceImpl implements ProblemService {
         this.linkRepo        = linkRepo;
         this.kerRepo         = kerRepo;
         this.attachmentRepo  = attachmentRepo;
+        this.noteRepo        = noteRepo;
         this.incidentClient  = incidentClient;
         this.userClient      = userClient;
         this.notifService    = notifService;
@@ -135,6 +150,8 @@ public class ProblemServiceImpl implements ProblemService {
         r.setPermanentFixAppliedAt(p.getPermanentFixAppliedAt());
         r.setHasKnownErrorRecord(p.getHasKnownErrorRecord());
         r.setClosedAt(p.getClosedAt());
+        r.setReopenedAt(p.getReopenedAt());
+        r.setReopenCount(p.getReopenCount());
         r.setCreatedAt(p.getCreatedAt());
         r.setUpdatedAt(p.getUpdatedAt());
         List<ProblemResponse.LinkedIncidentDto> links = linkRepo.findAllByProblemId(p.getId())
@@ -167,6 +184,27 @@ public class ProblemServiceImpl implements ProblemService {
             }).collect(Collectors.toList());
         r.setAttachments(attachments);
 
+        // Populate internal notes (US68/US69)
+        List<ProblemNoteResponse> notes = noteRepo.findByProblemIdOrderByCreatedAtDesc(p.getId())
+            .stream().map(this::toNoteResponse).collect(Collectors.toList());
+        r.setNotes(notes);
+
+        return r;
+    }
+
+    private ProblemNoteResponse toNoteResponse(ProblemNote n) {
+        ProblemNoteResponse r = new ProblemNoteResponse();
+        r.setId(n.getId());
+        r.setProblemId(n.getProblem().getId());
+        r.setProblemNumber(n.getProblem().getProblemNumber());
+        r.setNoteText(n.getNoteText());
+        r.setCreatedBySpId(n.getCreatedBySpId());
+        r.setCreatedBySpName(resolveName(n.getCreatedBySpId()));
+        r.setUpdatedBySpId(n.getUpdatedBySpId());
+        r.setUpdatedBySpName(resolveName(n.getUpdatedBySpId()));
+        r.setEdited(n.getEdited());
+        r.setCreatedAt(n.getCreatedAt());
+        r.setUpdatedAt(n.getUpdatedAt());
         return r;
     }
  
@@ -199,13 +237,12 @@ public class ProblemServiceImpl implements ProblemService {
             .orElseThrow(() -> new ProblemNotFoundException(
                 "Category not found: " + request.getCategoryId()));
      
-        // fetch manager ID from user service using SP's userId
-//        Long managerId = resolveManagerId(request.getCreatedBySpId());
-//        if (managerId == null) {
-//            throw new IllegalStateException(
-//                "Could not resolve manager for SP userId=" + request.getCreatedBySpId()
-//                + ". Ensure the user has an active project with l1ManagerId assigned.");
-//        }
+        // FIX (Bug): manager ID resolution was previously commented out, so every
+        // new Problem was saved with managerId=null — breaking getProblemsByManager,
+        // manager name display, and manager-targeted notifications. resolveManagerId()
+        // already degrades gracefully (logs + returns null) if the user-service call
+        // fails, so we no longer need to hard-fail problem creation on lookup failure.
+        Long managerId = resolveManagerId(request.getCreatedBySpId());
      
         Problem p = new Problem();
         p.setProblemNumber("PRB-TEMP-" + System.nanoTime());
@@ -216,7 +253,7 @@ public class ProblemServiceImpl implements ProblemService {
         p.setCategory(category);
         p.setCiName(request.getCiName());
         p.setCreatedBySpId(request.getCreatedBySpId());
-        p.setManagerId(null);   // set from user service
+        p.setManagerId(managerId);
         p.setStatus(ProblemStatus.LOGGED);
      
         if (request.getSubCategoryId() != null) {
@@ -241,7 +278,7 @@ public class ProblemServiceImpl implements ProblemService {
         }
      
         log.info("Problem {} created with managerId={} auto-resolved from user service",
-            p.getProblemNumber(),null);
+            p.getProblemNumber(), managerId);
         notifService.notifyManagerProblemCreated(p);
         return toResponse(p);
     }
@@ -278,6 +315,68 @@ public class ProblemServiceImpl implements ProblemService {
         }
  
         log.info("Incident {} linked to problem {}", request.getIncidentId(), p.getProblemNumber());
+        return toResponse(p);
+    }
+
+    // ── Link Multiple Incidents ─────────────────────────────────────
+    @Override
+    @Transactional
+    public ProblemResponse linkIncidents(Long problemId, LinkIncidentsRequest request) {
+        Problem p = problemRepo.findById(problemId)
+            .orElseThrow(() -> new ProblemNotFoundException("Problem not found: " + problemId));
+
+        // De-duplicate the incoming list itself, then drop anything already linked,
+        // so re-submitting a selection never creates duplicate link rows.
+        List<Long> incidentIds = request.getIncidentIds().stream()
+            .filter(java.util.Objects::nonNull)
+            .distinct()
+            .filter(incidentId -> !linkRepo.existsByProblemIdAndIncidentId(problemId, incidentId))
+            .collect(Collectors.toList());
+
+        for (Long incidentId : incidentIds) {
+            String title = resolveIncidentTitle(incidentId);
+            ProblemIncidentLink link = new ProblemIncidentLink();
+            link.setProblem(p);
+            link.setIncidentId(incidentId);
+            link.setIncidentTitle(title);
+            link.setLinkedBySpId(request.getLinkedBySpId());
+            link.setNotes(request.getNotes());
+            linkRepo.save(link);
+
+            try {
+                incidentClient.updateIncidentStatus(incidentId, "IN_PROGRESS");
+            } catch (Exception e) {
+                log.warn("Could not update incident {} status: {}", incidentId, e.getMessage());
+            }
+        }
+
+        if (!incidentIds.isEmpty() && p.getStatus() == ProblemStatus.LOGGED) {
+            p.setStatus(ProblemStatus.UNDER_INVESTIGATION);
+            p = problemRepo.save(p);
+        }
+
+        log.info("{} incident(s) linked to problem {} (requested {}, skipped {} duplicate(s))",
+            incidentIds.size(), p.getProblemNumber(), request.getIncidentIds().size(),
+            request.getIncidentIds().size() - incidentIds.size());
+        return toResponse(p);
+    }
+
+    // ── Unlink Incident ──────────────────────────────────────────────
+    @Override
+    @Transactional
+    public ProblemResponse unlinkIncident(Long problemId, Long linkId) {
+        Problem p = problemRepo.findById(problemId)
+            .orElseThrow(() -> new ProblemNotFoundException("Problem not found: " + problemId));
+
+        ProblemIncidentLink link = linkRepo.findByIdAndProblemId(linkId, problemId)
+            .orElseThrow(() -> new IncidentLinkNotFoundException(
+                "Incident link " + linkId + " not found for problem " + problemId));
+
+        // Only the relationship row is removed — the incident record itself,
+        // owned by incident-service, is never touched.
+        linkRepo.delete(link);
+
+        log.info("Incident {} unlinked from problem {}", link.getIncidentId(), p.getProblemNumber());
         return toResponse(p);
     }
  
@@ -380,6 +479,37 @@ public class ProblemServiceImpl implements ProblemService {
         notifService.notifyManagerProblemClosed(p);
         return toResponse(p);
     }
+
+    // ── US75: Lifecycle Management — Reopen a closed problem ───────
+    @Override
+    @Transactional
+    public ProblemResponse reopenProblem(Long problemId, ReopenProblemRequest request) {
+        Problem p = problemRepo.findById(problemId)
+            .orElseThrow(() -> new ProblemNotFoundException("Problem not found: " + problemId));
+
+        if (p.getStatus() != ProblemStatus.CLOSED)
+            throw new IllegalStateException(
+                "Only a closed problem can be reopened. Current status: " + p.getStatus());
+
+        p.setStatus(ProblemStatus.REOPENED);
+        p.setReopenedAt(LocalDateTime.now());
+        p.setReopenCount(p.getReopenCount() == null ? 1 : p.getReopenCount() + 1);
+        // clear the previous closure so the problem reads as actively being reassessed
+        p.setClosedAt(null);
+        p = problemRepo.save(p);
+
+        // Auto-log an internal note capturing why the problem was reassessed
+        ProblemNote note = new ProblemNote();
+        note.setProblem(p);
+        note.setNoteText("Problem reopened: " + request.getReason());
+        note.setCreatedBySpId(request.getReopenedBySpId());
+        noteRepo.save(note);
+
+        log.info("Problem {} reopened by spId={} (reopenCount={})",
+            p.getProblemNumber(), request.getReopenedBySpId(), p.getReopenCount());
+        notifService.notifyManagerProblemReopened(p, request.getReason());
+        return toResponse(p);
+    }
     @Override
     public ProblemResponse getProblemById(Long id) {
         return toResponse(problemRepo.findById(id)
@@ -445,4 +575,88 @@ public class ProblemServiceImpl implements ProblemService {
         if (keyword == null || keyword.isBlank()) return getAllKerRecords();
         return kerRepo.searchKedb(keyword.trim())
             .stream().map(this::toKerResponse).collect(Collectors.toList());
-    }}
+    }
+
+    // ── US68: Notes Management — Add internal note ──────────────────
+    @Override
+    @Transactional
+    public ProblemNoteResponse addNote(Long problemId, AddNoteRequest request) {
+        Problem p = problemRepo.findById(problemId)
+            .orElseThrow(() -> new ProblemNotFoundException("Problem not found: " + problemId));
+
+        ProblemNote note = new ProblemNote();
+        note.setProblem(p);
+        note.setNoteText(request.getNoteText());
+        note.setCreatedBySpId(request.getCreatedBySpId());
+        note = noteRepo.save(note);
+
+        log.info("Internal note {} added to problem {} by spId={}",
+            note.getId(), p.getProblemNumber(), request.getCreatedBySpId());
+        return toNoteResponse(note);
+    }
+
+    // ── US69: Notes Management — Edit internal note ──────────────────
+    @Override
+    @Transactional
+    public ProblemNoteResponse editNote(Long problemId, Long noteId, EditNoteRequest request) {
+        // ensure the parent problem exists so a bad problemId fails clearly
+        if (!problemRepo.existsById(problemId))
+            throw new ProblemNotFoundException("Problem not found: " + problemId);
+
+        ProblemNote note = noteRepo.findByIdAndProblemId(noteId, problemId)
+            .orElseThrow(() -> new ProblemNoteNotFoundException(
+                "Note " + noteId + " not found for problem " + problemId));
+
+        note.setNoteText(request.getNoteText());
+        note.setUpdatedBySpId(request.getUpdatedBySpId());
+        note.setEdited(true);
+        note = noteRepo.save(note);
+
+        log.info("Internal note {} on problem {} edited by spId={}",
+            note.getId(), problemId, request.getUpdatedBySpId());
+        return toNoteResponse(note);
+    }
+
+    // ── Notes Management — List notes ────────────────────────────────
+    @Override
+    public List<ProblemNoteResponse> getNotes(Long problemId) {
+        if (!problemRepo.existsById(problemId))
+            throw new ProblemNotFoundException("Problem not found: " + problemId);
+
+        return noteRepo.findByProblemIdOrderByCreatedAtDesc(problemId)
+            .stream().map(this::toNoteResponse).collect(Collectors.toList());
+    }
+
+    // ── Trending Problems ────────────────────────────────────────────
+    @Override
+    public List<TrendingProblemResponse> getTrendingProblems() {
+        List<TrendingProblemResponse> trending = new ArrayList<>();
+
+        for (Problem p : problemRepo.findAll()) {
+            List<ProblemIncidentLink> links = linkRepo.findAllByProblemId(p.getId());
+            if (links.isEmpty()) continue; // not recurring — no incidents linked at all
+
+            TrendingProblemResponse t = new TrendingProblemResponse();
+            t.setId(p.getId());
+            t.setProblemNumber(p.getProblemNumber());
+            t.setTitle(p.getTitle());
+            t.setLinkedIncidentCount(links.size());
+            t.setPriority(p.getPriority());
+            t.setStatus(p.getStatus());
+            t.setLastIncidentDate(links.stream()
+                .map(ProblemIncidentLink::getLinkedAt)
+                .filter(java.util.Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .orElse(null));
+            trending.add(t);
+        }
+
+        // Highest recurring incidents first; ties broken by most recent incident
+        trending.sort(Comparator
+            .comparingLong(TrendingProblemResponse::getLinkedIncidentCount).reversed()
+            .thenComparing(TrendingProblemResponse::getLastIncidentDate,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+
+        return trending;
+    }
+}

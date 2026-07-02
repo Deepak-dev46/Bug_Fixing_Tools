@@ -55,5 +55,14 @@ export const getCategories         = ()              => api.get('/categories');
 export const createCategory        = (data)          => api.post('/categories', data);
 export const searchCategories      = (q)             => api.get(`/categories/search${q ? `?q=${encodeURIComponent(q)}` : ''}`);
 
+// Article lifecycle (Support Personnel)
+export const activateArticle       = (id)            => api.put(`/articles/${id}/activate`);
+export const deactivateArticle     = (id)            => api.put(`/articles/${id}/deactivate`);
+export const deleteArticle         = (id)            => api.delete(`/articles/${id}`);
+
+// Ratings summary
+export const getArticleRatingSummary    = (id)       => api.get(`/articles/${id}/ratings-summary`);
+export const getAllArticlesRatingSummary = ()         => api.get('/articles/ratings-summary');
+
 // File download
 export const getAttachmentDownloadUrl = (versionId)  => `${BASE}/versions/${versionId}/download`;

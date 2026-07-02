@@ -47,6 +47,8 @@ import {
   getTicketSla,
   updateTicketStatus,
   reopenTicket,
+  pauseTicket,
+  resumeTicket,
 } from '../../api/ticketApi';
 import TicketStatusChip from '../../components/common/TicketStatusChip';
 import { updateAllowUserReply } from '../../api/ticketApi';
@@ -460,6 +462,17 @@ function SlaTimerCard({ ticket }) {
           </Stack>
         )}
       </Stack>
+
+      {isPaused && ticket.holdReason && (
+        <Box sx={{ mt: 1.5, p: 1.2, borderRadius: '10px', backgroundColor: '#fff', border: '1px solid #E5E7EB' }}>
+          <Typography sx={{ fontSize: '0.68rem', color: '#9CA3AF', textTransform: 'uppercase', letterSpacing: '0.06em', mb: 0.3 }}>
+            Hold Reason
+          </Typography>
+          <Typography sx={{ fontSize: '0.78rem', color: '#374151', wordBreak: 'break-word' }}>
+            {ticket.holdReason}
+          </Typography>
+        </Box>
+      )}
     </Paper>
   );
 }
@@ -619,6 +632,150 @@ function ReopenModal({ open, onClose, onConfirm, loading }) {
     </Dialog>
   );
 }
+
+/* ─── Hold Modal ────────────────────────────────────────────── */
+function HoldModal({ open, onClose, onConfirm, loading }) {
+  const [reason, setReason] = useState('');
+  const [touched, setTouched] = useState(false);
+
+  const MIN_LENGTH = 10;
+  const tooShort = reason.trim().length > 0 && reason.trim().length < MIN_LENGTH;
+  const isEmpty = reason.trim().length === 0;
+  const hasError = touched && (isEmpty || tooShort);
+
+  const handleClose = () => { setReason(''); setTouched(false); onClose(); };
+  const handleSubmit = () => {
+    setTouched(true);
+    if (isEmpty || tooShort) return;
+    onConfirm(reason.trim());
+    setReason('');
+    setTouched(false);
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={handleClose}
+      maxWidth="sm"
+      fullWidth
+      PaperProps={{
+        sx: {
+          borderRadius: '16px',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.18)',
+          border: '1px solid #E5E7EB',
+        }
+      }}
+    >
+      <DialogTitle sx={{ p: 0 }}>
+        <Stack direction="row" alignItems="center" justifyContent="space-between"
+          sx={{ px: 3, pt: 3, pb: 2, borderBottom: '1px solid #F3F4F6' }}>
+          <Stack direction="row" spacing={1.5} alignItems="center">
+            <Box sx={{
+              width: 38, height: 38, borderRadius: '10px',
+              backgroundColor: '#F3F4F6', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <PauseCircleIcon sx={{ color: '#6B7280', fontSize: 20 }} />
+            </Box>
+            <Box>
+              <Typography sx={{ fontWeight: 700, fontSize: '1rem', color: '#111827' }}>
+                Hold SLA Timer
+              </Typography>
+              <Typography sx={{ fontSize: '0.78rem', color: '#6B7280' }}>
+                Please provide a reason for putting this ticket on hold
+              </Typography>
+            </Box>
+          </Stack>
+          <IconButton onClick={handleClose} size="small" sx={{ color: '#9CA3AF' }}>
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        </Stack>
+      </DialogTitle>
+
+      <DialogContent sx={{ px: 3, pt: 2.5, pb: 1 }}>
+        <Alert
+          severity="info"
+          icon={<PauseCircleIcon fontSize="small" />}
+          sx={{
+            mb: 2.5, borderRadius: '10px', fontSize: '0.82rem',
+            backgroundColor: '#EFF6FF', color: '#1D4ED8',
+            border: '1px solid #BFDBFE',
+            '& .MuiAlert-icon': { color: '#3B82F6' },
+          }}
+        >
+          The SLA timer will pause and the ticket status will change to <strong>On Hold</strong>.
+          When resumed, the timer continues from where it was held — the hold duration is excluded
+          from the SLA calculation. Your ITSM Manager will be able to see this reason.
+        </Alert>
+
+        <Typography sx={{ fontSize: '0.83rem', fontWeight: 600, color: '#374151', mb: 1 }}>
+          Reason for Hold <Box component="span" sx={{ color: '#E01950' }}>*</Box>
+        </Typography>
+
+        <TextField
+          multiline
+          minRows={3}
+          maxRows={6}
+          fullWidth
+          placeholder="Describe why this ticket needs to be put on hold (minimum 10 characters)..."
+          value={reason}
+          onChange={e => { setReason(e.target.value); setTouched(true); }}
+          error={hasError}
+          helperText={
+            hasError
+              ? isEmpty
+                ? 'A reason is required to hold this ticket.'
+                : `Reason is too short. Please enter at least ${MIN_LENGTH} characters (${reason.trim().length}/${MIN_LENGTH}).`
+              : `${reason.trim().length} characters entered${reason.trim().length < MIN_LENGTH ? ` (minimum ${MIN_LENGTH})` : ''}`
+          }
+          FormHelperTextProps={{
+            sx: {
+              fontSize: '0.76rem',
+              color: hasError ? '#E01950' : reason.trim().length >= MIN_LENGTH ? '#24A148' : '#9CA3AF',
+              mt: 0.8,
+            }
+          }}
+          sx={{
+            '& .MuiOutlinedInput-root': {
+              borderRadius: '10px',
+              fontSize: '0.87rem',
+              '&.Mui-error fieldset': { borderColor: '#E01950' },
+              '&:not(.Mui-error) fieldset': {
+                borderColor: reason.trim().length >= MIN_LENGTH ? '#24A148' : '#E5E7EB'
+              },
+            },
+          }}
+        />
+      </DialogContent>
+
+      <DialogActions sx={{ px: 3, py: 2.5, borderTop: '1px solid #F3F4F6', gap: 1 }}>
+        <Button
+          onClick={handleClose}
+          variant="outlined"
+          sx={{
+            borderColor: '#E5E7EB', color: '#6B7280', borderRadius: '9px',
+            '&:hover': { backgroundColor: '#F9FAFB', borderColor: '#D1D5DB' }
+          }}
+        >
+          Cancel
+        </Button>
+        <Button
+          onClick={handleSubmit}
+          variant="contained"
+          disabled={loading}
+          startIcon={loading ? <CircularProgress size={14} color="inherit" /> : <PauseCircleIcon />}
+          sx={{
+            backgroundColor: '#6B7280', borderRadius: '9px',
+            '&:hover': { backgroundColor: '#4B5563' },
+            '&:disabled': { backgroundColor: '#D1D5DB' },
+          }}
+        >
+          {loading ? 'Holding…' : 'Hold Ticket'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
 /* ─── Attachment Preview Modal ──────────────────────────────── */
 function AttachmentPreviewModal({ open, onClose, attachment }) {
   const [objectUrl, setObjectUrl] = useState(null);
@@ -1287,6 +1444,10 @@ export default function SupportTicketDetailPage() {
   const [reopenModal, setReopenModal] = useState(false);
   const [reopenLoading, setReopenLoading] = useState(false);
 
+  const [holdModal, setHoldModal] = useState(false);
+  const [holdLoading, setHoldLoading] = useState(false);
+  const [resumeLoading, setResumeLoading] = useState(false);
+
   const [allowUserReply, setAllowUserReply] = useState(true);
   const [previewAttachment, setPreviewAttachment] = useState(null);
  
@@ -1372,6 +1533,40 @@ export default function SupportTicketDetailPage() {
       toast.error(err.response?.data?.message || 'Failed to reopen ticket');
     } finally {
       setReopenLoading(false);
+    }
+  };
+
+  const handleHold = async (reason) => {
+    setHoldLoading(true);
+    try {
+      await pauseTicket(id, {
+        reason,
+        changedBy: user?.fullName || user?.email || 'Support Agent',
+        changedById: user?.userId || 1,
+      });
+      toast.success('SLA timer held');
+      setHoldModal(false);
+      await loadAll();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to hold ticket');
+    } finally {
+      setHoldLoading(false);
+    }
+  };
+
+  const handleResumeTicket = async () => {
+    setResumeLoading(true);
+    try {
+      await resumeTicket(id, {
+        changedBy: user?.fullName || user?.email || 'Support Agent',
+        changedById: user?.userId || 1,
+      });
+      toast.success('SLA timer resumed');
+      await loadAll();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to resume ticket');
+    } finally {
+      setResumeLoading(false);
     }
   };
 
@@ -1482,6 +1677,19 @@ export default function SupportTicketDetailPage() {
                 label="Close" icon={<CloseIcon />} color="#E01950" variant="contained"
                 loading={actionLoading === 'CLOSED'} onClick={() => handleStatusUpdate('CLOSED', 'Closed')}
               />
+            )}
+            {ticket.status === 'ON_HOLD' ? (
+              <ActionButton
+                label="Resume" icon={<PlayArrowIcon />} color="#24A148" variant="outlined"
+                loading={resumeLoading} onClick={handleResumeTicket}
+              />
+            ) : (
+              availableActions.includes('onhold') && (
+                <ActionButton
+                  label="Hold" icon={<PauseCircleIcon />} color="#6B7280" variant="outlined"
+                  onClick={() => setHoldModal(true)}
+                />
+              )
             )}
             {availableActions.includes('resolve') && (
               <ResolveSection
@@ -1619,6 +1827,7 @@ export default function SupportTicketDetailPage() {
       </Stack>
 
       <ReopenModal open={reopenModal} onClose={() => setReopenModal(false)} onConfirm={handleReopen} loading={reopenLoading} />
+      <HoldModal open={holdModal} onClose={() => setHoldModal(false)} onConfirm={handleHold} loading={holdLoading} />
     </Box>
   );
 }
