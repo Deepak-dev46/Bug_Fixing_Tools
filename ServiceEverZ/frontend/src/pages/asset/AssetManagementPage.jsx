@@ -4,19 +4,20 @@ import {
   InputLabel, Dialog, DialogContent, DialogTitle, DialogActions, DialogContentText,
   IconButton, Alert, Drawer,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper,
-  TablePagination,
+  TablePagination, Menu,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { AssetStatusChip } from '../../components/common/AssetStatusChip';
 import AssetForm from '../../components/asset/AssetForm';
 import AssetDetailPanel from '../../components/asset/AssetDetailPanel';
-import { getAllAssets, deleteAsset } from '../../api/assetApi';
+import { getAllAssets, deleteAsset, exportAssetsAsCsv, exportAssetsAsExcel } from '../../api/assetApi';
 import toast from '../../utils/toast';
  
 const STATUS_FILTER_OPTIONS = ['ALL', 'AVAILABLE', 'ASSIGNED', 'UNDER_MAINTENANCE', 'RETIRED', 'LOST', 'RETURNED_TO_VENDOR'];
@@ -34,7 +35,7 @@ const TABLE_HEAD_SX = {
 };
  
 export default function AssetManagementPage() {
-  const { user } = useAuth();
+  const { user, isITSMManager } = useAuth();
   const navigate = useNavigate();
   const [assets, setAssets] = useState([]);
   const [selected, setSelected] = useState(null);
@@ -48,6 +49,11 @@ export default function AssetManagementPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
+ 
+  // ✅ Export menu state (ITSM Manager only)
+  const [exportAnchor, setExportAnchor] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const canExport = isITSMManager();
  
   // ✅ Delete confirmation dialog state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -66,6 +72,35 @@ export default function AssetManagementPage() {
       setErrorMsg('Failed to load assets');
     }
     setLoading(false);
+  };
+ 
+  // ✅ Export Asset List — CSV / Excel (ITSM Manager only). Backend re-validates
+  // the role via the X-User-Role header before generating the file.
+  const handleExport = async (format) => {
+    setExportAnchor(null);
+    if (!canExport) return;
+    setExporting(true);
+    try {
+      const res = format === 'csv'
+        ? await exportAssetsAsCsv('ITSM_MANAGER')
+        : await exportAssetsAsExcel('ITSM_MANAGER');
+      const blob = new Blob([res.data], {
+        type: format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `asset-list.${format === 'csv' ? 'csv' : 'xlsx'}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success(`Asset list exported as ${format.toUpperCase()}.`);
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Export failed. Please try again.');
+    } finally {
+      setExporting(false);
+    }
   };
  
   // ✅ Step 1: Open confirmation dialog
@@ -132,6 +167,30 @@ export default function AssetManagementPage() {
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+          {canExport && (
+            <>
+              <Button
+                variant="outlined"
+                startIcon={<FileDownloadIcon />}
+                disabled={exporting}
+                onClick={(e) => setExportAnchor(e.currentTarget)}
+                sx={{
+                  borderColor: '#1B1F5E', color: '#1B1F5E', fontWeight: 600, borderRadius: 2,
+                  '&:hover': { borderColor: '#97247E', color: '#97247E', backgroundColor: '#fdf4fc' },
+                }}
+              >
+                {exporting ? 'Exporting…' : 'Export Asset List'}
+              </Button>
+              <Menu
+                anchorEl={exportAnchor}
+                open={Boolean(exportAnchor)}
+                onClose={() => setExportAnchor(null)}
+              >
+                <MenuItem onClick={() => handleExport('csv')}>Export as CSV</MenuItem>
+                <MenuItem onClick={() => handleExport('excel')}>Export as Excel (.xlsx)</MenuItem>
+              </Menu>
+            </>
+          )}
           <Button
             variant="outlined"
             startIcon={<UploadFileIcon />}

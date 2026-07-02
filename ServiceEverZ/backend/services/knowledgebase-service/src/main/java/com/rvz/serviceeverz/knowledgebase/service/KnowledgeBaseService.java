@@ -63,4 +63,16 @@ public interface KnowledgeBaseService {
 	List<CategoryResponse> getAllCategories();
 
 	List<CategoryResponse> searchCategories(String query);
+
+	// ── Article Lifecycle (Support Personnel) ────────────────────────────────
+	ArticleDetailResponse activateArticle(Long articleId);
+
+	ArticleDetailResponse deactivateArticle(Long articleId);
+
+	void deleteArticle(Long articleId);
+
+	// ── Ratings Summary ───────────────────────────────────────────────────────
+	ArticleRatingSummaryResponse getArticleRatingSummary(Long articleId);
+
+	List<ArticleRatingSummaryResponse> getAllArticlesRatingSummary();
 }

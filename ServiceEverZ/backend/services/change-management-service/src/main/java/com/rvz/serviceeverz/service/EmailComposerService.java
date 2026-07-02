@@ -135,7 +135,7 @@ public class EmailComposerService {
             + fw.getFreezeStart().format(FMT) + "</b></td></tr>"
             + "<tr><td><b>Freeze End</b></td><td><b style='color:#27ae60;'>"
             + fw.getFreezeEnd().format(FMT) + "</b></td></tr>"
-            + "<tr><td><b>Reason</b></td><td>" + fw.getReason() + "</td></tr>"
+            + "<tr><td><b>Reason</b></td><td>" + freezeReasonText(fw) + "</td></tr>"
             + "</table>"
             + "<p>No change requests will be processed during this period. Plan accordingly.</p>");
         dispatchBulk(allEmails, subject, body);
@@ -163,6 +163,16 @@ public class EmailComposerService {
     }
 
     // ── PRIVATE helpers ───────────────────────────────────────────────────────
+    private String freezeReasonText(FreezeWindow fw) {
+        if (fw.getReasonCode() == null) {
+            return fw.getReason() != null ? fw.getReason() : "Not specified";
+        }
+        String label = fw.getReasonCode().getLabel();
+        return (fw.getReasonDetail() != null && !fw.getReasonDetail().isBlank())
+            ? label + " — " + fw.getReasonDetail()
+            : label;
+    }
+
     private String summaryTable(ChangePlan plan) {
         return "<table border='1' cellpadding='10' cellspacing='0' style='border-collapse:collapse;width:100%;margin:12px 0;'>"
             + "<tr style='background:#f2f2f2;'><th>Field</th><th>Details</th></tr>"

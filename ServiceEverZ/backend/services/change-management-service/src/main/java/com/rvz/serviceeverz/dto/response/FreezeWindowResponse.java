@@ -1,11 +1,15 @@
 package com.rvz.serviceeverz.dto.response;
 import java.time.LocalDateTime;
+
+import com.rvz.serviceeverz.enums.FreezeReason;
  
 public class FreezeWindowResponse {
     private Long id;
     private Long createdByManagerId;
     private String createdByManagerName;
-    private String reason;
+    private FreezeReason reasonCode;
+    private String reasonLabel;
+    private String reasonDetail;
     private LocalDateTime freezeStart;
     private LocalDateTime freezeEnd;
     private LocalDateTime createdAt;
@@ -22,8 +26,14 @@ public class FreezeWindowResponse {
     public String getCreatedByManagerName() { return createdByManagerName; }
     public void setCreatedByManagerName(String createdByManagerName) { this.createdByManagerName = createdByManagerName; }
  
-    public String getReason() { return reason; }
-    public void setReason(String reason) { this.reason = reason; }
+    public FreezeReason getReasonCode() { return reasonCode; }
+    public void setReasonCode(FreezeReason reasonCode) { this.reasonCode = reasonCode; }
+
+    public String getReasonLabel() { return reasonLabel; }
+    public void setReasonLabel(String reasonLabel) { this.reasonLabel = reasonLabel; }
+
+    public String getReasonDetail() { return reasonDetail; }
+    public void setReasonDetail(String reasonDetail) { this.reasonDetail = reasonDetail; }
  
     public LocalDateTime getFreezeStart() { return freezeStart; }
     public void setFreezeStart(LocalDateTime freezeStart) { this.freezeStart = freezeStart; }

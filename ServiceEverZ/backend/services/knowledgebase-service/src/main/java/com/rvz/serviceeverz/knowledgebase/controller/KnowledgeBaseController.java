@@ -205,6 +205,34 @@ public class KnowledgeBaseController {
         return ResponseEntity.ok(ApiResponse.success(service.getFeedbackByArticle(articleId)));
     }
     
+    // ── Article Lifecycle (Support Personnel) ─────────────────────────────────
+    @PutMapping("/articles/{articleId}/activate")
+    public ResponseEntity<ApiResponse<ArticleDetailResponse>> activateArticle(@PathVariable Long articleId) {
+        return ResponseEntity.ok(ApiResponse.success("Article activated (PUBLISHED)", service.activateArticle(articleId)));
+    }
+
+    @PutMapping("/articles/{articleId}/deactivate")
+    public ResponseEntity<ApiResponse<ArticleDetailResponse>> deactivateArticle(@PathVariable Long articleId) {
+        return ResponseEntity.ok(ApiResponse.success("Article deactivated (ARCHIVED)", service.deactivateArticle(articleId)));
+    }
+
+    @DeleteMapping("/articles/{articleId}")
+    public ResponseEntity<ApiResponse<Void>> deleteArticle(@PathVariable Long articleId) {
+        service.deleteArticle(articleId);
+        return ResponseEntity.ok(ApiResponse.success("Article deleted successfully", null));
+    }
+
+    // ── Ratings Summary ───────────────────────────────────────────────────────
+    @GetMapping("/articles/{articleId}/ratings-summary")
+    public ResponseEntity<ApiResponse<ArticleRatingSummaryResponse>> getArticleRatingSummary(@PathVariable Long articleId) {
+        return ResponseEntity.ok(ApiResponse.success(service.getArticleRatingSummary(articleId)));
+    }
+
+    @GetMapping("/articles/ratings-summary")
+    public ResponseEntity<ApiResponse<List<ArticleRatingSummaryResponse>>> getAllArticlesRatingSummary() {
+        return ResponseEntity.ok(ApiResponse.success(service.getAllArticlesRatingSummary()));
+    }
+
     // ── Categories ────────────────────────────────────────────────────────────
     @PostMapping("/categories")
     public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(

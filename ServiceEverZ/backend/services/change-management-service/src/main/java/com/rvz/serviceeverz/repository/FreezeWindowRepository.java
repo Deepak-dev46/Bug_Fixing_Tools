@@ -11,6 +11,6 @@ import java.util.List;
 
 @Repository
 public interface FreezeWindowRepository extends JpaRepository<FreezeWindow, Long> {
-    @Query("SELECT f FROM FreezeWindow f WHERE f.freezeEnd >= :now ORDER BY f.freezeStart ASC")
+    @Query("SELECT f FROM FreezeWindow f WHERE f.freezeStart <= :now AND f.freezeEnd >= :now ORDER BY f.freezeStart ASC")
     List<FreezeWindow> findActiveFreezeWindows(@Param("now") LocalDateTime now);
 }
