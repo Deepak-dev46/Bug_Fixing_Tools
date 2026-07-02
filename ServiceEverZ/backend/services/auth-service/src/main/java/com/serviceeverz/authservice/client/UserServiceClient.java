@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import com.serviceeverz.authservice.dto.PasswordPolicyInternalDto;
 
 import com.serviceeverz.authservice.dto.UserDetailDto;
 
@@ -32,5 +33,8 @@ public interface UserServiceClient {
     @PatchMapping("/api/v1/internal/users/{email}/activate")
     void activateUser(@PathVariable("email") String email);
      
+
+     @GetMapping("api/v1/internal/password-policy")
+     PasswordPolicyInternalDto getPasswordPolicy();
     
 }

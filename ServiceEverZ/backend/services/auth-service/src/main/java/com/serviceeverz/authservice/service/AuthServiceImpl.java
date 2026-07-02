@@ -8,12 +8,14 @@ import com.serviceeverz.authservice.client.UserServiceClient;
 import com.serviceeverz.authservice.dto.LoginRequest;
 import com.serviceeverz.authservice.dto.LoginResponse;
 import com.serviceeverz.authservice.dto.OtpRequest;
+import com.serviceeverz.authservice.dto.PasswordPolicyInternalDto;
 import com.serviceeverz.authservice.dto.UserDetailDto;
 import com.serviceeverz.authservice.entity.OtpVerification;
 import com.serviceeverz.authservice.repository.OtpRepository;
 import com.serviceeverz.authservice.util.JwtUtil;
 import com.serviceeverz.authservice.util.PasswordExpiryUtil;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
  
@@ -32,6 +34,11 @@ public class AuthServiceImpl {
     private final OtpRepository otpRepository;
     private final EmailClient emailClient;
     private final PasswordExpiryUtil passwordExpiryUtil;
+ 
+    @Value("${app.password.expiry-warning-days:7}")
+    private int passwordExpiryWarningDays;
+ 
+    private static final int FALLBACK_PASSWORD_EXPIRY_DAYS = 90;
  
     @Autowired
     public AuthServiceImpl(UserServiceClient userServiceClient,
@@ -52,13 +59,7 @@ public class AuthServiceImpl {
         this.passwordExpiryUtil = passwordExpiryUtil;
     }
  
-    // ── Helper: fetch effective roles (project-level roles) ──────────────────
-    // Returns roles derived from being l1_manager_id, l2_manager_id,
-    // resource_owner_id on any active project.
-    // Falls back gracefully if rmo-service is unavailable.
     private List<String> fetchEffectiveRoles(Long userId, List<String> assignedRoles) {
-        // Only compute effective roles for END_USER
-        // ADMIN / RMO already have full access via their assigned role
         if (assignedRoles.contains("ADMIN") || assignedRoles.contains("RMO")) {
             return new ArrayList<>(assignedRoles);
         }
@@ -72,10 +73,39 @@ public class AuthServiceImpl {
                 }
             }
         } catch (Exception e) {
-            // rmo-service unavailable — return assigned roles only
             System.err.println("[AuthService] Could not fetch effective roles: " + e.getMessage());
         }
         return effective;
+    }
+ 
+    private int resolvePasswordExpiryDays() {
+        try {
+            PasswordPolicyInternalDto policy = userServiceClient.getPasswordPolicy();
+            if (policy != null && policy.getPasswordExpiryDays() > 0) {
+                return policy.getPasswordExpiryDays();
+            }
+            return FALLBACK_PASSWORD_EXPIRY_DAYS;
+        } catch (Exception e) {
+            System.err.println("[AuthService] Could not fetch password policy, using fallback: " + e.getMessage());
+            return FALLBACK_PASSWORD_EXPIRY_DAYS;
+        }
+    }
+ 
+    private void applyPasswordExpiryFields(LoginResponse response, LocalDateTime passwordChangedAt, boolean isAdmin) {
+        int expiryDays = resolvePasswordExpiryDays();
+ 
+        boolean expired = passwordExpiryUtil.isExpired(passwordChangedAt, expiryDays);
+        response.setPasswordExpired(expired);
+ 
+        if (isAdmin) {
+            response.setPasswordExpiringSoon(false);
+            response.setDaysUntilPasswordExpiry(null);
+            return;
+        }
+ 
+        boolean expiringSoon = passwordExpiryUtil.isExpiringSoon(passwordChangedAt, expiryDays, passwordExpiryWarningDays);
+        response.setPasswordExpiringSoon(expiringSoon);
+        response.setDaysUntilPasswordExpiry(passwordExpiryUtil.daysUntilExpiry(passwordChangedAt, expiryDays));
     }
  
     public LoginResponse login(LoginRequest req) {
@@ -113,7 +143,6 @@ public class AuthServiceImpl {
             roles = List.of();
         }
  
-        boolean passwordExpired = passwordExpiryUtil.isExpired(user.getPasswordChangedAt(), 90);
         boolean isAdmin = roles.contains("ADMIN");
  
         if (isAdmin) {
@@ -132,11 +161,10 @@ public class AuthServiceImpl {
             response.setMessage("OTP sent to registered email");
             response.setRequiresOtp(true);
             response.setFirstLogin(user.isFirstLogin());
-            response.setPasswordExpired(passwordExpired);
+            applyPasswordExpiryFields(response, user.getPasswordChangedAt(), true);
             return response;
  
         } else {
-            // Non-admin: compute effective roles from project assignments
             List<String> effectiveRoles = fetchEffectiveRoles(user.getId(), roles);
  
             String token = jwtUtil.generateToken(user.getId(), user.getEmail(), effectiveRoles);
@@ -148,10 +176,10 @@ public class AuthServiceImpl {
             response.setUserId(user.getId());
             response.setEmail(user.getEmail());
             response.setFullName(user.getFirstName() + " " + user.getLastName());
-            response.setRoles(roles);                  // assigned roles (ADMIN/RMO/END_USER)
-            response.setEffectiveRoles(effectiveRoles);// assigned + project-derived
+            response.setRoles(roles);
+            response.setEffectiveRoles(effectiveRoles);
             response.setFirstLogin(user.isFirstLogin());
-            response.setPasswordExpired(passwordExpired);
+            applyPasswordExpiryFields(response, user.getPasswordChangedAt(), false);
             response.setRequiresOtp(false);
             return response;
         }
@@ -177,10 +205,9 @@ public class AuthServiceImpl {
         try { roles = roleServiceClient.getRolesForUser(user.getId()); }
         catch (Exception e) { roles = List.of(); }
  
-        // Admin OTP path — compute effective roles too
         List<String> effectiveRoles = fetchEffectiveRoles(user.getId(), roles);
+        boolean isAdmin = roles.contains("ADMIN");
  
-        boolean passwordExpired = passwordExpiryUtil.isExpired(user.getPasswordChangedAt(), 90);
         String token = jwtUtil.generateToken(user.getId(), user.getEmail(), effectiveRoles);
  
         LoginResponse response = new LoginResponse();
@@ -193,7 +220,7 @@ public class AuthServiceImpl {
         response.setRoles(roles);
         response.setEffectiveRoles(effectiveRoles);
         response.setFirstLogin(user.isFirstLogin());
-        response.setPasswordExpired(passwordExpired);
+        applyPasswordExpiryFields(response, user.getPasswordChangedAt(), isAdmin);
         response.setRequiresOtp(false);
         return response;
     }

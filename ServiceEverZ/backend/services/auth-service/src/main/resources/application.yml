@@ -23,3 +23,7 @@ eureka:
 
 jwt.secret: thisISJustaSupewe2323erKey@11938238
 jwt.expiration: 1821982
+
+app:
+ password:
+  expiry-warning-days:7
