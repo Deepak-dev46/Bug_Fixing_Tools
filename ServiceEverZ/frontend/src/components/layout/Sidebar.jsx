@@ -22,6 +22,7 @@ import {
   MergeType as MergeTypeIcon,
   BarChart as ReportsIcon,
 } from '@mui/icons-material';
+import BookIcon from '@mui/icons-material/Book';
 import LayersIcon from '@mui/icons-material/Layers';
 import InventoryIcon from '@mui/icons-material/Inventory';
 import StorageIcon from '@mui/icons-material/Storage';
@@ -77,6 +78,7 @@ const END_USER_NAV = [
 const ITSM_NAV = [
   { label: 'Dashboard', icon: DashboardIcon, path: '/itsm/overview', featureKey: 'ITSM_DASHBOARD' },
   { label: 'My tickets', icon: TicketIcon, path: '/itsm/Mytickets', featureKey: 'ITSM_TICKETS' },
+  { label: 'Support Audit', icon: BookIcon, path: '/itsm/audit', featureKey: 'ITSM_FEEDBACK' },
   { label: 'Feedback', icon: FeedbackIcon, path: '/itsm/dashboard', featureKey: 'ITSM_FEEDBACK' },
   { label: 'All tickets', icon: TicketIcon, path: '/itsm/tickets', featureKey: 'ITSM_TICKETS' },
   { label: 'Assign Tickets', icon: ApprovalIcon, path: '/itsm/assign', featureKey: 'ITSM_ASSIGN' },

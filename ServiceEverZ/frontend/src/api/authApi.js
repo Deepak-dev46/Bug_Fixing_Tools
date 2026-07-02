@@ -8,7 +8,7 @@ export const authApi = {
   verifyResetOtp: (data) => authAxios.post('/api/v1/auth/verify-reset-otp', data),
   resetPassword: (data) => authAxios.post('/api/v1/auth/reset-password', data),
   resendOtp: (data) => authAxios.post('/api/v1/auth/resend-otp', data),
-
+  getSupportLogin:() =>authAxios.get('/api/v1/auth/loginData'),
 
   saveLoginSession: (responseData) => {
     if (!responseData) return;   // ← starts here, no alert
