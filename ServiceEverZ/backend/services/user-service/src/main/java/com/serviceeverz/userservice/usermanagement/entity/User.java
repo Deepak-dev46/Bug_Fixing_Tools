@@ -63,6 +63,26 @@ public class User {
 
 	   @Column(name = "manager_id")
     private Long managerId;
+	   
+	   
+	   @Column(name = "is_temporary", nullable = false)
+	   private boolean temporary = false;
+	    
+	   @Column(name = "account_expiry_date")
+	   private LocalDateTime accountExpiryDate;
+	    
+	   @Column(name = "auto_disabled_due_to_expiry", nullable = false)
+	   private boolean autoDisabledDueToExpiry = false;
+	    
+	   public boolean isTemporary() { return temporary; }
+	   public void setTemporary(boolean temporary) { this.temporary = temporary; }
+	    
+	   public LocalDateTime getAccountExpiryDate() { return accountExpiryDate; }
+	   public void setAccountExpiryDate(LocalDateTime accountExpiryDate) { this.accountExpiryDate = accountExpiryDate; }
+	    
+	   public boolean isAutoDisabledDueToExpiry() { return autoDisabledDueToExpiry; }
+	   public void setAutoDisabledDueToExpiry(boolean autoDisabledDueToExpiry) { this.autoDisabledDueToExpiry = autoDisabledDueToExpiry; }
+	    
  
 // ADD getter and setter anywhere in the getters/setters block:
  

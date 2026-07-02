@@ -84,6 +84,19 @@ public class Ticket {
     private LocalDateTime slaPauseTime;
     private LocalDateTime slaResumeTime;
 
+    // ✅ HOLD REASON — reason given by support person when SLA timer is put on hold.
+    // Retained after resume so ITSM Managers can still view why the ticket was held.
+    @Column(columnDefinition = "TEXT")
+    private String holdReason;
+
+    public String getHoldReason() {
+        return holdReason;
+    }
+
+    public void setHoldReason(String holdReason) {
+        this.holdReason = holdReason;
+    }
+
     public Boolean getSlaPaused() {
 		return slaPaused;
 	}

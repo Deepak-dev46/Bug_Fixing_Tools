@@ -65,34 +65,40 @@ export const assignTicket = (id, body) =>
 //     resolutionNotes: "Data Paused",
 //     changedBy: 1
 //   });
-export const pauseTicket = (id) => {
+// options: { reason, changedBy, changedById }
+// `reason` is the hold reason given by the support person (required by the UI,
+// but defaulted server-side for any older/other callers that don't pass one).
+export const pauseTicket = (id, options = {}) => {
+  const {
+    reason = "",
+    changedBy = "Support Agent",
+    changedById = 1,
+  } = options;
+
   const payload = {
     status: "ON_HOLD",
     resolutionNotes: "Paused by user",
-    changedById: 1,
-    changedBy: "Support Agent"
+    reason,
+    changedById,
+    changedBy,
   };
-
-  console.log("✅ PAUSE PAYLOAD:", payload);
 
   return ticketAxios.post(`/api/tickets/${id}/pause`, payload);
 };
 
-// export const resumeTicket = (id) =>
-//   ticketAxios.post(`/api/tickets/${id}/resume`, {
-//     status: "ON_HOLD",
-//     resolutionNotes: "Data Paused",
-//     changedBy: 1
-//   });
-export const resumeTicket = (id) => {
+// options: { changedBy, changedById }
+export const resumeTicket = (id, options = {}) => {
+  const {
+    changedBy = "Support Agent",
+    changedById = 1,
+  } = options;
+
   const payload = {
     status: "OPEN",
     resolutionNotes: "Resumed",
-    changedById: 1,
-    changedBy: "Support Agent"
+    changedById,
+    changedBy,
   };
-
-  console.log("✅ RESUME PAYLOAD:", payload);
 
   return ticketAxios.post(`/api/tickets/${id}/resume`, payload);
 };
@@ -127,3 +133,32 @@ export const updateAllowUserReply = (id, allowUserReply) =>
   ticketAxios.patch(`/api/tickets/${id}/allowUserReply`, {
     allowUserReply,
   });
+
+
+  //add new by team A
+
+export const getTicketCommentsForUser = (ticketId, requesterId) =>
+  ticketAxios.get(`/api/comments/ticket/${ticketId}`, {
+    params: requesterId ? { requesterId } : {},
+  });
+
+// PATCH /api/comments/:commentId  — edit within 15-min window (support only)
+export const editComment = (commentId, body) =>
+  ticketAxios.patch(`/api/comments/${commentId}`, body);
+
+// POST /api/comments/:commentId/reactions  — toggle an emoji reaction
+export const toggleCommentReaction = (commentId, body) =>
+  ticketAxios.post(`/api/comments/${commentId}/reactions`, body);
+
+// =====================
+// Duplicate Detection Warning
+// =====================
+export const getSimilarTickets = (params) =>
+  ticketAxios.get('/api/tickets/similar', { params });
+
+// =====================
+// Ticket PDF Download
+// =====================
+export const downloadTicketPdf = (ticketId) =>
+  ticketAxios.get(`/api/tickets/${ticketId}/pdf`, { responseType: 'blob' });
+

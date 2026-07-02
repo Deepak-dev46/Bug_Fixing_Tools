@@ -26,11 +26,14 @@ import {
   LinearProgress,
   Select,
   Fade,
+  Grow,
+  Zoom,
   Skeleton,
+  Popover,
+  Divider,
 } from '@mui/material';
 import {
   Search as SearchIcon,
-  Add as AddIcon,
   MoreVert as MoreVertIcon,
   Edit as EditIcon,
   DeleteOutline as DeleteOutlineIcon,
@@ -42,6 +45,8 @@ import {
   Refresh as RefreshIcon,
   KeyboardArrowLeft,
   KeyboardArrowRight,
+  Visibility as VisibilityIcon,
+  PeopleAlt as PeopleAltIcon,
 } from '@mui/icons-material';
 import { roleApi } from '../../api/roleApi';
 import { orgApi } from '../../api/orgApi';
@@ -116,6 +121,52 @@ const UserStatusChip = ({ status }) => {
   );
 };
  
+function GuideTip({ text, placement = 'bottom' }) {
+  const [anchor, setAnchor] = useState(null);
+  const open = !!anchor;
+
+  return (
+    <>
+      <Tooltip title="Guide">
+        <IconButton
+          size="small"
+          onClick={(e) => setAnchor(e.currentTarget)}
+          sx={{
+            width: 22,
+            height: 22,
+            color: T.textSec,
+            bgcolor: `${T.primary}0D`,
+            '&:hover': { color: T.primary, bgcolor: `${T.primary}1F` },
+            transition: 'all .15s',
+          }}
+        >
+          <VisibilityIcon sx={{ fontSize: 13 }} />
+        </IconButton>
+      </Tooltip>
+
+      <Popover
+        open={open}
+        anchorEl={anchor}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: placement === 'bottom' ? 'bottom' : 'top', horizontal: 'left' }}
+        transformOrigin={{ vertical: placement === 'bottom' ? 'top' : 'bottom', horizontal: 'left' }}
+        TransitionComponent={Grow}
+        PaperProps={{
+          sx: {
+            borderRadius: 2,
+            p: 1.5,
+            maxWidth: 260,
+            boxShadow: '0 8px 28px rgba(27,25,63,.18)',
+            border: `1px solid ${T.border}`,
+          },
+        }}
+      >
+        <Typography sx={{ fontSize: 12, color: T.textPri, lineHeight: 1.5 }}>{text}</Typography>
+      </Popover>
+    </>
+  );
+}
+
 function RoleDialog({ open, onClose, onSave, existing }) {
   const [name, setName] = useState('');
   const [desc, setDesc] = useState('');
@@ -291,98 +342,265 @@ function BulkAssignDialog({ open, onClose, selectedUsers, roleName, onConfirm, l
   );
 }
  
-function RoleItem({ role, selected, memberCount, onClick, onEdit, onDelete }) {
+const CARD_W = 236;
+const CARD_GAP = 14;
+
+function RoleCard({ role, selected, memberCount, onClick, onEdit, onDelete, index }) {
   const [anchor, setAnchor] = useState(null);
- 
+  const [hover, setHover] = useState(false);
+
   return (
-    <Box
-      onClick={onClick}
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1.5,
-        px: 1.5,
-        py: 1.2,
-        borderRadius: 2,
-        cursor: 'pointer',
-        border: selected ? `2px solid ${T.primary}` : '2px solid transparent',
-        bgcolor: selected ? `${T.primary}0D` : 'transparent',
-        '&:hover': { bgcolor: selected ? `${T.primary}15` : '#F5F6FB' },
-        transition: 'all .12s',
-        position: 'relative',
-      }}
-    >
-      <Avatar
+    <Grow in timeout={280 + Math.min(index, 10) * 60}>
+      <Box
+        onClick={onClick}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
         sx={{
-          width: 36,
-          height: 36,
-          fontSize: 12,
-          fontWeight: 800,
-          bgcolor: ac(role.name),
+          position: 'relative',
           flexShrink: 0,
+          width: CARD_W,
+          borderRadius: 3,
+          cursor: 'pointer',
+          px: 2,
+          py: 1.8,
+          border: selected ? `2px solid ${T.primary}` : `1px solid ${T.border}`,
+          bgcolor: selected ? `${T.primary}0A` : T.surface,
+          boxShadow: selected
+            ? `0 10px 24px ${T.primary}26`
+            : hover
+            ? '0 8px 18px rgba(27,25,63,.10)'
+            : '0 1px 2px rgba(27,25,63,.04)',
+          transform: hover || selected ? 'translateY(-4px)' : 'translateY(0)',
+          transition: 'transform .2s ease, box-shadow .2s ease, border-color .2s ease, background-color .2s ease',
         }}
       >
-        {role.name.slice(0, 2)}
-      </Avatar>
- 
-      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 1.2 }}>
+          <Avatar
+            sx={{
+              width: 38,
+              height: 38,
+              fontSize: 12,
+              fontWeight: 800,
+              bgcolor: ac(role.name),
+              boxShadow: selected ? `0 0 0 3px ${T.surface}, 0 0 0 5px ${ac(role.name)}40` : 'none',
+              transition: 'box-shadow .2s ease',
+            }}
+          >
+            {role.name.slice(0, 2)}
+          </Avatar>
+
+          <IconButton
+            size="small"
+            onClick={(e) => {
+              e.stopPropagation();
+              setAnchor(e.currentTarget);
+            }}
+            sx={{ '&:hover': { bgcolor: `${T.primary}15` } }}
+          >
+            <MoreVertIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Box>
+
         <Typography
           variant="body2"
-          fontWeight={700}
+          fontWeight={800}
           noWrap
           sx={{ color: selected ? T.primary : T.textPri, fontSize: 13 }}
         >
           {role.name === 'END_USER' ? 'Application User' : role.name}
         </Typography>
-        <Typography variant="caption" color="text.secondary" noWrap sx={{ display: 'block', fontSize: 11 }}>
+
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{
+            display: '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+            fontSize: 11,
+            minHeight: 28,
+            mt: 0.3,
+          }}
+        >
           {role.description || 'No description'}
         </Typography>
-      </Box>
- 
-      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 0.3, flexShrink: 0 }}>
-        <StatusChip active={role.active} />
-        {memberCount > 0 && (
-          <Typography variant="caption" sx={{ fontSize: 10, color: T.primary, fontWeight: 700 }}>
-            {memberCount} member{memberCount !== 1 ? 's' : ''}
-          </Typography>
+
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 1.4 }}>
+          <StatusChip active={role.active} />
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <PeopleAltIcon sx={{ fontSize: 12, color: T.textSec }} />
+            <Typography variant="caption" sx={{ fontSize: 11, color: T.textSec, fontWeight: 700 }}>
+              {memberCount}
+            </Typography>
+          </Box>
+        </Box>
+
+        {selected && (
+          <Zoom in>
+            <Box
+              sx={{
+                position: 'absolute',
+                top: -6,
+                left: 14,
+                bgcolor: T.primary,
+                color: '#fff',
+                fontSize: 9,
+                fontWeight: 800,
+                letterSpacing: 0.4,
+                px: 1,
+                py: 0.2,
+                borderRadius: 5,
+                textTransform: 'uppercase',
+              }}
+            >
+              Managing
+            </Box>
+          </Zoom>
         )}
-      </Box>
- 
-      <IconButton
-        size="small"
-        onClick={(e) => {
-          e.stopPropagation();
-          setAnchor(e.currentTarget);
-        }}
-        sx={{ ml: 0.5, '&:hover': { bgcolor: `${T.primary}15` } }}
-      >
-        <MoreVertIcon sx={{ fontSize: 16 }} />
-      </IconButton>
- 
-      <Menu
-        anchorEl={anchor}
-        open={!!anchor}
-        onClose={() => setAnchor(null)}
-        onClick={(e) => e.stopPropagation()}
-        PaperProps={{ sx: { borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,.12)', minWidth: 140 } }}
-      >
-        <MenuItem
-          onClick={() => {
-            setAnchor(null);
-            onEdit(role);
-          }}
-          sx={{ fontSize: 13, gap: 1 }}
+
+        <Menu
+          anchorEl={anchor}
+          open={!!anchor}
+          onClose={() => setAnchor(null)}
+          onClick={(e) => e.stopPropagation()}
+          PaperProps={{ sx: { borderRadius: 2, boxShadow: '0 4px 20px rgba(0,0,0,.12)', minWidth: 140 } }}
         >
-          <EditIcon fontSize="small" sx={{ color: T.textSec }} /> Edit
-        </MenuItem>
- 
-        {role.active && (
-          <MenuItem onClick={() => { setAnchor(null); onDelete(role); }}
-    sx={{ fontSize: 13, gap: 1, color: T.error }}>
-    <DeleteOutlineIcon fontSize="small" /> Delete
-</MenuItem>
-        )}
-      </Menu>
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              onEdit(role);
+            }}
+            sx={{ fontSize: 13, gap: 1 }}
+          >
+            <EditIcon fontSize="small" sx={{ color: T.textSec }} /> Edit
+          </MenuItem>
+
+          {role.active && (
+            <MenuItem
+              onClick={() => {
+                setAnchor(null);
+                onDelete(role);
+              }}
+              sx={{ fontSize: 13, gap: 1, color: T.error }}
+            >
+              <DeleteOutlineIcon fontSize="small" /> Delete
+            </MenuItem>
+          )}
+        </Menu>
+      </Box>
+    </Grow>
+  );
+}
+
+function RoleCarousel({ roles, selectedId, memberCounts, onSelect, onEdit, onDelete, loading }) {
+  const trackRef = useRef(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+
+  const updateArrows = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanLeft(el.scrollLeft > 4);
+    setCanRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
+
+  useEffect(() => {
+    updateArrows();
+    const el = trackRef.current;
+    if (!el) return;
+    el.addEventListener('scroll', updateArrows);
+    window.addEventListener('resize', updateArrows);
+    return () => {
+      el.removeEventListener('scroll', updateArrows);
+      window.removeEventListener('resize', updateArrows);
+    };
+  }, [updateArrows, roles.length]);
+
+  const scrollBy = (dir) => {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * (CARD_W + CARD_GAP) * 2, behavior: 'smooth' });
+  };
+
+  return (
+    <Box sx={{ position: 'relative' }}>
+      <Fade in={canLeft}>
+        <IconButton
+          onClick={() => scrollBy(-1)}
+          sx={{
+            position: 'absolute',
+            left: -6,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            zIndex: 2,
+            bgcolor: T.surface,
+            boxShadow: '0 4px 14px rgba(27,25,63,.18)',
+            width: 32,
+            height: 32,
+            '&:hover': { bgcolor: T.surface, color: T.primary },
+          }}
+        >
+          <KeyboardArrowLeft />
+        </IconButton>
+      </Fade>
+
+      <Box
+        ref={trackRef}
+        sx={{
+          display: 'flex',
+          gap: `${CARD_GAP}px`,
+          overflowX: 'auto',
+          scrollSnapType: 'x proximity',
+          py: 0.5,
+          px: 0.5,
+          '&::-webkit-scrollbar': { display: 'none' },
+          scrollbarWidth: 'none',
+        }}
+      >
+        {loading
+          ? Array.from({ length: 5 }).map((_, i) => (
+              <Box
+                key={i}
+                sx={{ flexShrink: 0, width: CARD_W, height: 140, borderRadius: 3, overflow: 'hidden' }}
+              >
+                <Skeleton variant="rectangular" width="100%" height="100%" sx={{ borderRadius: 3 }} />
+              </Box>
+            ))
+          : roles.map((role, i) => (
+              <Box key={role.id} sx={{ scrollSnapAlign: 'start' }}>
+                <RoleCard
+                  role={role}
+                  index={i}
+                  selected={selectedId === role.id}
+                  memberCount={memberCounts[role.id] || 0}
+                  onClick={() => onSelect(role)}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              </Box>
+            ))}
+      </Box>
+
+      <Fade in={canRight}>
+        <IconButton
+          onClick={() => scrollBy(1)}
+          sx={{
+            position: 'absolute',
+            right: -6,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            zIndex: 2,
+            bgcolor: T.surface,
+            boxShadow: '0 4px 14px rgba(27,25,63,.18)',
+            width: 32,
+            height: 32,
+            '&:hover': { bgcolor: T.surface, color: T.primary },
+          }}
+        >
+          <KeyboardArrowRight />
+        </IconButton>
+      </Fade>
     </Box>
   );
 }
@@ -594,7 +812,6 @@ export default function RoleManagement() {
   const [selected, setSelected] = useState(null);
   const [memberCounts, setMemberCounts] = useState({});
  
-  const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -627,41 +844,7 @@ const [designations, setDesignations] = useState([]);
   const [snack, setSnack] = useState({ open: false, msg: '', sev: 'success' });
   const notify = (msg, sev = 'success') => setSnack({ open: true, msg, sev });
  
-  const [panelW, setPanelW] = useState(300);
-  const dragging = useRef(false);
-  const startX = useRef(0);
-  const startW = useRef(0);
- 
-  const onMouseDown = (e) => {
-    dragging.current = true;
-    startX.current = e.clientX;
-    startW.current = panelW;
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-  };
- 
-  useEffect(() => {
-    const move = (e) => {
-      if (!dragging.current) return;
-      const w = Math.max(220, Math.min(480, startW.current + e.clientX - startX.current));
-      setPanelW(w);
-    };
- 
-    const up = () => {
-      dragging.current = false;
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
- 
-window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
- 
-    return () => {
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', up);
-    };
-  }, [panelW]);
- 
+
   const loadRoles = useCallback(async () => {
     setRolesLoading(true);
     try {
@@ -1096,12 +1279,6 @@ useEffect(() => {
     }
   };
  
-  const handleCreate = async (data) => {
-    await roleApi.createRole(data);
-    notify(`Role "${data.name}" created`);
-    await loadRoles();
-  };
- 
   const handleEdit = async (data) => {
     await roleApi.updateRole(editTarget.id, data);
     notify(`Role "${data.name}" updated`);
@@ -1141,62 +1318,51 @@ const filteredRoles = useMemo(
 );
  
   return (
+    <Fade in timeout={400}>
     <Box sx={{ bgcolor: T.bg, minHeight: '100vh', p: { xs: 1.5, md: 3 }, display: 'flex', flexDirection: 'column' }}>
-      <Box sx={{ mb: 2.5, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+      <Box sx={{ mb: 2.5, display: 'flex', alignItems: 'center', gap: 1 }}>
         <Box>
           <Typography variant="h5" fontWeight={800} color={T.primary}>
             Role Management
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Create roles and assign them to employees
+            Browse roles and manage who's assigned to each one
           </Typography>
         </Box>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => setCreateOpen(true)}
-          sx={{ background: T.grad, borderRadius: 2, fontWeight: 700, px: 3, boxShadow: 'none' }}
-        >
-          Create Role
-        </Button>
+        <GuideTip
+          placement="bottom"
+          text="Welcome to Role Management. Scroll or use the arrows to browse role cards, tap a card to open it, then use the tabs below to view current members or assign available employees. Look for this eye icon anywhere on the page for a quick tip."
+        />
       </Box>
- 
-      <Box sx={{ display: 'flex', flex: 1, gap: 0, alignItems: 'stretch', minHeight: 0 }}>
-        <Paper
-          elevation={0}
-          sx={{
-            width: panelW,
-            flexShrink: 0,
-            border: `1px solid ${T.border}`,
-            borderRadius: '12px 0 0 12px',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            bgcolor: T.surface,
-          }}
-        >
-          <Box sx={{ px: 2, pt: 2, pb: 1.5, borderBottom: `1px solid ${T.border}` }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-              <Typography variant="subtitle2" fontWeight={800} color={T.primary}>
-                Roles
-                <Typography
-                  component="span"
-                  variant="caption"
-                  sx={{ ml: 1, bgcolor: `${T.primary}15`, color: T.primary, fontWeight: 700, borderRadius: 10, px: 1, py: 0.2 }}
-                >
-                  {filteredRoles.length}
-                </Typography>
-              </Typography>
-              <Tooltip title="Refresh">
-                <IconButton size="small" onClick={loadRoles} sx={{ color: T.textSec, '&:hover': { color: T.primary } }}>
-                  <RefreshIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </Tooltip>
-            </Box>
- 
+
+      <Paper
+        elevation={0}
+        sx={{
+          border: `1px solid ${T.border}`,
+          borderRadius: 3,
+          bgcolor: T.surface,
+          p: 2,
+          mb: 2.5,
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+            <Typography variant="subtitle2" fontWeight={800} color={T.primary}>
+              Roles
+            </Typography>
+            <Typography
+              component="span"
+              variant="caption"
+              sx={{ bgcolor: `${T.primary}15`, color: T.primary, fontWeight: 700, borderRadius: 10, px: 1, py: 0.2 }}
+            >
+              {filteredRoles.length}
+            </Typography>
+            <GuideTip text="Each card is a role. The purple badge shows how many employees currently hold it. Click the ⋮ menu on a card to edit or delete that role." />
+          </Box>
+
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <TextField
               size="small"
-              fullWidth
               placeholder="Search roles…"
               value={roleSearch}
               onChange={(e) => setRoleSearch(e.target.value)}
@@ -1207,66 +1373,45 @@ const filteredRoles = useMemo(
                   </InputAdornment>
                 ),
               }}
-              sx={{ '& .MuiOutlinedInput-root': { fontSize: 13, borderRadius: 2 } }}
+              sx={{ width: 220, '& .MuiOutlinedInput-root': { fontSize: 13, borderRadius: 2, height: 36 } }}
             />
+            <Tooltip title="Refresh">
+              <IconButton size="small" onClick={loadRoles} sx={{ color: T.textSec, '&:hover': { color: T.primary } }}>
+                <RefreshIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
           </Box>
- <Box sx={{ overflowY: 'auto', flex: 1, p: 1 }}>
-            {rolesLoading ? (
-              Array.from({ length: 6 }).map((_, i) => (
-                <Box key={i} sx={{ display: 'flex', gap: 1, px: 1, py: 1 }}>
-                  <Skeleton variant="circular" width={36} height={36} />
-                  <Box sx={{ flex: 1 }}>
-                    <Skeleton width="60%" height={16} />
-                    <Skeleton width="80%" height={12} sx={{ mt: 0.5 }} />
-                  </Box>
-                </Box>
-              ))
-            ) : filteredRoles.length === 0 ? (
-              <Box sx={{ py: 6, textAlign: 'center' }}>
-                <Typography variant="body2" color="text.secondary">
-                  {roleSearch ? 'No roles match' : 'No roles yet'}
-                </Typography>
-              </Box>
-            ) : (
-              filteredRoles.map((role) => (
-                <Box key={role.id}>
-                  <RoleItem
-                    role={role}
-                    selected={selected?.id === role.id}
-                    memberCount={memberCounts[role.id] || 0}
-                    onClick={() => {
-                      setSelected(role);
-                      setTab('members');
-                    }}
-                    onEdit={(r) => setEditTarget(r)}
-                    onDelete={(r) => setDeleteTarget(r)}
-                  />
-                </Box>
-              ))
-            )}
+        </Box>
+
+        {!rolesLoading && filteredRoles.length === 0 ? (
+          <Box sx={{ py: 5, textAlign: 'center' }}>
+            <Typography variant="body2" color="text.secondary">
+              {roleSearch ? 'No roles match your search' : 'No roles yet'}
+            </Typography>
           </Box>
-        </Paper>
- 
-        <Box
-          onMouseDown={onMouseDown}
-          sx={{
-            width: 6,
-            cursor: 'col-resize',
-            bgcolor: 'transparent',
-            flexShrink: 0,
-            '&:hover': { bgcolor: `${T.primary}30` },
-            transition: 'background .15s',
-            zIndex: 1,
-          }}
-        />
- 
+        ) : (
+          <RoleCarousel
+            roles={filteredRoles}
+            selectedId={selected?.id}
+            memberCounts={memberCounts}
+            loading={rolesLoading}
+            onSelect={(role) => {
+              setSelected(role);
+              setTab('members');
+            }}
+            onEdit={(r) => setEditTarget(r)}
+            onDelete={(r) => setDeleteTarget(r)}
+          />
+        )}
+      </Paper>
+
+      <Box sx={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <Paper
           elevation={0}
           sx={{
             flex: 1,
             border: `1px solid ${T.border}`,
-            borderLeft: 'none',
-            borderRadius: '0 12px 12px 0',
+            borderRadius: 3,
             display: 'flex',
             flexDirection: 'column',
             overflow: 'hidden',
@@ -1278,7 +1423,7 @@ const filteredRoles = useMemo(
             <EmptyState
               icon={<ShieldIcon sx={{ color: T.textSec, fontSize: 24 }} />}
               title="Select a role"
-              subtitle="Choose a role from the left panel to view and manage its members"
+              subtitle="Choose a role card above to view and manage its members"
             />
           ) : (
             <>
@@ -1323,7 +1468,7 @@ const filteredRoles = useMemo(
                 </Box>
               </Box>
  
-              <Box sx={{ px: 2, borderBottom: `1px solid ${T.border}` }}>
+              <Box sx={{ px: 2, borderBottom: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', gap: 0.5 }}>
                 <Tabs
                   value={tab}
                   onChange={(_, v) => setTab(v)}
@@ -1331,7 +1476,7 @@ const filteredRoles = useMemo(
                     minHeight: 40,
                     '& .MuiTab-root': { minHeight: 40, fontSize: 12, fontWeight: 700, textTransform: 'none', py: 0 },
                     '& .Mui-selected': { color: T.primary },
-                    '& .MuiTabs-indicator': { bgcolor: T.primary },
+                    '& .MuiTabs-indicator': { bgcolor: T.primary, transition: 'all .25s ease' },
                   }}
                 >
                         <Tab
@@ -1349,6 +1494,11 @@ const filteredRoles = useMemo(
                   />
                   <Tab value="available" label="Available Employees" />
                 </Tabs>
+                <Box sx={{ flex: 1 }} />
+                <GuideTip
+                  placement="bottom"
+                  text="Current Members shows employees who already hold this role — use the red icon in each row to revoke it. Available Employees lists everyone without a role yet — use the icon there to assign this role to them. Tick checkboxes to act on several people at once."
+                />
               </Box>
  
               <Box
@@ -1640,7 +1790,6 @@ displayUsers.map((user) => (
         </Paper>
       </Box>
  
-      <RoleDialog open={createOpen} onClose={() => setCreateOpen(false)} onSave={handleCreate} />
       <RoleDialog open={!!editTarget} onClose={() => setEditTarget(null)} onSave={handleEdit} existing={editTarget} />
  
       <ConfirmDialog
@@ -1694,6 +1843,7 @@ displayUsers.map((user) => (
         </Alert>
       </Snackbar>
     </Box>
+    </Fade>
   );
 }
  

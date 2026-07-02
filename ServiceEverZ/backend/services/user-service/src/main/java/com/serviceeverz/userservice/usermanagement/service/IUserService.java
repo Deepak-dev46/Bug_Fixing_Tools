@@ -1,5 +1,6 @@
 package com.serviceeverz.userservice.usermanagement.service;
  
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
@@ -40,5 +41,7 @@ public interface IUserService {
     // Returns all END_USERs assigned to the given managerId
     List<UserResponse> getUsersByManager(Long managerId);
 	String setActive(String email);
+	UserResponse extendUserExpiry(Long id, LocalDateTime newExpiryDate, String adminEmail);
+	 
 }
  

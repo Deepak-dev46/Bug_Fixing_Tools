@@ -38,11 +38,9 @@ public class InternalUserController {
 
     @GetMapping("/{userId}/active")
     public ResponseEntity<Boolean> active(@PathVariable Long userId) {
-        return ResponseEntity.ok(repo.findById(userId)
-                .map(u -> u.getStatus() == com.serviceeverz.userservice.shared.enums.UserStatus.ACTIVE
-                        || u.getStatus() == com.serviceeverz.userservice.shared.enums.UserStatus.PENDINGACTIVATION)
-                .orElse(false));
+        return ResponseEntity.ok(service.isUserActive(userId));
     }
+     
 
     @PostMapping("/{email}/failed-attempt")
     public ResponseEntity<Void> incrementFailed(@PathVariable String email) {

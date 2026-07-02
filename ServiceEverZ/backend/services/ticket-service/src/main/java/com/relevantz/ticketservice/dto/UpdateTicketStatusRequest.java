@@ -16,7 +16,13 @@ public class UpdateTicketStatusRequest {
     // ✅ ADD THIS (IMPORTANT)
     private Long changedById;
 
+    // ✅ Reason for holding/pausing the SLA timer (support person supplied)
+    private String reason;
+
     // ── Getters / Setters ─────────────────────────────
+
+    public String getReason() { return reason; }
+    public void setReason(String reason) { this.reason = reason; }
 
     public TicketStatus getStatus() { return status; }
     public void setStatus(TicketStatus status) { this.status = status; }
