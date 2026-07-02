@@ -4,15 +4,23 @@ services:
     image: mysql:8.0
     container_name: mysql
     restart: always
+ 
+    command:
+      - --max_connections=1000
+ 
     environment:
       MYSQL_ROOT_PASSWORD: root123
       MYSQL_DATABASE: serviceeverz
+ 
     ports:
       - "3307:3306"
+ 
     volumes:
       - mysql_data:/var/lib/mysql
+ 
     networks:
       - serviceeverz-network
+ 
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 5s
@@ -27,6 +35,8 @@ services:
       - "8761:8761"
     networks:
       - serviceeverz-network
+
+ 
  
   api-gateway:
     build:
@@ -82,6 +92,7 @@ services:
       DB_PASSWORD: root123
     depends_on:
       mysql:
+
         condition: service_healthy
       eureka-service:
         condition: service_started

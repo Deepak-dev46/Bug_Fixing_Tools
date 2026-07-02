@@ -7,6 +7,7 @@ import com.rvz.serviceeverz.dto.request.FreezeWindowRequest;
 import com.rvz.serviceeverz.dto.response.FreezeWindowResponse;
 import com.rvz.serviceeverz.dto.response.UserEmailResponse;
 import com.rvz.serviceeverz.entity.FreezeWindow;
+import com.rvz.serviceeverz.enums.FreezeReason;
 import com.rvz.serviceeverz.exception.ChangeManagementException;
 import com.rvz.serviceeverz.feign.UserServiceClient;
 import com.rvz.serviceeverz.repository.FreezeWindowRepository;
@@ -38,8 +39,17 @@ public class FreezeWindowServiceImpl implements FreezeWindowService {
         if (request.getFreezeEnd().isBefore(request.getFreezeStart())) {
             throw new ChangeManagementException("Freeze end must be after freeze start.");
         }
+        if (request.getReasonCode() == FreezeReason.OTHER
+                && (request.getReasonDetail() == null || request.getReasonDetail().isBlank())) {
+            throw new ChangeManagementException("Reason detail is required when reason is 'Other (please specify)'.");
+        }
         FreezeWindow fw = new FreezeWindow();
-        fw.setReason(request.getReason());
+        fw.setReasonCode(request.getReasonCode());
+        fw.setReasonDetail(request.getReasonDetail());
+        // Keep the legacy free-text column populated until it is dropped from the schema.
+        fw.setReason(request.getReasonCode() == FreezeReason.OTHER
+                ? request.getReasonDetail()
+                : request.getReasonCode().getLabel());
         fw.setFreezeStart(request.getFreezeStart());
         fw.setFreezeEnd(request.getFreezeEnd());
         fw.setCreatedByManagerId(request.getCreatedByManagerId());
@@ -81,7 +91,9 @@ public class FreezeWindowServiceImpl implements FreezeWindowService {
     private FreezeWindowResponse toResponse(FreezeWindow fw) {
         FreezeWindowResponse r = new FreezeWindowResponse();
         r.setId(fw.getId());
-        r.setReason(fw.getReason());
+        r.setReasonCode(fw.getReasonCode());
+        r.setReasonLabel(fw.getReasonCode() != null ? fw.getReasonCode().getLabel() : fw.getReason());
+        r.setReasonDetail(fw.getReasonDetail());
         r.setFreezeStart(fw.getFreezeStart());
         r.setFreezeEnd(fw.getFreezeEnd());
         r.setCreatedByManagerId(fw.getCreatedByManagerId());

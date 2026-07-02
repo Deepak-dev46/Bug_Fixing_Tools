@@ -3,13 +3,8 @@ import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Box, CircularProgress } from '@mui/material';
+import PasswordExpiryNotifier from '../components/common/PasswordExpiryNotifier';
  
-/**
- * requiredRole       — single assigned role check (ADMIN / RMO / END_USER)
- * requiredRoles      — any of these assigned roles
- * requiredEffective  — single effective role check (includes project-derived)
- * requiredEffectives — any of these effective roles
- */
 const ProtectedRoute = ({
   children,
   requiredRole,
@@ -32,7 +27,6 @@ const ProtectedRoute = ({
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
  
-  // Assigned role checks
   if (requiredRole && !hasRole(requiredRole)) {
     return <Navigate to="/unauthorized" replace />;
   }
@@ -40,7 +34,6 @@ const ProtectedRoute = ({
     return <Navigate to="/unauthorized" replace />;
   }
  
-  // Effective role checks (project-derived — used for L1/L2/RO/ITSM routes)
   if (requiredEffective && !hasEffectiveRole(requiredEffective)) {
     return <Navigate to="/unauthorized" replace />;
   }
@@ -48,7 +41,15 @@ const ProtectedRoute = ({
     return <Navigate to="/unauthorized" replace />;
   }
  
-  return children;
+  // ── NEW: password-expiration-notification ─────────────────────────────────
+  // Covers every authenticated area from one place. No-op for ADMIN,
+  // renders nothing visible until there's something to show.
+  return (
+    <>
+      <PasswordExpiryNotifier />
+      {children}
+    </>
+  );
 };
  
 export default ProtectedRoute;

@@ -169,7 +169,7 @@ export default function SupportAcknowledgePage({ showSnack, defaultTab = 'ASSIGN
         supportPersonId: loggedInUserId,
       });
  
-      toast.success('✅ Ticket acknowledged! It is now In Progress.');
+      toast.success('Ticket acknowledged! It is now In Progress.');
       setPopup(null);
       setCurrentPage(1);
  

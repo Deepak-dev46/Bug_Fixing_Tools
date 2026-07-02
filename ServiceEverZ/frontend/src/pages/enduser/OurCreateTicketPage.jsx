@@ -1626,12 +1626,12 @@ function Field({ label, required, error, children, className = '' }) {
         </div>
     );
 }
- 
+
 function RTE({ value, onChange, error, placeholder, maxLength = 2000 }) {
     const ref = useRef(null);
     const initialized = useRef(false);
     const [charCount, setCharCount] = useState(0);
- 
+
     useEffect(() => {
         if (ref.current && !initialized.current) {
             ref.current.innerHTML = value || '';
@@ -1640,7 +1640,7 @@ function RTE({ value, onChange, error, placeholder, maxLength = 2000 }) {
         }
         // eslint-disable-next-line
     }, []);
- 
+
     useEffect(() => {
         if (ref.current && initialized.current && value !== ref.current.innerHTML) {
             ref.current.innerHTML = value || '';
@@ -1654,7 +1654,7 @@ function RTE({ value, onChange, error, placeholder, maxLength = 2000 }) {
         onChange(ref.current?.innerHTML || '');
         setCharCount((ref.current?.innerText || '').length);
     };
- 
+
     const handleInput = () => {
         const text = ref.current?.innerText || '';
         if (text.length > maxLength) {
@@ -1673,7 +1673,7 @@ function RTE({ value, onChange, error, placeholder, maxLength = 2000 }) {
         setCharCount(finalText.length);
         onChange(ref.current?.innerHTML || '');
     };
- 
+
     // return (
     //     <div style={{ overflow: 'auto', width: '100%', height: '110px' }}>
     //         <div className={`rte-wrapper${error ? ' error' : ''}`}>
@@ -2845,8 +2845,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         maxLength={2000}
                     />
                 </Field>
- 
- 
+
+
                 <div className="ct-section-title">Contact &amp; Asset</div>
  
                 <div className="ct-form-grid">

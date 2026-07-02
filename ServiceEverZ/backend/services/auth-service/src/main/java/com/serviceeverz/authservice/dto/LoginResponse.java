@@ -13,15 +13,15 @@ public class LoginResponse {
     private String fullName;
     private List<String> roles;
  
-    // ── NEW: project-derived effective roles ─────────────────────────────────
-    // These are computed at login time from the user's project assignments.
-    // An END_USER who is l1ManagerId on project A gets "APPROVAL_MANAGER_L1" here.
-    // An END_USER who is resourceOwnerId on project B gets "RESOURCE_OWNER" here.
-    // Frontend sidebar uses these to show additional nav sections.
     private List<String> effectiveRoles;
  
     private boolean firstLogin;
     private boolean passwordExpired;
+ 
+    // ── NEW: password-expiration-notification user story ─────────────────────
+    private boolean passwordExpiringSoon;
+    private Integer daysUntilPasswordExpiry;
+ 
     private String message;
     private boolean requiresOtp;
  
@@ -47,6 +47,10 @@ public class LoginResponse {
     public void setFirstLogin(boolean firstLogin) { this.firstLogin = firstLogin; }
     public boolean isPasswordExpired() { return passwordExpired; }
     public void setPasswordExpired(boolean passwordExpired) { this.passwordExpired = passwordExpired; }
+    public boolean isPasswordExpiringSoon() { return passwordExpiringSoon; }
+    public void setPasswordExpiringSoon(boolean passwordExpiringSoon) { this.passwordExpiringSoon = passwordExpiringSoon; }
+    public Integer getDaysUntilPasswordExpiry() { return daysUntilPasswordExpiry; }
+    public void setDaysUntilPasswordExpiry(Integer daysUntilPasswordExpiry) { this.daysUntilPasswordExpiry = daysUntilPasswordExpiry; }
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
     public boolean isRequiresOtp() { return requiresOtp; }

@@ -3,7 +3,7 @@ import {
   Box, Typography, Stack, Button, IconButton, Tooltip, Paper, Chip,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   CircularProgress, Tabs, Tab, TextField, Dialog, DialogTitle,
-  DialogContent, DialogActions, Divider, Drawer,
+  DialogContent, DialogActions, Divider, Drawer, FormControl, InputLabel, Select, MenuItem,
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import AddIcon from '@mui/icons-material/Add';
@@ -19,6 +19,7 @@ import ChangeDetailPanel from '../../components/change/ChangeDetailPanel';
 import { useAuth } from '../../context/AuthContext';
 import toast from '../../utils/toast';
 import CustomPagination from '../../components/common/CustomPagination';
+import { FREEZE_WINDOW_REASONS } from '../../constants/freezeReasons';
 
 const fmt = (dt) => dt ? new Date(dt).toLocaleString() : '—';
 const fmtShort = (dt) => dt ? new Date(dt).toLocaleDateString() : '—';
@@ -28,7 +29,7 @@ const isActiveWindow = (fw) => {
   return new Date(fw.freezeStart) <= now && new Date(fw.freezeEnd) >= now;
 };
 
-const EMPTY_FORM = { reason: '', freezeStart: '', freezeEnd: '' };
+const EMPTY_FORM = { reason: '', customReason: '', freezeStart: '', freezeEnd: '' };
 
 const fieldSx = {
   '& .MuiOutlinedInput-root': {
@@ -247,7 +248,9 @@ function FreezeWindowsSection({ user, onFreezeWindowsChange, open, setOpen, refr
 
   const validate = () => {
     const e = {};
-    if (!form.reason.trim()) e.reason = 'Reason is required';
+    if (!form.reason) e.reason = 'Reason is required';
+    if (form.reason === 'OTHER' && !form.customReason.trim())
+      e.customReason = 'Please specify a reason';
     if (!form.freezeStart) e.freezeStart = 'Freeze start is required';
     if (!form.freezeEnd) e.freezeEnd = 'Freeze end is required';
     if (form.freezeStart && form.freezeEnd && form.freezeEnd <= form.freezeStart)
@@ -261,7 +264,8 @@ function FreezeWindowsSection({ user, onFreezeWindowsChange, open, setOpen, refr
     setSaving(true);
     try {
       await createFreezeWindow({
-        reason: form.reason,
+        reasonCode: form.reason,
+        reasonDetail: form.reason === 'OTHER' ? form.customReason.trim() : null,
         freezeStart: form.freezeStart + ':00',
         freezeEnd: form.freezeEnd + ':00',
         createdByManagerId: user?.id ?? 1,
@@ -329,7 +333,7 @@ function FreezeWindowsSection({ user, onFreezeWindowsChange, open, setOpen, refr
                     <TableCell><FreezeStatusChip fw={fw} /></TableCell>
                     <TableCell>
                       <Typography variant="body2" sx={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {fw.reason}
+                        {fw.reasonLabel}{fw.reasonDetail ? ` — ${fw.reasonDetail}` : ''}
                       </Typography>
                     </TableCell>
                     <TableCell><Typography variant="caption">{fmt(fw.freezeStart)}</Typography></TableCell>
@@ -371,11 +375,31 @@ function FreezeWindowsSection({ user, onFreezeWindowsChange, open, setOpen, refr
         <Divider />
         <DialogContent sx={{ pt: 2.5 }}>
           <Stack spacing={2.5}>
-            <TextField
-              fullWidth size="small" label="Reason" required multiline rows={3}
-              value={form.reason} onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-              error={!!errors.reason} helperText={errors.reason} sx={fieldSx}
-            />
+            <FormControl fullWidth size="small" required error={!!errors.reason} sx={fieldSx}>
+              <InputLabel id="itsm-freeze-reason-label">Reason</InputLabel>
+              <Select
+                labelId="itsm-freeze-reason-label"
+                label="Reason"
+                value={form.reason}
+                onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value, customReason: e.target.value === 'OTHER' ? f.customReason : '' }))}
+              >
+                {FREEZE_WINDOW_REASONS.map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                ))}
+              </Select>
+              {errors.reason && (
+                <Typography variant="caption" sx={{ color: '#D32F2F', ml: '14px', mt: '3px' }}>
+                  {errors.reason}
+                </Typography>
+              )}
+            </FormControl>
+            {form.reason === 'OTHER' && (
+              <TextField
+                fullWidth size="small" label="Specify Reason" required multiline rows={2}
+                value={form.customReason} onChange={(e) => setForm((f) => ({ ...f, customReason: e.target.value }))}
+                error={!!errors.customReason} helperText={errors.customReason} sx={fieldSx}
+              />
+            )}
             <TextField
               fullWidth size="small" label="Freeze Start" required type="datetime-local"
               value={form.freezeStart} onChange={(e) => setForm((f) => ({ ...f, freezeStart: e.target.value }))}
@@ -444,16 +468,19 @@ export default function ITSMManagerChangePage() {
             {/* Active freeze window badges */}
             {activeFreezeWindows.length > 0 && (
               <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" justifyContent="flex-end" sx={{ maxWidth: 400 }}>
-                {activeFreezeWindows.map((fw) => (
-                  <Tooltip key={fw.id} title={`${fw.reason} · ${fmt(fw.freezeStart)} → ${fmt(fw.freezeEnd)}`} placement="bottom-end">
+                {activeFreezeWindows.map((fw) => {
+                  const reasonText = fw.reasonLabel ?? '';
+                  return (
+                  <Tooltip key={fw.id} title={`${reasonText} · ${fmt(fw.freezeStart)} → ${fmt(fw.freezeEnd)}`} placement="bottom-end">
                     <Chip
                       icon={<AcUnitIcon sx={{ fontSize: '14px !important' }} />}
-                      label={`Freeze: ${fw.reason.length > 28 ? fw.reason.substring(0, 28) + '…' : fw.reason}`}
+                      label={`Freeze: ${reasonText.length > 28 ? reasonText.substring(0, 28) + '…' : reasonText}`}
                       size="small"
                       sx={{ backgroundColor: '#DBEAFE', color: '#1E40AF', fontWeight: 600, fontSize: '0.72rem', height: 26, border: '1px solid #93C5FD', '& .MuiChip-icon': { color: '#1E40AF' }, cursor: 'default' }}
                     />
                   </Tooltip>
-                ))}
+                  );
+                })}
               </Stack>
             )}
 

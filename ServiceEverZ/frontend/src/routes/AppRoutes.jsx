@@ -67,6 +67,7 @@ import { ProblemStatusChip } from '../components/problem/ProblemStatusChip';
 import KEDBPage from '../pages/problems/KEDBPage';
 import ProblemFormPage from '../pages/problems/ProblemFormPage';
 import ProblemListPage from '../pages/problems/ProblemListPage';
+import TrendingProblemsPage from '../pages/problems/TrendingProblemsPage';
 import AssetFormPage from '../components/asset/AssetForm';
 import BulkImportPage from '../pages/assets/BulkImportPage';
 import DraftsPage from '../pages/enduser/DraftsPage';
@@ -96,7 +97,7 @@ const CreateProjectPage    = lazy(() => import('../pages/rmo/projects/CreateProj
 const ResourceAssignmentPage = lazy(() => import('../pages/rmo/resources/ResourceAssignmentPage'));
 const ReportsPage          = lazy(() => import('../pages/reports/ReportsPage'));
 const ReportPage           = lazy(() => import('../pages/report/ReportPage'));
-
+const ProjectStatusReportPage = lazy(() => import('../pages/rmo/reports/ProjectStatusReportPage'));
 const PageFallback = () => (
   <Box sx={{ display: 'flex', justifyContent: 'center', height: '60vh', alignItems: 'center' }}>
     <CircularProgress sx={{ color: '#97247E' }} />
@@ -136,7 +137,7 @@ const AppRoutes = () => (
     </Route>
 
     {/* ── RMO ─────────────────────────────────────────────────────────────── */}
-    <Route path="/rmo" element={<ProtectedRoute requiredRole="RMO"><Suspense fallback={<PageFallback />}><RMOLayout /></Suspense></ProtectedRoute>}>
+     <Route path="/rmo" element={<ProtectedRoute requiredRole="RMO"><Suspense fallback={<PageFallback />}><RMOLayout /></Suspense></ProtectedRoute>}>
       <Route index element={<Navigate to="/rmo/dashboard" replace />} />
       <Route path="dashboard"                        element={<Suspense fallback={<PageFallback />}><RMODashboardPage /></Suspense>} />
       <Route path="projects"                         element={<Suspense fallback={<PageFallback />}><ProjectsPage /></Suspense>} />
@@ -146,6 +147,9 @@ const AppRoutes = () => (
       <Route path="service-catalog"                  element={<ServiceCatalogBrowsePage />} />
       <Route path="service-catalog/create/request"   element={<OurCreateTicketPage />} />
       <Route path="service-catalog/create/incident"  element={<CreateIncidentPage />} />
+      {/* <Route path="reports/project-status"           element={<ProjectStatusReportPage/>}/> */}
+      <Route path="reports/project-status" element={<Suspense fallback={<PageFallback />}><ProjectStatusReportPage /></Suspense>} />
+ 
     </Route>
 
     {/* ── END USER ────────────────────────────────────────────────────────── */}
@@ -191,6 +195,7 @@ const AppRoutes = () => (
       <Route path="changeplan/create"                element={<Suspense fallback={<PageFallback />}><ChangeFormPage /></Suspense>} />
       <Route path="changeplan"                       element={<Suspense fallback={<PageFallback />}><ChangeListPage /></Suspense>} />
       <Route path="problem-records"                  element={<Suspense fallback={<PageFallback />}><ProblemListPage /></Suspense>} />
+      <Route path="problem-records/trending"         element={<Suspense fallback={<PageFallback />}><TrendingProblemsPage /></Suspense>} />
       <Route path="problem-records/create"           element={<Suspense fallback={<PageFallback />}><ProblemFormPage /></Suspense>} />
       <Route path="problem-records/:id"              element={<Suspense fallback={<PageFallback />}><ProblemDetailPanel /></Suspense>} />
     </Route>
@@ -216,6 +221,7 @@ const AppRoutes = () => (
   <Route path="retention"                        element={<Suspense fallback={<PageFallback />}><RetentionPolicyPage /></Suspense>} />
   <Route path="changemanagement"                 element={<Suspense fallback={<PageFallback />}><ITSMManagerChangePage /></Suspense>} />
   <Route path="problem-management"               element={<Suspense fallback={<PageFallback />}><ITSMManagerProblemPage /></Suspense>} />
+  <Route path="problem-management/trending"      element={<Suspense fallback={<PageFallback />}><TrendingProblemsPage /></Suspense>} />
   <Route path="knowledgebase"                    element={<Suspense fallback={<PageFallback />}><ITSMManagerPage /></Suspense>} />
   <Route path="reports"                          element={<Suspense fallback={<PageFallback />}><ReportsPage /></Suspense>} />
 </Route>

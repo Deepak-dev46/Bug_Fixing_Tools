@@ -73,7 +73,8 @@ public byte[] generateUsersReport(String format) throws Exception {  // ✅ rena
 // ── Role Distribution Report ──────────────────────────────────────────────
 public byte[] generateRolesReport(String format, String sheetParam) throws Exception {  // ✅ both params
  
-    String roleReportUrl = "http://localhost:8082/api/v1/admin/user-roles/report";
+    // String roleReportUrl = "http://localhost:8082/api/v1/admin/user-roles/report";
+     String roleReportUrl = "http://api-gateway:8080/api/v1/admin/user-roles/report";  
     List<Map> roleMappings = new ArrayList<>();
     try {
         ResponseEntity<List> response = restTemplate.getForEntity(roleReportUrl, List.class);
@@ -82,6 +83,7 @@ public byte[] generateRolesReport(String format, String sheetParam) throws Excep
         }
     } catch (Exception e) {
         System.err.println("Role service call failed: " + e.getMessage());
+        e.printStackTrace();
     }
  
     List<User> users = userRepository.findAll();

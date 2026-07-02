@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box, Typography, TextField, InputAdornment, Button, Stack,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
@@ -15,6 +16,7 @@ import ExpandMoreIcon  from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon  from '@mui/icons-material/ExpandLess';
 import CloseIcon       from '@mui/icons-material/Close';
 import TrackChangesIcon from '@mui/icons-material/TrackChanges';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 
 import {
   getAllProblems, getProblemById, searchProblems,
@@ -320,6 +322,7 @@ function CategoryPanel({ open, onClose }) {
 
 // ─── Main Page ──────────────────────────────────────────────────────────────────
 export default function ITSMManagerProblemPage() {
+  const navigate = useNavigate();
   const [tab, setTab]                 = useState('All');
   const [problems, setProblems]       = useState([]);
   const [filtered, setFiltered]       = useState([]);
@@ -426,6 +429,20 @@ export default function ITSMManagerProblemPage() {
 
           {/* Right: action buttons — proper flexbox, no absolute positioning */}
           <Stack direction="row" spacing={1} alignItems="center">
+            <Tooltip title="Trending Problems">
+              <Button
+                variant="outlined"
+                startIcon={<TrendingUpIcon />}
+                onClick={() => navigate('/itsm/problem-management/trending')}
+                sx={{
+                  borderColor: '#27235C', color: '#27235C',
+                  borderRadius: '8px', fontWeight: 600,
+                  '&:hover': { backgroundColor: '#F5F3FF', borderColor: '#27235C' },
+                }}
+              >
+                Trending
+              </Button>
+            </Tooltip>
             <Tooltip title="Manage Categories">
               <Button
                 variant="outlined"

@@ -20,15 +20,21 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import com.rvz.serviceeverz.dto.request.AddNoteRequest;
 import com.rvz.serviceeverz.dto.request.CreateProblemRequest;
+import com.rvz.serviceeverz.dto.request.EditNoteRequest;
 import com.rvz.serviceeverz.dto.request.LinkIncidentRequest;
+import com.rvz.serviceeverz.dto.request.LinkIncidentsRequest;
 import com.rvz.serviceeverz.dto.request.PermanentFixRequest;
 import com.rvz.serviceeverz.dto.request.RcaRequest;
+import com.rvz.serviceeverz.dto.request.ReopenProblemRequest;
 import com.rvz.serviceeverz.dto.request.WorkaroundRequest;
 import com.rvz.serviceeverz.dto.response.ApiResponse;
 import com.rvz.serviceeverz.dto.response.KnownErrorRecordResponse;
 import com.rvz.serviceeverz.dto.response.ProblemAttachmentResponse;
+import com.rvz.serviceeverz.dto.response.ProblemNoteResponse;
 import com.rvz.serviceeverz.dto.response.ProblemResponse;
+import com.rvz.serviceeverz.dto.response.TrendingProblemResponse;
 import com.rvz.serviceeverz.enums.AttachmentSection;
 import com.rvz.serviceeverz.enums.ProblemPriority;
 import com.rvz.serviceeverz.enums.ProblemStatus;
@@ -64,6 +70,44 @@ public class ProblemController {
 		return ResponseEntity.ok(new ApiResponse<>(true, "Incident linked", service.linkIncident(id, request)));
 	}
 
+	/**
+	 * POST /api/problems/{id}/link-incidents
+	 *
+	 * Link MULTIPLE incidents to a single problem in one call (Feature: Link
+	 * Multiple Incidents). Incidents already linked to the problem are
+	 * silently skipped — no duplicate links are created.
+	 */
+	@PostMapping("/{id}/link-incidents")
+	public ResponseEntity<ApiResponse<ProblemResponse>> linkIncidents(@PathVariable Long id,
+			@Valid @RequestBody LinkIncidentsRequest request) {
+		return ResponseEntity.ok(new ApiResponse<>(true, "Incidents linked", service.linkIncidents(id, request)));
+	}
+
+	/**
+	 * DELETE /api/problems/{id}/incident-links/{linkId}
+	 *
+	 * Unlink a single incident from a problem (Feature: Unlink Incident).
+	 * Only the problem↔incident relationship row is removed; the incident
+	 * record itself is left untouched in incident-service.
+	 */
+	@DeleteMapping("/{id}/incident-links/{linkId}")
+	public ResponseEntity<ApiResponse<ProblemResponse>> unlinkIncident(@PathVariable Long id,
+			@PathVariable Long linkId) {
+		return ResponseEntity.ok(new ApiResponse<>(true, "Incident unlinked", service.unlinkIncident(id, linkId)));
+	}
+
+	/**
+	 * GET /api/problems/trending
+	 *
+	 * Trending Problems — problems with the highest number of recurring
+	 * (linked) incidents, sorted descending. Powers the Trending Problems
+	 * page/widget.
+	 */
+	@GetMapping("/trending")
+	public ResponseEntity<ApiResponse<List<TrendingProblemResponse>>> getTrendingProblems() {
+		return ResponseEntity.ok(new ApiResponse<>(true, "Trending problems", service.getTrendingProblems()));
+	}
+
 	@PutMapping("/{id}/rca")
 	public ResponseEntity<ApiResponse<ProblemResponse>> submitRca(@PathVariable Long id,
 			@Valid @RequestBody RcaRequest request) {
@@ -88,6 +132,19 @@ public class ProblemController {
 	public ResponseEntity<ApiResponse<ProblemResponse>> closeProblem(@PathVariable Long id,
 			@RequestParam Long closedBySpId) {
 		return ResponseEntity.ok(new ApiResponse<>(true, "Problem closed", service.closeProblem(id, closedBySpId)));
+	}
+
+	/**
+	 * PUT /api/problems/{id}/reopen
+	 *
+	 * US75 — Support Personnel reopens a closed problem so it can be
+	 * reassessed when necessary. Only allowed while the problem's
+	 * current status is CLOSED.
+	 */
+	@PutMapping("/{id}/reopen")
+	public ResponseEntity<ApiResponse<ProblemResponse>> reopenProblem(@PathVariable Long id,
+			@Valid @RequestBody ReopenProblemRequest request) {
+		return ResponseEntity.ok(new ApiResponse<>(true, "Problem reopened", service.reopenProblem(id, request)));
 	}
 
 	@GetMapping("/{id}")
@@ -150,6 +207,43 @@ public class ProblemController {
 	@GetMapping("/health")
 	public ResponseEntity<ApiResponse<String>> health() {
 		return ResponseEntity.ok(new ApiResponse<>(true, "Problem service running", "UP"));
+	}
+
+	// ── Notes Management Endpoints (US68 / US69) ──────────────────
+
+	/**
+	 * POST /api/problems/{id}/notes
+	 *
+	 * US68 — ITSM Manager adds an internal note to a problem so the
+	 * problem receives an efficient solution.
+	 */
+	@PostMapping("/{id}/notes")
+	public ResponseEntity<ApiResponse<ProblemNoteResponse>> addNote(@PathVariable Long id,
+			@Valid @RequestBody AddNoteRequest request) {
+		return ResponseEntity.status(HttpStatus.CREATED)
+				.body(new ApiResponse<>(true, "Note added", service.addNote(id, request)));
+	}
+
+	/**
+	 * PUT /api/problems/{id}/notes/{noteId}
+	 *
+	 * US69 — ITSM Manager edits an internal note so the solution
+	 * remains accurate and relevant.
+	 */
+	@PutMapping("/{id}/notes/{noteId}")
+	public ResponseEntity<ApiResponse<ProblemNoteResponse>> editNote(@PathVariable Long id,
+			@PathVariable Long noteId, @Valid @RequestBody EditNoteRequest request) {
+		return ResponseEntity.ok(new ApiResponse<>(true, "Note updated", service.editNote(id, noteId, request)));
+	}
+
+	/**
+	 * GET /api/problems/{id}/notes
+	 *
+	 * List all internal notes logged against a problem, most recent first.
+	 */
+	@GetMapping("/{id}/notes")
+	public ResponseEntity<ApiResponse<List<ProblemNoteResponse>>> getNotes(@PathVariable Long id) {
+		return ResponseEntity.ok(new ApiResponse<>(true, "Notes fetched", service.getNotes(id)));
 	}
 
 	// ── Attachment Endpoints ──────────────────────────────────────

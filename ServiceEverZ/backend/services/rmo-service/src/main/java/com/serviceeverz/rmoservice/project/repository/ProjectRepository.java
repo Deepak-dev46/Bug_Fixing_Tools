@@ -5,12 +5,13 @@ import com.serviceeverz.rmoservice.shared.enums.ProjectStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
  
 import java.util.List;
 import java.util.Optional;
  
 @Repository
-public interface ProjectRepository extends JpaRepository<Project, Long> {
+public interface ProjectRepository extends JpaRepository<Project, Long>,JpaSpecificationExecutor<Project> {
  
     Optional<Project> findByProjectCode(String projectCode);
  
