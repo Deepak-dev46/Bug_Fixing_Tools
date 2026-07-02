@@ -517,6 +517,122 @@ public class AssetServiceImpl implements AssetService {
 		}
 	}
 
+	// ── Export: shared column definitions ──────────────────────────
+	private static final List<String> EXPORT_HEADERS = Arrays.asList(
+			"Asset Tag", "Name", "Category", "Brand", "Model", "Serial Number", "Location", "Status",
+			"Ownership Type", "Assigned To", "Purchase Date", "Purchase Cost", "Warranty Expiry",
+			"Depreciation Rate %", "Rental Vendor", "Rental Start Date", "Rental End Date",
+			"Rental Cost/Month", "Notes");
+
+	private static final DateTimeFormatter EXPORT_DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+	private String fmt(Object value) {
+		if (value == null)
+			return "";
+		if (value instanceof LocalDate d)
+			return d.format(EXPORT_DATE_FMT);
+		return value.toString();
+	}
+
+	private List<Object> exportRow(AssetResponse a) {
+		List<Object> row = new ArrayList<>();
+		row.add(fmt(a.getAssetTag()));
+		row.add(fmt(a.getName()));
+		row.add(a.getCategory() != null ? a.getCategory().toString().replace("_", " ") : "");
+		row.add(fmt(a.getBrand()));
+		row.add(fmt(a.getModel()));
+		row.add(fmt(a.getSerialNumber()));
+		row.add(fmt(a.getLocation()));
+		row.add(a.getStatus() != null ? a.getStatus().toString().replace("_", " ") : "");
+		row.add(a.getOwnershipType() != null ? a.getOwnershipType().toString() : "");
+		row.add(a.getAssignedToUserName() != null ? a.getAssignedToUserName()
+				: (a.getAssignedToUserId() != null ? "User #" + a.getAssignedToUserId() : ""));
+		row.add(fmt(a.getPurchaseDate()));
+		row.add(a.getPurchaseCost() != null ? a.getPurchaseCost() : "");
+		row.add(fmt(a.getWarrantyExpiryDate()));
+		row.add(a.getDepreciationRatePercent() != null ? a.getDepreciationRatePercent() : "");
+		row.add(fmt(a.getRentalVendorName()));
+		row.add(fmt(a.getRentalStartDate()));
+		row.add(fmt(a.getRentalEndDate()));
+		row.add(a.getRentalCostPerMonth() != null ? a.getRentalCostPerMonth() : "");
+		row.add(fmt(a.getNotes()));
+		return row;
+	}
+
+	private String csvEscape(Object value) {
+		String s = value == null ? "" : value.toString();
+		if (s.contains(",") || s.contains("\"") || s.contains("\n")) {
+			s = "\"" + s.replace("\"", "\"\"") + "\"";
+		}
+		return s;
+	}
+
+	// ── Export: CSV ─────────────────────────────────────────────────
+	@Override
+	public byte[] exportAssetsAsCsv() {
+		List<AssetResponse> assets = getAllAssets();
+		StringBuilder sb = new StringBuilder();
+		sb.append(String.join(",", EXPORT_HEADERS)).append("\r\n");
+		for (AssetResponse a : assets) {
+			List<Object> row = exportRow(a);
+			sb.append(row.stream().map(this::csvEscape).collect(Collectors.joining(","))).append("\r\n");
+		}
+		// UTF-8 BOM so Excel renders special characters correctly when opening the CSV
+		byte[] bom = new byte[] { (byte) 0xEF, (byte) 0xBB, (byte) 0xBF };
+		byte[] body = sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		byte[] result = new byte[bom.length + body.length];
+		System.arraycopy(bom, 0, result, 0, bom.length);
+		System.arraycopy(body, 0, result, bom.length, body.length);
+		return result;
+	}
+
+	// ── Export: Excel (.xlsx) ────────────────────────────────────────
+	@Override
+	public byte[] exportAssetsAsExcel() {
+		List<AssetResponse> assets = getAllAssets();
+		try (Workbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+
+			Sheet sheet = wb.createSheet("Assets");
+
+			CellStyle headerStyle = wb.createCellStyle();
+			Font hf = wb.createFont();
+			hf.setBold(true);
+			headerStyle.setFont(hf);
+			headerStyle.setFillForegroundColor(IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex());
+			headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+			Row headerRow = sheet.createRow(0);
+			for (int i = 0; i < EXPORT_HEADERS.size(); i++) {
+				Cell cell = headerRow.createCell(i);
+				cell.setCellValue(EXPORT_HEADERS.get(i));
+				cell.setCellStyle(headerStyle);
+				sheet.setColumnWidth(i, 5000);
+			}
+
+			int rowIdx = 1;
+			for (AssetResponse a : assets) {
+				Row row = sheet.createRow(rowIdx++);
+				List<Object> values = exportRow(a);
+				for (int c = 0; c < values.size(); c++) {
+					Cell cell = row.createCell(c);
+					Object v = values.get(c);
+					if (v instanceof Number n) {
+						cell.setCellValue(n.doubleValue());
+					} else {
+						cell.setCellValue(v == null ? "" : v.toString());
+					}
+				}
+			}
+
+			wb.write(out);
+			return out.toByteArray();
+
+		} catch (Exception e) {
+			log.error("Failed to export assets to Excel: {}", e.getMessage());
+			throw new RuntimeException("Asset export failed", e);
+		}
+	}
+
 	// ── Bulk import ───────────────────────────────────────────────
 	@Override
 	@Transactional

@@ -174,8 +174,7 @@ export default function ServiceCatalogBrowsePage() {
   useEffect(() => {
     setLoading(true);
     setOpen(true);
-    // FIX: activeOnly=true so end users only see active service types
-    getServiceTypes(true)
+    getServiceTypes()
       .then(({ data }) => setServiceTypes(data))
       .catch(() => toast.error('Failed to load service types'))
       .finally(() => setLoading(false));
@@ -184,8 +183,7 @@ export default function ServiceCatalogBrowsePage() {
   const loadCategories = useCallback(async (type) => {
     setLoading(true);
     try {
-      // FIX: activeOnly=true so end users only see active categories
-      const { data } = await getCategoriesByType(type.id, true);
+      const { data } = await getCategoriesByType(type.id);
       setCategories(data);
       setSelectedType(type);
       setSearch('');
@@ -197,8 +195,7 @@ export default function ServiceCatalogBrowsePage() {
   const loadSubcategories = useCallback(async (category) => {
     setLoading(true);
     try {
-      // FIX: activeOnly=true so end users only see active subcategories
-      const { data } = await getSubcategoriesByCategory(category.id, true);
+      const { data } = await getSubcategoriesByCategory(category.id);
       setSubcategories(data);
       setSelectedCategory(category);
       setSearch('');
