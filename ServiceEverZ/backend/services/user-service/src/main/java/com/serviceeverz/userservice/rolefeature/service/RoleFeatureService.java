@@ -31,9 +31,12 @@ public class RoleFeatureService {
         new FeatureDef("ADMIN_REPORTS",   "Reports",         "Download system reports",          "Reports", "ADMIN",                "/report",                           true),
         new FeatureDef("ADMIN_FEAT_CTRL", "Feature control", "Restrict features per role",       "Core",    "ADMIN",                "/feature-control",                  true),
         // RMO
-        new FeatureDef("RMO_DASHBOARD",  "RMO Overview", "Resource overview dashboard",          "Core",      "RMO",                "/rmo/dashboard",                    true),
-        new FeatureDef("RMO_PROJECTS",   "Projects",     "Manage projects",                      "Projects",  "RMO",                "/rmo/projects",                     true),
-        new FeatureDef("RMO_RESOURCES",  "Resources",    "Assign employees to projects",         "Resources", "RMO",                "/rmo/resources",                    true),
+       // RMO
+new FeatureDef("RMO_DASHBOARD",  "RMO Overview", "Resource overview dashboard",          "Core",      "RMO", "/rmo/dashboard",              true),
+new FeatureDef("RMO_PROJECTS",   "Projects",     "Manage projects",                      "Projects",  "RMO", "/rmo/projects",               true),
+new FeatureDef("RMO_RESOURCES",  "Resources",    "Assign employees to projects",         "Resources", "RMO", "/rmo/resources",              true),
+new FeatureDef("RMO_REPORTS",    "Reports",      "Project status reports",               "Reports",   "RMO", "/rmo/reports/project-status", true),  
+
         // ITSM_MANAGER
         new FeatureDef("ITSM_DASHBOARD",  "Dashboard",          "ITSM overview",                "Core",      "ITSM_MANAGER",       "/itsm/overview",                    true),
         new FeatureDef("ITSM_FEEDBACK",   "Feedback",           "CSAT feedback dashboard",       "Reports",   "ITSM_MANAGER",       "/itsm/dashboard",                   true),

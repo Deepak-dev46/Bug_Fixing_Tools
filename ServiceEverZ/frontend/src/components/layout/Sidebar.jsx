@@ -36,8 +36,9 @@ import SupervisorAccountIcon from '@mui/icons-material/SupervisorAccount';
 import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn';
 import SupportAgentIcon from '@mui/icons-material/SupportAgent';
 import FeedbackIcon from '@mui/icons-material/Feedback';
-import TuneIcon from '@mui/icons-material/Tune'; // ✅ CHANGE 4\
-
+import TuneIcon from '@mui/icons-material/Tune'; // ✅ CHANGE 4
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore'; // ✅ CHANGE 5
+import ExpandLessIcon from '@mui/icons-material/ExpandLess'; // ✅ CHANGE 5
 
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
@@ -60,9 +61,15 @@ const ADMIN_NAV = [
   { label: 'Control panel', icon: TuneIcon, path: '/feature-control', featureKey: 'ADMIN_FEAT_CTRL' },
 ];
 
+// ✅ CHANGE 6 — "Reports" is now a sub-nav under "Projects"
 const RMO_NAV = [
   { label: 'RMO Overview', icon: ManageAccountsIcon, path: '/rmo/dashboard', featureKey: 'RMO_DASHBOARD' },
-  { label: 'Projects', icon: ProjectIcon, path: '/rmo/projects', featureKey: 'RMO_PROJECTS' },
+  {
+    label: 'Projects', icon: ProjectIcon, path: '/rmo/projects', featureKey: 'RMO_PROJECTS',
+    children: [
+      { label: 'Reports', icon: ReportsIcon, path: '/rmo/reports/project-status', featureKey: 'RMO_REPORTS' },
+    ],
+  },
   { label: 'Resources', icon: ResourceIcon, path: '/rmo/resources', featureKey: 'RMO_RESOURCES' },
 ];
 
@@ -109,7 +116,7 @@ const SUPPORT_NAV = [
 
 const APPROVALS_NAV = [
   { label: 'Pending Approvals', icon: AssignmentTurnedInIcon, path: '/approvals/queue' },
- 
+
 ];
 // // ✅ REPLACE with these two separate arrays:
 // const L1_NAV = [
@@ -128,7 +135,8 @@ const RESOURCE_OWNER_NAV = [
 ];
 
 // ── NavItem ───────────────────────────────────────────────────────────────────
-const NavItem = ({ item, open, active, onClick }) => {
+// ✅ CHANGE 5 — accepts an optional `trailing` node (used for the expand/collapse chevron)
+const NavItem = ({ item, open, active, onClick, trailing }) => {
   const navigate = useNavigate();
 
   const handleItemPress = () => {
@@ -187,7 +195,7 @@ const NavItem = ({ item, open, active, onClick }) => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -6 }}
               transition={{ duration: 0.15 }}
-              style={{ flex: 1, minWidth: 0 }}
+              style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
             >
               <ListItemText
                 primary={item.label}
@@ -200,11 +208,83 @@ const NavItem = ({ item, open, active, onClick }) => {
                   letterSpacing: '0.1px',
                 }}
               />
+              {trailing}
             </motion.div>
           )}
         </AnimatePresence>
       </ListItem>
     </Tooltip>
+  );
+};
+
+// ── NavGroup ──────────────────────────────────────────────────────────────────
+// ✅ CHANGE 6 — wraps NavItem; renders an expandable child list when `item.children` exists.
+// Clicking the row navigates to item.path. Clicking the chevron only toggles expansion.
+// When the sidebar is collapsed (open=false), children are hidden (no flyout submenu).
+const NavGroup = ({ item, open, isActive, canAccess }) => {
+  const navigate = useNavigate();
+  const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+  const childActive = hasChildren && item.children.some((c) => isActive(c.path));
+  const [expanded, setExpanded] = useState(childActive);
+
+  useEffect(() => {
+    if (childActive) setExpanded(true);
+  }, [childActive]);
+
+  if (!hasChildren) {
+    return <NavItem item={item} open={open} active={isActive(item.path)} />;
+  }
+
+  const accessibleChildren = item.children.filter(
+    (c) => !c.featureKey || canAccess(c.featureKey)
+  );
+
+  return (
+    <>
+      <NavItem
+        item={item}
+        open={open}
+        active={isActive(item.path) || childActive}
+        onClick={() => {
+          navigate(item.path);
+          if (open) setExpanded(true);
+        }}
+        trailing={
+          open && accessibleChildren.length > 0 ? (
+            <Box
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpanded((prev) => !prev);
+              }}
+              sx={{ display: 'flex', alignItems: 'center', ml: 0.5, cursor: 'pointer' }}
+            >
+              {expanded
+                ? <ExpandLessIcon sx={{ fontSize: 18, color: 'rgba(255,255,255,0.55)' }} />
+                : <ExpandMoreIcon sx={{ fontSize: 18, color: 'rgba(255,255,255,0.55)' }} />}
+            </Box>
+          ) : null
+        }
+      />
+      {open && (
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              style={{ overflow: 'hidden' }}
+            >
+              <Box sx={{ pl: 3 }}>
+                {accessibleChildren.map((child) => (
+                  <NavItem key={child.path} item={child} open={open} active={isActive(child.path)} />
+                ))}
+              </Box>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
+    </>
   );
 };
 
@@ -249,7 +329,7 @@ const SidebarContent = ({ open }) => {
   const isL1 = hasEffectiveRole('APPROVAL_MANAGER_L1');
   const isL2 = hasEffectiveRole('APPROVAL_MANAGER_L2');
   const isRO = hasEffectiveRole('RESOURCE_OWNER');
-
+//  const isApprover = isL1 || isL2;
   const managerRoleCount = [isITSM, isSupport, isL1, isL2, isRO].filter(Boolean).length;
 
   const consoleLabel = (() => {
@@ -283,6 +363,7 @@ const SidebarContent = ({ open }) => {
   const isActive = (path) => pathname === path || pathname.startsWith(path + '/');
 
   // ✅ CHANGE 2 — filters nav items by canAccess featureKey
+  // ✅ CHANGE 6 — renders via NavGroup so items with `children` get submenu support
   const renderSection = (label, navItems, show, badge) => {
     if (!show) return null;
     const accessible = navItems.filter(
@@ -293,7 +374,7 @@ const SidebarContent = ({ open }) => {
       <>
         <SectionLabel label={label} open={open} badge={badge} />
         {accessible.map((item) => (
-          <NavItem key={item.path} item={item} open={open} active={isActive(item.path)} />
+          <NavGroup key={item.path} item={item} open={open} isActive={isActive} canAccess={canAccess} />
         ))}
       </>
     );
@@ -369,7 +450,7 @@ const SidebarContent = ({ open }) => {
             {SUPPORT_NAV
               .filter((item) => !item.featureKey || canAccess(item.featureKey))
               .map((item) => (
-                <NavItem key={item.path} item={item} open={open} active={isActive(item.path)} />
+                <NavGroup key={item.path} item={item} open={open} isActive={isActive} canAccess={canAccess} />
               ))
             }
             <NavItem
@@ -417,14 +498,16 @@ const SidebarContent = ({ open }) => {
             {renderSection('Approvals', APPROVALS_NAV, true)}
           </>
         )}
-        {isRO && (
-          <>
-            {(isAdmin || isRMO || isITSM || isSupport || isApprover) && open && (
-              <Divider sx={{ my: 1.5, borderColor: 'rgba(255,255,255,0.08)' }} />
-            )}
-            {renderSection('Resource Owner', RESOURCE_OWNER_NAV, isRO)}
-          </>
-        )}
+         {isRO && (
+  <>
+    {(isAdmin || isRMO || isITSM || isSupport || isL1 || isL2) && open && (
+      <Divider sx={{ my: 1.5, borderColor: 'rgba(255,255,255,0.08)' }} />
+    )}
+    {renderSection('Resource Owner', RESOURCE_OWNER_NAV, isRO)}
+  </>
+)}
+
+
 
         {isEndUser && (
           <>
@@ -514,4 +597,3 @@ const Sidebar = ({ open, mobileOpen, onMobileClose }) => {
 };
 
 export default Sidebar;
-
