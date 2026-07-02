@@ -39,5 +39,8 @@ public interface OurTicketService {
 
     TicketResponse userAcknowledge(Long ticketId, Long userId);
 
+    // ✅ No-login acknowledgement via the button link in the resolution email
+    TicketResponse acknowledgeByToken(String token);
+
     void deleteDraft(Long ticketId);
 }
