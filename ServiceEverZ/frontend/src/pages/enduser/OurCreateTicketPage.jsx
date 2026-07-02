@@ -111,6 +111,28 @@ const styles = `
     margin: 10px 0 8px;
     grid-column: 1 / -1;
   }
+    .rte-resizable {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 150px;
+    height: 180px;
+    max-height: 500px;
+    resize: vertical;
+    overflow: hidden;
+    border-radius: 6px;
+  }
+  .rte-resizable .rte-wrapper {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .rte-resizable .rte-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
   @keyframes ct-shake {
     0%,100% { transform: translateX(0); }
     25% { transform: translateX(-3px); }
@@ -146,22 +168,24 @@ function Field({ label, required, error, children, className = '' }) {
     );
 }
 
-function RTE({ value, onChange, error, placeholder }) {
+function RTE({ value, onChange, error, placeholder, maxLength = 2000 }) {
     const ref = useRef(null);
     const initialized = useRef(false);
+    const [charCount, setCharCount] = useState(0);
 
     useEffect(() => {
         if (ref.current && !initialized.current) {
             ref.current.innerHTML = value || '';
             initialized.current = true;
+            setCharCount((ref.current.innerText || '').length);
         }
         // eslint-disable-next-line
     }, []);
 
-    // NEW: sync when value is changed externally (e.g. template applied)
     useEffect(() => {
         if (ref.current && initialized.current && value !== ref.current.innerHTML) {
             ref.current.innerHTML = value || '';
+            setCharCount((ref.current.innerText || '').length);
         }
     }, [value]);
 
@@ -169,10 +193,58 @@ function RTE({ value, onChange, error, placeholder }) {
         ref.current?.focus();
         document.execCommand(cmd, false, val ?? null);
         onChange(ref.current?.innerHTML || '');
+        setCharCount((ref.current?.innerText || '').length);
     };
 
+    const handleInput = () => {
+        const text = ref.current?.innerText || '';
+        if (text.length > maxLength) {
+            // trim back down to maxLength characters
+            const trimmed = text.slice(0, maxLength);
+            ref.current.innerText = trimmed;
+            // move cursor to end
+            const range = document.createRange();
+            const sel = window.getSelection();
+            range.selectNodeContents(ref.current);
+            range.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(range);
+        }
+        const finalText = ref.current?.innerText || '';
+        setCharCount(finalText.length);
+        onChange(ref.current?.innerHTML || '');
+    };
+
+    // return (
+    //     <div style={{ overflow: 'auto', width: '100%', height: '110px' }}>
+    //         <div className={`rte-wrapper${error ? ' error' : ''}`}>
+    //             <div className="rte-toolbar">
+    //                 {[['B', 'bold', 'bold'], ['I', 'italic', 'italic'], ['U', 'underline', 'underline']].map(([l, c, cls]) => (
+    //                     <button key={c} type="button" className={`rte-btn ${cls}`} onMouseDown={e => { e.preventDefault(); exec(c); }}>{l}</button>
+    //                 ))}
+    //                 <div className="rte-divider" />
+    //                 <button type="button" className="rte-btn" onMouseDown={e => { e.preventDefault(); exec('insertUnorderedList'); }}>Bullet List</button>
+    //                 <button type="button" className="rte-btn" onMouseDown={e => { e.preventDefault(); exec('insertOrderedList'); }}>Numbered List</button>
+    //                 <button type="button" className="rte-btn link" onMouseDown={e => { e.preventDefault(); const u = window.prompt('Enter URL:'); if (u) exec('createLink', u); }}>Link</button>
+    //                 <div className="rte-divider" />
+    //                 <button type="button" className="rte-btn" style={{ color: 'var(--gray-5)', fontSize: 11 }} onMouseDown={e => { e.preventDefault(); exec('removeFormat'); }}>Clear</button>
+    //             </div>
+    //             <div ref={ref} className="rte-body" style={{ overflow: 'auto', minHeight: 75 }} contentEditable suppressContentEditableWarning
+    //                 data-placeholder={placeholder || 'Describe your request in detail...'}
+    //                 onInput={handleInput} />
+    //         </div>
+    //         <div style={{
+    //             display: 'flex', justifyContent: 'flex-end',
+    //             fontSize: 11, color: charCount >= maxLength ? '#dc2626' : '#9ca3af',
+    //             marginTop: 2,
+    //         }}>
+    //             {charCount}/{maxLength}
+    //         </div>
+    //         {error && <div className="ct-form-error">{error}</div>}
+    //     </div>
+    // );
     return (
-        <div style={{ overflow: 'auto', width: '100%', height: '110px' }}>
+        <div className="rte-resizable">
             <div className={`rte-wrapper${error ? ' error' : ''}`}>
                 <div className="rte-toolbar">
                     {[['B', 'bold', 'bold'], ['I', 'italic', 'italic'], ['U', 'underline', 'underline']].map(([l, c, cls]) => (
@@ -185,11 +257,17 @@ function RTE({ value, onChange, error, placeholder }) {
                     <div className="rte-divider" />
                     <button type="button" className="rte-btn" style={{ color: 'var(--gray-5)', fontSize: 11 }} onMouseDown={e => { e.preventDefault(); exec('removeFormat'); }}>Clear</button>
                 </div>
-                <div ref={ref} className="rte-body" style={{ overflow: 'auto', minHeight: 75 }} contentEditable suppressContentEditableWarning
+                <div ref={ref} className="rte-body" contentEditable suppressContentEditableWarning
                     data-placeholder={placeholder || 'Describe your request in detail...'}
-                    onInput={() => onChange(ref.current?.innerHTML || '')} />
+                    onInput={handleInput} />
             </div>
-            {error && <div className="ct-form-error">{error}</div>}
+            <div style={{
+                display: 'flex', justifyContent: 'flex-end',
+                fontSize: 11, color: charCount >= maxLength ? '#dc2626' : '#9ca3af',
+                padding: '2px 4px 0',
+            }}>
+                {charCount}/{maxLength}
+            </div>
         </div>
     );
 }
@@ -859,6 +937,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         if (!form.location) e.location = 'Location is required';
         if (!form.priority) e.priority = 'Priority is required';
         if (!form.description || form.description.replace(/<[^>]+>/g, '').trim() === '') e.description = 'Description is required';
+        if (!form.description || form.description.replace(/<[^>]+>/g, '').trim() === '') e.description = 'Description is required';
+        else if (form.description.replace(/<[^>]+>/g, '').length > 2000) e.description = 'Description cannot exceed 2000 characters';
         const mErr = validateMobile(form.mobile);
         if (mErr) e.mobile = mErr;
         if (showAccess && !form.accessTill) e.accessTill = 'Access Required Till is required for this item';
@@ -1284,8 +1364,10 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                         onChange={v => set('description', v)}
                         error={errors.description}
                         placeholder="Describe your request..."
+                        maxLength={2000}
                     />
                 </Field>
+
 
                 <div className="ct-section-title">Contact &amp; Asset</div>
 

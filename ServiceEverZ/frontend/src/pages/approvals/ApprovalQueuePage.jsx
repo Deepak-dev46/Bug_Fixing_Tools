@@ -45,12 +45,12 @@ function RoleBadge({ approval, approverId }) {
 ───────────────────────────────────────────────────────────────────────────── */
 function StatusBadge({ status }) {
   const map = {
-    APPROVED:  { bg: '#D1FAE5', color: '#065F46', label: 'Approved' },
-    REJECTED:  { bg: '#FEE2E2', color: '#991B1B', label: 'Rejected' },
-    PENDING:   { bg: '#FEF3C7', color: '#92400E', label: 'Pending'  },
+    APPROVED: { bg: '#D1FAE5', color: '#065F46', label: 'Approved' },
+    REJECTED: { bg: '#FEE2E2', color: '#991B1B', label: 'Rejected' },
+    PENDING: { bg: '#FEF3C7', color: '#92400E', label: 'Pending' },
     NEED_INFO: { bg: '#EDE9FE', color: '#5B21B6', label: 'Info Req' },
-    SKIPPED:   { bg: '#F3F4F6', color: '#6B7280', label: 'Skipped'  },
-    NA:        { bg: '#F3F4F6', color: '#9CA3AF', label: 'N/A'      },
+    SKIPPED: { bg: '#F3F4F6', color: '#6B7280', label: 'Skipped' },
+    NA: { bg: '#F3F4F6', color: '#9CA3AF', label: 'N/A' },
   };
   const s = map[status] || map.NA;
   return (
@@ -68,9 +68,9 @@ function PriorityBadge({ priority }) {
   const p = priority.toUpperCase();
   const map = {
     CRITICAL: { bg: '#FEE2E2', color: '#991B1B', dot: '#EF4444' },
-    HIGH:     { bg: '#FEF3C7', color: '#92400E', dot: '#F59E0B' },
-    MEDIUM:   { bg: '#E0F2FE', color: '#0369A1', dot: '#38BDF8' },
-    LOW:      { bg: '#F0FDF4', color: '#166534', dot: '#4ADE80' },
+    HIGH: { bg: '#FEF3C7', color: '#92400E', dot: '#F59E0B' },
+    MEDIUM: { bg: '#E0F2FE', color: '#0369A1', dot: '#38BDF8' },
+    LOW: { bg: '#F0FDF4', color: '#166534', dot: '#4ADE80' },
   };
   const s = map[p] || { bg: '#F3F4F6', color: '#6B7280', dot: '#9CA3AF' };
   return (
@@ -88,8 +88,8 @@ function AgeingBadge({ createdAt }) {
   const days = createdAt
     ? Math.floor((Date.now() - new Date(createdAt).getTime()) / 86400000)
     : 0;
-  if (days > 7)  return <span style={{ fontSize: 11, fontWeight: 700, background: '#FEE2E2', color: '#991B1B', borderRadius: 5, padding: '3px 7px' }}>{days}d ⚠</span>;
-  if (days > 3)  return <span style={{ fontSize: 11, fontWeight: 700, background: '#FEF3C7', color: '#92400E', borderRadius: 5, padding: '3px 7px' }}>{days}d</span>;
+  if (days > 7) return <span style={{ fontSize: 11, fontWeight: 700, background: '#FEE2E2', color: '#991B1B', borderRadius: 5, padding: '3px 7px' }}>{days}d ⚠</span>;
+  if (days > 3) return <span style={{ fontSize: 11, fontWeight: 700, background: '#FEF3C7', color: '#92400E', borderRadius: 5, padding: '3px 7px' }}>{days}d</span>;
   return <span style={{ fontSize: 12, color: 'var(--gray-5)' }}>{days}d</span>;
 }
  
@@ -159,14 +159,14 @@ function SectionLabel({ children }) {
 function HistoryTable({ history, approverId, onRowClick }) {
  
   /* ── filter state ── */
-  const [filterDecision, setFilterDecision]   = useState('');
-  const [filterLevel,    setFilterLevel]       = useState('');
-  const [filterPriority, setFilterPriority]    = useState('');
-  const [filterDateFrom, setFilterDateFrom]    = useState('');
-  const [filterDateTo,   setFilterDateTo]      = useState('');
-  const [search,         setSearch]            = useState('');
-  const [sortField,      setSortField]         = useState('decidedAt');  // decidedAt | submittedAt | ticketNo
-  const [sortDir,        setSortDir]           = useState('desc');
+  const [filterDecision, setFilterDecision] = useState('');
+  const [filterLevel, setFilterLevel] = useState('');
+  const [filterPriority, setFilterPriority] = useState('');
+  const [filterDateFrom, setFilterDateFrom] = useState('');
+  const [filterDateTo, setFilterDateTo] = useState('');
+  const [search, setSearch] = useState('');
+  const [sortField, setSortField] = useState('decidedAt');  // decidedAt | submittedAt | ticketNo
+  const [sortDir, setSortDir] = useState('desc');
  
   /* ── pagination state ── */
   const [page, setPage] = useState(1);
@@ -230,11 +230,11 @@ function HistoryTable({ history, approverId, onRowClick }) {
         (r.ticketNumber || '').toLowerCase().includes(q) ||
         (r.ticketSubject || '').toLowerCase().includes(q) ||
         (r.requesterName || '').toLowerCase().includes(q) ||
-        (r.categoryName  || '').toLowerCase().includes(q)
+        (r.categoryName || '').toLowerCase().includes(q)
       );
     }
     if (filterDecision) rows = rows.filter(r => r.myDecision === filterDecision);
-    if (filterLevel)    rows = rows.filter(r => r.myLevel    === filterLevel);
+    if (filterLevel) rows = rows.filter(r => r.myLevel === filterLevel);
     if (filterPriority) rows = rows.filter(r => (r.priority || '').toLowerCase() === filterPriority.toLowerCase());
     if (filterDateFrom) {
       const from = new Date(filterDateFrom).getTime();
@@ -247,9 +247,9 @@ function HistoryTable({ history, approverId, onRowClick }) {
  
     rows.sort((a, b) => {
       let va, vb;
-      if (sortField === 'decidedAt')   { va = new Date(a.decidedAt  || 0); vb = new Date(b.decidedAt  || 0); }
-      if (sortField === 'submittedAt') { va = new Date(a.createdAt  || 0); vb = new Date(b.createdAt  || 0); }
-      if (sortField === 'ticketNo')    { va = a.ticketNumber || '';        vb = b.ticketNumber || ''; }
+      if (sortField === 'decidedAt') { va = new Date(a.decidedAt || 0); vb = new Date(b.decidedAt || 0); }
+      if (sortField === 'submittedAt') { va = new Date(a.createdAt || 0); vb = new Date(b.createdAt || 0); }
+      if (sortField === 'ticketNo') { va = a.ticketNumber || ''; vb = b.ticketNumber || ''; }
       if (sortDir === 'asc') return va > vb ? 1 : va < vb ? -1 : 0;
       return va < vb ? 1 : va > vb ? -1 : 0;
     });
@@ -258,8 +258,8 @@ function HistoryTable({ history, approverId, onRowClick }) {
   }, [enriched, search, filterDecision, filterLevel, filterPriority, filterDateFrom, filterDateTo, sortField, sortDir]);
  
   const totalPages = Math.max(1, Math.ceil(filtered.length / HIST_PAGE_SIZE));
-  const safePage   = Math.min(page, totalPages);
-  const paged      = filtered.slice((safePage - 1) * HIST_PAGE_SIZE, safePage * HIST_PAGE_SIZE);
+  const safePage = Math.min(page, totalPages);
+  const paged = filtered.slice((safePage - 1) * HIST_PAGE_SIZE, safePage * HIST_PAGE_SIZE);
  
   const clearFilters = () => {
     setFilterDecision(''); setFilterLevel(''); setFilterPriority('');
@@ -351,13 +351,13 @@ function HistoryTable({ history, approverId, onRowClick }) {
             {/* Header */}
             <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr 130px 95px 90px 90px 155px', padding: '10px 16px', background: 'var(--primary-50)', borderBottom: '2px solid var(--primary-100)', gap: 4 }}>
               {[
-                { label: 'Ticket No.',    field: 'ticketNo'    },
+                { label: 'Ticket No.', field: 'ticketNo' },
                 { label: 'Subject / Requester', field: null },
-                { label: 'Category',      field: null          },
-                { label: 'Priority',      field: null          },
-                { label: 'Level',         field: 'level'       },
-                { label: 'Decision',      field: null          },
-                { label: 'Decided On',    field: 'decidedAt'   },
+                { label: 'Category', field: null },
+                { label: 'Priority', field: null },
+                { label: 'Level', field: 'level' },
+                { label: 'Decision', field: null },
+                { label: 'Decided On', field: 'decidedAt' },
               ].map(({ label, field }) => (
                 <div key={label}
                   onClick={() => field && toggleSort(field)}
@@ -410,7 +410,7 @@ function HistoryTable({ history, approverId, onRowClick }) {
                   <span style={{
                     fontSize: 11, fontWeight: 700,
                     background: a.myLevel === 'L2' ? '#D1FAE5' : '#DBEAFE',
-                    color:      a.myLevel === 'L2' ? '#065F46' : '#1D4ED8',
+                    color: a.myLevel === 'L2' ? '#065F46' : '#1D4ED8',
                     borderRadius: 5, padding: '3px 8px'
                   }}>
                     {a.myLevel}
@@ -459,9 +459,9 @@ function HistoryTable({ history, approverId, onRowClick }) {
                   p === '...'
                     ? <span key={`ellipsis-${idx}`} style={{ fontSize: 12, color: 'var(--gray-4)', padding: '0 4px' }}>…</span>
                     : <button key={p} onClick={() => setPage(p)}
-                        style={{ width: 30, height: 30, borderRadius: 6, border: '1px solid', borderColor: p === safePage ? 'var(--primary-700)' : 'var(--gray-2)', background: p === safePage ? 'var(--primary-800)' : '#fff', color: p === safePage ? '#fff' : 'var(--gray-7)', cursor: 'pointer', fontSize: 12, fontWeight: p === safePage ? 700 : 400 }}>
-                        {p}
-                      </button>
+                      style={{ width: 30, height: 30, borderRadius: 6, border: '1px solid', borderColor: p === safePage ? 'var(--primary-700)' : 'var(--gray-2)', background: p === safePage ? 'var(--primary-800)' : '#fff', color: p === safePage ? '#fff' : 'var(--gray-7)', cursor: 'pointer', fontSize: 12, fontWeight: p === safePage ? 700 : 400 }}>
+                      {p}
+                    </button>
                 )}
  
               <button
@@ -490,33 +490,38 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
   const { user } = useAuth();
   const approverId = user?.userId ? String(user.userId) : null;
  
-  const [tab,        setTab]        = useState(defaultTab);
-  const [pending,    setPending]    = useState([]);
-  const [history,    setHistory]    = useState([]);
-  const [loading,    setLoading]    = useState(true);
-  const [histLoading,setHistLoading]= useState(false);
-  const [pendingPage, setPP]        = useState(1);
+  const [tab, setTab] = useState(defaultTab);
+  const [pending, setPending] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [histLoading, setHistLoading] = useState(false);
+  const [pendingPage, setPP] = useState(1);
  
   /* ── ticket detail modal ── */
-  const [modal,        setModal]       = useState(null);
-  const [modalLoading, setModalLoading]= useState(false);
-  const [processing,   setProcessing]  = useState(false);
+  const [modal, setModal] = useState(null);
+  const [modalLoading, setModalLoading] = useState(false);
+  const [processing, setProcessing] = useState(false);
  
   /* ── action overlays ── */
-  const [overlay,      setOverlay]     = useState(null);
-  const [rejectReason, setRejectReason]= useState('');
-  const [needInfoText, setNeedInfoText]= useState('');
- 
+  const [overlay, setOverlay] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [needInfoText, setNeedInfoText] = useState('');
+  const [rejectionCategory, setRejectionCategory] = useState('');
+  const [rejectionReasons, setRejectionReasons] = useState([]);
   /* ── pending queue filters ── */
   const [filterPriority, setFilterPriority] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
-  const [filterLevel,    setFilterLevel]    = useState('');
-  const [filterDays,     setFilterDays]     = useState('');
-  const [sortOldest,     setSortOldest]     = useState(false);
-  const [pendingSearch,  setPendingSearch]  = useState('');
+  const [filterLevel, setFilterLevel] = useState('');
+  const [filterDays, setFilterDays] = useState('');
+  const [sortOldest, setSortOldest] = useState(false);
+  const [pendingSearch, setPendingSearch] = useState('');
  
   useEffect(() => { setTab(defaultTab); }, [defaultTab]);
- 
+  useEffect(() => {
+    approvalApi.getRejectionReasons()
+      .then(list => setRejectionReasons(Array.isArray(list) ? list : []))
+      .catch(() => setRejectionReasons([]));
+  }, []);
   /* ── data loaders ── */
   const load = useCallback(() => {
     setLoading(true);
@@ -538,7 +543,7 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
         }));
         setPending(enriched);
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   }, [approverId]);
  
@@ -563,7 +568,7 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
         }));
         setHistory(enriched);
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setHistLoading(false));
   }, [approverId]);
  
@@ -591,8 +596,9 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
     } finally { setModalLoading(false); }
   };
  
-  const closeModal   = () => { setModal(null); setOverlay(null); };
-  const closeOverlay = () => setOverlay(null);
+  const closeModal = () => { setModal(null); setOverlay(null); };
+  const closeOverlay = () => { setOverlay(null); setRejectionCategory(''); setRejectReason(''); };
+ 
  
   /* ── action handlers ── */
   const handleApproveConfirm = async () => {
@@ -608,17 +614,22 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
   };
  
   const handleRejectConfirm = async () => {
-    if (!rejectReason.trim()) { toast.error('Rejection reason is mandatory'); return; }
+    const finalReason = rejectionCategory === 'Other' ? rejectReason.trim() : rejectionCategory;
+    if (!finalReason) {
+      toast.error(rejectionCategory === 'Other' ? 'Please enter a reason for rejection' : 'Please select a reason for rejection');
+      return;
+    }
     setProcessing(true);
     try {
       const level = getApproverLevel(modal.approval);
-      await approvalApi.processAction({ ticketId: modal.approval.ticketId, approverLevel: level, action: 'REJECTED', remarks: rejectReason });
+      await approvalApi.processAction({ ticketId: modal.approval.ticketId, approverLevel: level, action: 'REJECTED', remarks: finalReason });
       setPending(prev => prev.filter(a => a.ticketId !== modal.approval.ticketId));
       closeModal(); loadHistory();
       toast.error(`Ticket ${level} Rejected`);
     } catch (e) { toast.error(e?.response?.data?.message || 'Rejection failed'); }
     finally { setProcessing(false); }
   };
+ 
  
   const handleNeedInfoConfirm = async () => {
     if (!needInfoText.trim()) { toast.error('Please enter your message'); return; }
@@ -669,10 +680,10 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
     if (filterDays) {
       rows = rows.filter(a => {
         const d = daysPending(a.createdAt);
-        if (filterDays === '1')   return d <= 1;
-        if (filterDays === '3')   return d <= 3;
-        if (filterDays === '7')   return d <= 7;
-        if (filterDays === '7+')  return d > 7;
+        if (filterDays === '1') return d <= 1;
+        if (filterDays === '3') return d <= 3;
+        if (filterDays === '7') return d <= 7;
+        if (filterDays === '7+') return d > 7;
         return true;
       });
     }
@@ -923,15 +934,15 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
                 <InfoField label="Requested By"
                   value={modal.ticket ? getVal(modal.ticket, 'requesterName', 'requestedByName') : (modal.approval.requesterName || '—')} />
                 {modal.ticket && <>
-                  <InfoField label="Category"     value={getVal(modal.ticket, 'category', 'categoryName')} />
+                  <InfoField label="Category" value={getVal(modal.ticket, 'category', 'categoryName')} />
                   <InfoField label="Sub-Category" value={getVal(modal.ticket, 'subCategory', 'subCategoryName')} />
-                  <InfoField label="Item"         value={getVal(modal.ticket, 'item', 'itemName')} />
+                  <InfoField label="Item" value={getVal(modal.ticket, 'item', 'itemName')} />
                   <InfoField label="Priority"
                     value={typeof modal.ticket.priority === 'object'
                       ? (modal.ticket.priority?.name || modal.ticket.priority?.priorityName || '—')
                       : (modal.ticket.priority || modal.ticket.priorityName || '—')} />
-                  <InfoField label="Location"     value={getVal(modal.ticket, 'location')} />
-                  <InfoField label="Mobile"       value={getVal(modal.ticket, 'mobileNumber')} />
+                  <InfoField label="Location" value={getVal(modal.ticket, 'location')} />
+                  <InfoField label="Mobile" value={getVal(modal.ticket, 'mobileNumber')} />
                 </>}
               </div>
  
@@ -954,8 +965,8 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
               {modal.mode === 'pending' && (
                 <div style={{ borderTop: '1px solid var(--gray-1)', paddingTop: 'var(--space-4)', marginTop: 'var(--space-2)', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
                   {/* <Button variant="ghost" onClick={closeModal}>Cancel</Button> */}
-                  <button className="btn btn--sm btn--ghost" onClick={() => { setNeedInfoText(''); setOverlay('needinfo'); }}>Need Info</button>
-                  <button className="btn btn--sm btn--danger" onClick={() => { setRejectReason(''); setOverlay('reject'); }}>Reject</button>
+                  <button className="btn btn--sm btn-warning" onClick={() => { setNeedInfoText(''); setOverlay('needinfo'); }}>Need Info</button>
+                  <button className="btn btn--sm btn--danger" onClick={() => { setRejectReason(''); setRejectionCategory(''); setOverlay('reject'); }}>Reject</button>
                   <button className="btn btn--sm btn--success" onClick={() => setOverlay('approve')}>Approve</button>
                 </div>
               )}
@@ -988,18 +999,32 @@ export default function ApprovalQueuePage({ showSnack, defaultTab = 'PENDING' })
         <OverlayModal>
           <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 8, color: '#1a1a2e' }}>Reject Ticket</div>
           <div style={{ fontSize: 14, color: '#6B7280', marginBottom: 14 }}>
-            Provide a rejection reason — this is <strong>mandatory</strong> and will be visible to the requester.
+            Select a rejection reason — this is <strong>mandatory</strong> and will be visible to the requester.
           </div>
-          <textarea className="form-control" value={rejectReason}
-            onChange={e => setRejectReason(e.target.value)}
-            placeholder="Enter rejection reason…"
-            style={{ minHeight: 90, marginBottom: 20, width: '100%', boxSizing: 'border-box' }} />
+          <select
+            className="form-control"
+            value={rejectionCategory}
+            onChange={e => { setRejectionCategory(e.target.value); if (e.target.value !== 'Other') setRejectReason(''); }}
+            style={{ marginBottom: rejectionCategory === 'Other' ? 8 : 20, width: '100%', boxSizing: 'border-box' }}
+          >
+            <option value="">Select a reason…</option>
+            {rejectionReasons.map(r => (
+              <option key={r} value={r}>{r}</option>
+            ))}
+          </select>
+          {rejectionCategory === 'Other' && (
+            <textarea className="form-control" value={rejectReason}
+              onChange={e => setRejectReason(e.target.value)}
+              placeholder="Enter custom reason…"
+              style={{ minHeight: 90, marginBottom: 20, width: '100%', boxSizing: 'border-box' }} />
+          )}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
             <button className="btn btn--ghost btn--sm" onClick={closeOverlay} disabled={processing}>No, Cancel</button>
-            <Button variant="danger" loading={processing} onClick={handleRejectConfirm}>Yes, Reject</Button>
+            <button className="btn btn--sm btn--danger" loading={processing} onClick={handleRejectConfirm}>Yes, Reject</button>
           </div>
         </OverlayModal>
       )}
+ 
  
       {/* ── NEED INFO OVERLAY ── */}
       {overlay === 'needinfo' && (
