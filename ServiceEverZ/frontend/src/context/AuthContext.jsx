@@ -5,6 +5,10 @@ import { authApi } from '../api/authApi';
  
 const AuthContext = createContext(null);
  
+// Prefix for the sessionStorage flag that tracks whether the password-expiry
+// toast has already been shown in this browser tab session, per user.
+export const PWD_EXPIRY_NOTIFIED_KEY_PREFIX = 'sez_pwd_expiry_shown_';
+ 
 export const AuthProvider = ({ children }) => {
   const [user, setUser]       = useState(null);
   const [loading, setLoading] = useState(true);
@@ -21,11 +25,23 @@ export const AuthProvider = ({ children }) => {
       ...userData,
       roles:           userData.roles           || [],
       effectiveRoles:  userData.effectiveRoles  || userData.roles || [],
-      // allowedFeatures: array of featureKey strings returned at login
-      // e.g. ["ITSM_TICKETS", "ITSM_SLA", "ITSM_KB", ...]
-      // Empty array = not yet loaded; null = no restrictions (all allowed)
       allowedFeatures: userData.allowedFeatures ?? null,
+      // ── NEW: password-expiration-notification fields ─────────────────────
+      passwordExpiringSoon:    Boolean(userData.passwordExpiringSoon),
+      daysUntilPasswordExpiry: userData.daysUntilPasswordExpiry ?? null,
     };
+ 
+    // A brand new login clears any stale "already shown" flag for this user
+    // so PasswordExpiryNotifier re-evaluates fresh, even if the user logs
+    // out and back in within the same browser tab.
+    if (normalised.userId != null) {
+      try {
+        sessionStorage.removeItem(`${PWD_EXPIRY_NOTIFIED_KEY_PREFIX}${normalised.userId}`);
+      } catch {
+        // sessionStorage unavailable — safe to ignore
+      }
+    }
+ 
     tokenUtils.setToken(token);
     tokenUtils.setUser(normalised);
     setUser(normalised);
@@ -37,24 +53,16 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   }, []);
  
-  // ── hasRole: assigned roles (ADMIN / RMO / END_USER) ─────────────────────
   const hasRole = useCallback(
     (role) => Boolean(user?.roles?.includes(role)),
     [user]
   );
  
-  // ── hasEffectiveRole: assigned + project-derived ──────────────────────────
   const hasEffectiveRole = useCallback(
     (role) => Boolean(user?.effectiveRoles?.includes(role)),
     [user]
   );
  
-  // ── canAccess: feature-gate check ─────────────────────────────────────────
-  // featureKey — e.g. "ITSM_TICKETS", "SUPPORT_KEDB"
-  // Returns true if:
-  //   (a) allowedFeatures is null (no restrictions loaded) OR
-  //   (b) featureKey is in allowedFeatures
-  // ADMIN is always unrestricted.
   const canAccess = useCallback(
     (featureKey) => {
       if (user?.roles?.includes('ADMIN')) return true;
@@ -64,7 +72,6 @@ export const AuthProvider = ({ children }) => {
     [user]
   );
  
-  // ── Convenience booleans ─────────────────────────────────────────────────
   const isAdmin             = useCallback(() => hasRole('ADMIN'),                  [hasRole]);
   const isRMO               = useCallback(() => hasRole('RMO'),                    [hasRole]);
   const isEndUser           = useCallback(() => hasRole('END_USER'),               [hasRole]);
@@ -76,6 +83,17 @@ export const AuthProvider = ({ children }) => {
  
   const isAuthenticated = Boolean(user && tokenUtils.isTokenValid());
  
+  // ── NEW: called after a successful in-session password change so the
+  // notification never re-appears for the rest of this session.
+  const clearPasswordExpiryWarning = useCallback(() => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, passwordExpiringSoon: false, daysUntilPasswordExpiry: null };
+      tokenUtils.setUser(updated);
+      return updated;
+    });
+  }, []);
+ 
   return (
     <AuthContext.Provider value={{
       user,
@@ -85,7 +103,7 @@ export const AuthProvider = ({ children }) => {
       isAuthenticated,
       hasRole,
       hasEffectiveRole,
-      canAccess,          // ← NEW
+      canAccess,
       isAdmin,
       isRMO,
       isEndUser,
@@ -94,6 +112,7 @@ export const AuthProvider = ({ children }) => {
       isApprovalManagerL1,
       isApprovalManagerL2,
       isResourceOwner,
+      clearPasswordExpiryWarning, // ← NEW
     }}>
       {children}
     </AuthContext.Provider>

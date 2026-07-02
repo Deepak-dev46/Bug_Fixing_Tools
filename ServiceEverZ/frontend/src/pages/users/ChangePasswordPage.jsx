@@ -114,7 +114,7 @@ export default function ChangePasswordPage() {
     try {
       setLoading(true);
       await userAxios.post('/api/v1/users/change-password', {
-        currentPassword: form.currentPassword,
+        oldPassword: form.oldPassword,
         newPassword:     form.newPassword,
       });
       toast.success('Password changed successfully!');
