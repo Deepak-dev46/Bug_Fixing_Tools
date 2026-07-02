@@ -129,7 +129,7 @@ export const approvalApi = {
     approverId ? { params: { approverId } } : {}).then(uw),
       getPendingForApprover: (approverId) => approvalClient.get('/api/approvals/pending',
     approverId ? { params: { approverId } } : {}).then(uw),
-
+ getRejectionReasons: () => approvalClient.get('/api/approvals/rejection-reasons').then(uw),
   getHistoryForApprover: (approverId) => approvalClient.get('/api/approvals/history',
     approverId ? { params: { approverId } } : {}).then(uw),
   processAction: (b) => approvalClient.post('/api/approvals/action', b).then(uw),
