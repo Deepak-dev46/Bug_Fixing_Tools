@@ -97,7 +97,7 @@ const CreateProjectPage    = lazy(() => import('../pages/rmo/projects/CreateProj
 const ResourceAssignmentPage = lazy(() => import('../pages/rmo/resources/ResourceAssignmentPage'));
 const ReportsPage          = lazy(() => import('../pages/reports/ReportsPage'));
 const ReportPage           = lazy(() => import('../pages/report/ReportPage'));
-
+const ProjectStatusReportPage = lazy(() => import('../pages/rmo/reports/ProjectStatusReportPage'));
 const PageFallback = () => (
   <Box sx={{ display: 'flex', justifyContent: 'center', height: '60vh', alignItems: 'center' }}>
     <CircularProgress sx={{ color: '#97247E' }} />
@@ -137,7 +137,7 @@ const AppRoutes = () => (
     </Route>
 
     {/* ── RMO ─────────────────────────────────────────────────────────────── */}
-    <Route path="/rmo" element={<ProtectedRoute requiredRole="RMO"><Suspense fallback={<PageFallback />}><RMOLayout /></Suspense></ProtectedRoute>}>
+     <Route path="/rmo" element={<ProtectedRoute requiredRole="RMO"><Suspense fallback={<PageFallback />}><RMOLayout /></Suspense></ProtectedRoute>}>
       <Route index element={<Navigate to="/rmo/dashboard" replace />} />
       <Route path="dashboard"                        element={<Suspense fallback={<PageFallback />}><RMODashboardPage /></Suspense>} />
       <Route path="projects"                         element={<Suspense fallback={<PageFallback />}><ProjectsPage /></Suspense>} />
@@ -147,6 +147,9 @@ const AppRoutes = () => (
       <Route path="service-catalog"                  element={<ServiceCatalogBrowsePage />} />
       <Route path="service-catalog/create/request"   element={<OurCreateTicketPage />} />
       <Route path="service-catalog/create/incident"  element={<CreateIncidentPage />} />
+      {/* <Route path="reports/project-status"           element={<ProjectStatusReportPage/>}/> */}
+      <Route path="reports/project-status" element={<Suspense fallback={<PageFallback />}><ProjectStatusReportPage /></Suspense>} />
+ 
     </Route>
 
     {/* ── END USER ────────────────────────────────────────────────────────── */}
