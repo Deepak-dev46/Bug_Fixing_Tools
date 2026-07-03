@@ -3,7 +3,8 @@ import {
   Box, Typography, TextField, InputAdornment, Button,
   Dialog, DialogContent, DialogTitle, Chip, CircularProgress,
   Grid, IconButton, Select, MenuItem, FormControl,
-  Pagination, PaginationItem,
+  Pagination, PaginationItem, Tooltip, LinearProgress,
+  DialogActions, DialogContentText,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
@@ -24,6 +25,10 @@ import {
   getVersionById,
   submitForApproval,
   getCategories,
+  activateArticle,
+  deactivateArticle,
+  deleteArticle,
+  getArticleRatingSummary,
 } from '../../api/kbApi';
 import toast from '../../utils/toast';
 import '../../styles/global.css';
@@ -175,6 +180,15 @@ export default function SupportPersonnelPage() {
   const [versions, setVersions] = useState([]);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
+  /* Ratings panel state */
+  const [ratingsData, setRatingsData] = useState(null);
+  const [ratingsOpen, setRatingsOpen] = useState(false);
+  const [loadingRatings, setLoadingRatings] = useState(false);
+
+  /* Confirm delete dialog */
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+
   useEffect(() => { loadArticles(); }, [tab]);
   useEffect(() => { loadCategories(); }, []);
 
@@ -270,6 +284,64 @@ export default function SupportPersonnelPage() {
   const handleCreateSuccess = async () => {
     setView('list');
     await loadArticles();
+  };
+
+  const handleActivate = async () => {
+    if (!detail) return;
+    try {
+      await activateArticle(detail.id);
+      toast.success('Article activated (PUBLISHED)!');
+      setModalOpen(false);
+      await loadArticles();
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Failed to activate article.');
+    }
+  };
+
+  const handleDeactivate = async () => {
+    if (!detail) return;
+    try {
+      await deactivateArticle(detail.id);
+      toast.success('Article deactivated (ARCHIVED)!');
+      setModalOpen(false);
+      await loadArticles();
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Failed to deactivate article.');
+    }
+  };
+
+  const handleDeleteRequest = () => {
+    setDeletingId(detail?.id);
+    setConfirmDeleteOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deletingId) return;
+    setConfirmDeleteOpen(false);
+    try {
+      await deleteArticle(deletingId);
+      toast.success('Article deleted successfully!');
+      setModalOpen(false);
+      setDeletingId(null);
+      await loadArticles();
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Failed to delete article.');
+      setDeletingId(null);
+    }
+  };
+
+  const handleViewRatings = async (articleId) => {
+    setRatingsData(null);
+    setRatingsOpen(true);
+    setLoadingRatings(true);
+    try {
+      const res = await getArticleRatingSummary(articleId);
+      setRatingsData(res.data?.data || res.data);
+    } catch {
+      toast.error('Failed to load ratings.');
+      setRatingsOpen(false);
+    }
+    setLoadingRatings(false);
   };
 
   /* Derived detail state */
@@ -609,18 +681,155 @@ export default function SupportPersonnelPage() {
               <CircularProgress size={32} sx={{ color: '#27235C' }} />
             </Box>
           ) : detail ? (
-            <ArticleDetailPanel
-              detail={detail}
-              versions={versions}
-              isDraft={isDraft}
-              isRejected={isRejected}
-              canAddVersion={canAddVersion}
-              hasDraftVersion={hasDraftVersion}
-              currentVersion={currentVersion}
-              onEdit={handleEdit}
-              onSubmitApproval={handleSubmitApproval}
-              onNewVersion={() => { setModalOpen(false); setView('newVersion'); }}
-            />
+            <>
+              <ArticleDetailPanel
+                detail={detail}
+                versions={versions}
+                isDraft={isDraft}
+                isRejected={isRejected}
+                canAddVersion={canAddVersion}
+                hasDraftVersion={hasDraftVersion}
+                currentVersion={currentVersion}
+                onEdit={handleEdit}
+                onSubmitApproval={handleSubmitApproval}
+                onNewVersion={() => { setModalOpen(false); setView('newVersion'); }}
+              />
+              {/* ── Article Lifecycle & Ratings Actions ── */}
+              <Box sx={{ px: 2, pb: 2, pt: 1, display: 'flex', flexWrap: 'wrap', gap: 1.5, borderTop: '1px solid #ebebf0', mt: 1 }}>
+                {/* Activate */}
+                {(status === 'ARCHIVED' || status === 'EXPIRED' || status === 'REJECTED') && (
+                  <Tooltip title="Set article back to PUBLISHED so end users can see it">
+                    <Button
+                      size="small"
+                      variant="contained"
+                      onClick={handleActivate}
+                      sx={{ background: '#15803d', '&:hover': { background: '#166534' }, textTransform: 'none', fontWeight: 700, fontSize: 13 }}
+                    >
+                      ✅ Activate
+                    </Button>
+                  </Tooltip>
+                )}
+                {/* Deactivate */}
+                {status === 'PUBLISHED' && (
+                  <Tooltip title="Archive this article so end users can no longer see it">
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={handleDeactivate}
+                      sx={{ borderColor: '#d97706', color: '#d97706', '&:hover': { borderColor: '#b45309', background: '#fffbeb' }, textTransform: 'none', fontWeight: 700, fontSize: 13 }}
+                    >
+                      🔕 Deactivate
+                    </Button>
+                  </Tooltip>
+                )}
+                {/* Delete */}
+                {(status === 'DRAFT' || status === 'REJECTED' || status === 'ARCHIVED' || status === 'EXPIRED') && (
+                  <Tooltip title="Permanently delete this article (cannot be undone)">
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={handleDeleteRequest}
+                      sx={{ borderColor: '#dc2626', color: '#dc2626', '&:hover': { borderColor: '#991b1b', background: '#fef2f2' }, textTransform: 'none', fontWeight: 700, fontSize: 13 }}
+                    >
+                      🗑 Delete
+                    </Button>
+                  </Tooltip>
+                )}
+                {/* Ratings */}
+                <Tooltip title="View aggregated ratings and feedback for this article">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => handleViewRatings(detail.id)}
+                    sx={{ borderColor: '#7c3aed', color: '#7c3aed', '&:hover': { borderColor: '#5b21b6', background: '#f5f3ff' }, textTransform: 'none', fontWeight: 700, fontSize: 13, ml: 'auto' }}
+                  >
+                    ⭐ Ratings & Feedback
+                  </Button>
+                </Tooltip>
+              </Box>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Confirm Delete Dialog ── */}
+      <Dialog open={confirmDeleteOpen} onClose={() => setConfirmDeleteOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700, color: '#dc2626' }}>Delete Article?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            This action is permanent and cannot be undone. The article and all its versions will be removed.
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setConfirmDeleteOpen(false)} sx={{ textTransform: 'none' }}>Cancel</Button>
+          <Button onClick={handleDeleteConfirm} variant="contained" sx={{ background: '#dc2626', '&:hover': { background: '#991b1b' }, textTransform: 'none', fontWeight: 700 }}>
+            Yes, Delete
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Ratings Summary Dialog ── */}
+      <Dialog open={ratingsOpen} onClose={() => setRatingsOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle sx={{ fontWeight: 700, color: '#27235C', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          ⭐ Ratings & Feedback Summary
+          <IconButton size="small" onClick={() => setRatingsOpen(false)}><CloseIcon fontSize="small" /></IconButton>
+        </DialogTitle>
+        <DialogContent dividers>
+          {loadingRatings ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={28} sx={{ color: '#27235C' }} /></Box>
+          ) : ratingsData ? (
+            <Box>
+              {/* Article info */}
+              <Typography sx={{ fontSize: 12, color: '#97247E', fontWeight: 700, fontFamily: 'monospace', mb: 0.5 }}>{ratingsData.kbNumber}</Typography>
+              <Typography sx={{ fontWeight: 700, fontSize: 15, color: '#1c1a3a', mb: 2 }}>{ratingsData.title}</Typography>
+              {/* Summary row */}
+              <Box sx={{ display: 'flex', gap: 3, mb: 3, flexWrap: 'wrap' }}>
+                <Box sx={{ textAlign: 'center' }}>
+                  <Typography sx={{ fontSize: 32, fontWeight: 800, color: '#27235C', lineHeight: 1 }}>
+                    {ratingsData.averageRating != null ? ratingsData.averageRating.toFixed(1) : '—'}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12, color: '#888', mt: 0.5 }}>Avg Rating</Typography>
+                </Box>
+                <Box sx={{ textAlign: 'center' }}>
+                  <Typography sx={{ fontSize: 32, fontWeight: 800, color: '#27235C', lineHeight: 1 }}>{ratingsData.totalFeedbackCount}</Typography>
+                  <Typography sx={{ fontSize: 12, color: '#888', mt: 0.5 }}>Total Reviews</Typography>
+                </Box>
+                <Box sx={{ textAlign: 'center' }}>
+                  <Chip
+                    label={ratingsData.qualityLabel}
+                    size="small"
+                    sx={{
+                      fontWeight: 700, fontSize: 13, mt: 0.5,
+                      background: ratingsData.qualityLabel === 'High' ? '#dcfce7' : ratingsData.qualityLabel === 'Medium' ? '#fef9c3' : ratingsData.qualityLabel === 'Low' ? '#fee2e2' : '#f3f4f6',
+                      color: ratingsData.qualityLabel === 'High' ? '#15803d' : ratingsData.qualityLabel === 'Medium' ? '#a16207' : ratingsData.qualityLabel === 'Low' ? '#dc2626' : '#6b7280',
+                    }}
+                  />
+                  <Typography sx={{ fontSize: 12, color: '#888', mt: 0.5 }}>Quality</Typography>
+                </Box>
+              </Box>
+              {/* Rating distribution */}
+              <Typography sx={{ fontWeight: 700, fontSize: 13, color: '#27235C', mb: 1.5 }}>Rating Breakdown</Typography>
+              {ratingsData.ratingDistribution && [5, 4, 3, 2, 1].map(star => {
+                const count = ratingsData.ratingDistribution[star] || 0;
+                const pct = ratingsData.totalFeedbackCount > 0 ? (count / ratingsData.totalFeedbackCount) * 100 : 0;
+                return (
+                  <Box key={star} sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1 }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#555', minWidth: 32 }}>{star} ★</Typography>
+                    <Box sx={{ flex: 1 }}>
+                      <LinearProgress
+                        variant="determinate"
+                        value={pct}
+                        sx={{ height: 8, borderRadius: 4, background: '#f3f4f6', '& .MuiLinearProgress-bar': { background: star >= 4 ? '#15803d' : star === 3 ? '#d97706' : '#dc2626', borderRadius: 4 } }}
+                      />
+                    </Box>
+                    <Typography sx={{ fontSize: 12, color: '#888', minWidth: 28, textAlign: 'right' }}>{count}</Typography>
+                  </Box>
+                );
+              })}
+              {ratingsData.totalFeedbackCount === 0 && (
+                <Typography sx={{ fontSize: 13, color: '#888', mt: 1, fontStyle: 'italic' }}>No feedback submitted yet for this article.</Typography>
+              )}
+            </Box>
           ) : null}
         </DialogContent>
       </Dialog>

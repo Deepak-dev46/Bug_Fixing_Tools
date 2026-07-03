@@ -28,11 +28,15 @@ import BuildIcon            from '@mui/icons-material/Build';
 import CheckCircleIcon      from '@mui/icons-material/CheckCircle';
 import LockIcon             from '@mui/icons-material/Lock';
 import ContentCopyIcon      from '@mui/icons-material/ContentCopy';
+import NoteAddIcon          from '@mui/icons-material/NoteAdd';
+import EditNoteIcon         from '@mui/icons-material/EditNote';
+import ReplayIcon           from '@mui/icons-material/Replay';
 
 import {
   submitRca, provideWorkaround, applyPermanentFix, closeProblem, linkIncident,
+  linkIncidents, unlinkIncident,
   uploadProblemAttachment, getProblemAttachments, deleteProblemAttachment,
-  getProblemAttachmentDownloadUrl,
+  getProblemAttachmentDownloadUrl, addProblemNote, editProblemNote, reopenProblem,
 } from '../../api/problemApi';
 import { getAllIncidents } from '../../api/incidentApi';
 import { ProblemStatusChip, PriorityChip, ImpactChip } from './ProblemStatusChip';
@@ -487,6 +491,167 @@ function AttachmentsTab({ problem, currentSpId, canUpload }) {
   );
 }
 
+// ─── Notes Tab — Internal Notes (US68: Add / US69: Edit) ─────────────────────
+function NotesTab({ problem, currentUserId, canManageNotes, onRefresh }) {
+  const notes = problem?.notes ?? [];
+
+  const [newNoteText, setNewNoteText] = useState('');
+  const [adding, setAdding]           = useState(false);
+  const [editingId, setEditingId]     = useState(null);
+  const [editText, setEditText]       = useState('');
+  const [savingEditId, setSavingEditId] = useState(null);
+
+  const handleAddNote = async () => {
+    if (!newNoteText.trim()) return;
+    setAdding(true);
+    try {
+      await addProblemNote(problem.id, {
+        noteText: newNoteText.trim(),
+        createdBySpId: currentUserId,
+      });
+      toast.success('Note added');
+      setNewNoteText('');
+      onRefresh?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to add note');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const startEdit  = (note) => { setEditingId(note.id); setEditText(note.noteText); };
+  const cancelEdit = ()     => { setEditingId(null); setEditText(''); };
+
+  const handleSaveEdit = async (noteId) => {
+    if (!editText.trim()) return;
+    setSavingEditId(noteId);
+    try {
+      await editProblemNote(problem.id, noteId, {
+        noteText: editText.trim(),
+        updatedBySpId: currentUserId,
+      });
+      toast.success('Note updated');
+      cancelEdit();
+      onRefresh?.();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to update note');
+    } finally {
+      setSavingEditId(null);
+    }
+  };
+
+  return (
+    <Box sx={{ px: 2.5, py: 2 }}>
+      {/* ── Add Note — ITSM Manager only (US68) ── */}
+      {canManageNotes && (
+        <Paper
+          elevation={0}
+          sx={{ border: '1px solid #E5E7EB', borderRadius: '12px', p: 2, mb: 2, backgroundColor: '#FAFAFA' }}
+        >
+          <Typography variant="caption" sx={{ fontWeight: 700, color: '#27235C', display: 'block', mb: 1.5, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+            Add Internal Note
+          </Typography>
+          <TextField
+            fullWidth size="small" multiline rows={3}
+            placeholder="Add an internal note to help drive this problem to an efficient solution…"
+            value={newNoteText}
+            onChange={(e) => setNewNoteText(e.target.value)}
+            sx={{ mb: 1 }}
+          />
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={adding ? <CircularProgress size={14} color="inherit" /> : <NoteAddIcon />}
+            disabled={adding || !newNoteText.trim()}
+            onClick={handleAddNote}
+            sx={{
+              borderRadius: '8px', textTransform: 'none',
+              background: 'linear-gradient(135deg, #27235C 0%, #4A4490 100%)',
+              '&:hover': { background: 'linear-gradient(135deg, #1B193F 0%, #3A3478 100%)' },
+            }}
+          >
+            {adding ? 'Adding…' : 'Add Note'}
+          </Button>
+        </Paper>
+      )}
+
+      {/* ── Notes list ── */}
+      {notes.length === 0 ? (
+        <Box sx={{ textAlign: 'center', py: 5, border: '2px dashed #E5E7EB', borderRadius: '12px', backgroundColor: '#FAFAFA' }}>
+          <NoteAddIcon sx={{ fontSize: 32, color: '#D1D5DB', mb: 1 }} />
+          <Typography variant="body2" sx={{ color: '#9CA3AF' }}>No internal notes yet</Typography>
+          {canManageNotes && (
+            <Typography variant="caption" sx={{ color: '#C4C4C4' }}>
+              Use the box above to log the first note
+            </Typography>
+          )}
+        </Box>
+      ) : (
+        <Stack spacing={1.25}>
+          {notes.map((note) => {
+            const isEditing = editingId === note.id;
+            return (
+              <Paper
+                key={note.id}
+                elevation={0}
+                sx={{ border: '1px solid #E5E7EB', borderRadius: '10px', p: 1.5 }}
+              >
+                {isEditing ? (
+                  <>
+                    <TextField
+                      fullWidth size="small" multiline rows={3}
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                      sx={{ mb: 1 }}
+                    />
+                    <Stack direction="row" spacing={1}>
+                      <Button
+                        size="small" variant="contained"
+                        disabled={savingEditId === note.id || !editText.trim()}
+                        startIcon={savingEditId === note.id ? <CircularProgress size={12} color="inherit" /> : null}
+                        onClick={() => handleSaveEdit(note.id)}
+                        sx={{ borderRadius: '8px', textTransform: 'none', backgroundColor: '#27235C', '&:hover': { backgroundColor: '#1B193F' } }}
+                      >
+                        Save
+                      </Button>
+                      <Button size="small" variant="outlined" onClick={cancelEdit} sx={{ borderRadius: '8px', textTransform: 'none' }}>
+                        Cancel
+                      </Button>
+                    </Stack>
+                  </>
+                ) : (
+                  <>
+                    <Typography variant="body2" sx={{ color: '#374151', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+                      {note.noteText}
+                    </Typography>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 1 }}>
+                      <Typography variant="caption" sx={{ color: '#9CA3AF' }}>
+                        {note.createdBySpName || `User #${note.createdBySpId}`} · {fmt(note.createdAt)}
+                        {note.edited && (
+                          <Box component="span" sx={{ ml: 0.75, color: '#D97706', fontWeight: 700 }}>
+                            (edited)
+                          </Box>
+                        )}
+                      </Typography>
+                      {canManageNotes && (
+                        <Tooltip title="Edit note">
+                          <IconButton size="small" onClick={() => startEdit(note)} sx={{ color: '#D97706' }}>
+                            <EditNoteIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Stack>
+                  </>
+                )}
+              </Paper>
+            );
+          })}
+        </Stack>
+      )}
+    </Box>
+  );
+}
+
 // ─── Actions Tab — Support Personnel only ─────────────────────────────────────
 function ActionsTab({ problem, currentSpId, onRefresh }) {
   const [submitting, setSubmitting]   = useState(null);
@@ -494,13 +659,14 @@ function ActionsTab({ problem, currentSpId, onRefresh }) {
   const [workaround, setWorkaround]   = useState('');
   const [permanentFix, setPermanentFix] = useState('');
   const [symptoms, setSymptoms]       = useState('');
-  // Link Incident — smart dropdown
-  const [incidentId, setIncidentId]         = useState('');
+  // Link Incidents — smart multi-select dropdown (Link Multiple Incidents)
+  const [selectedTickets, setSelectedTickets]     = useState([]);
   const [incidentNotes, setIncidentNotes]   = useState('');
   const [inProgressTickets, setInProgressTickets] = useState([]);
   const [ticketsLoading, setTicketsLoading]       = useState(false);
   const [ticketsFetched, setTicketsFetched]       = useState(false);
-  const [selectedTicket, setSelectedTicket]       = useState(null);
+  // Reopen — US75
+  const [reopenReason, setReopenReason]     = useState('');
 
   const loadInProgressTickets = useCallback(async () => {
     if (ticketsFetched) return;          // fetch once per panel open
@@ -519,10 +685,12 @@ function ActionsTab({ problem, currentSpId, onRefresh }) {
   }, [ticketsFetched]);
 
   const s = problem.status;
-  const canRca          = ['LOGGED', 'UNDER_INVESTIGATION'].includes(s);
-  const canWorkaround   = ['RCA_IN_PROGRESS', 'UNDER_INVESTIGATION', 'LOGGED'].includes(s);
+  const canRca          = ['LOGGED', 'UNDER_INVESTIGATION', 'REOPENED'].includes(s);
+  const canWorkaround   = ['RCA_IN_PROGRESS', 'UNDER_INVESTIGATION', 'LOGGED', 'REOPENED'].includes(s);
   const canPermFix      = !['RESOLVED', 'CLOSED'].includes(s);
-  const canClose        = ['RESOLVED', 'KNOWN_ERROR', 'WORKAROUND_PROVIDED', 'PERMANENT_FIX_IN_PROGRESS'].includes(s);
+  const canClose        = ['RESOLVED', 'KNOWN_ERROR', 'WORKAROUND_PROVIDED', 'PERMANENT_FIX_IN_PROGRESS', 'REOPENED'].includes(s);
+  // US75 — only a closed problem can be reopened, so it can be reassessed
+  const canReopen       = s === 'CLOSED';
 
   const act = async (key, fn) => {
     setSubmitting(key);
@@ -541,10 +709,19 @@ function ActionsTab({ problem, currentSpId, onRefresh }) {
   const handleWorkaround = () => act('wa',  () => provideWorkaround(problem.id, { workaround }));
   const handlePermFix    = () => act('pf',  () => applyPermanentFix(problem.id, { permanentFix, symptoms, spId: currentSpId }));
   const handleClose      = () => act('cl',  () => closeProblem(problem.id, currentSpId));
+  const handleReopen     = () => act('ro',  () => reopenProblem(problem.id, { reopenedBySpId: currentSpId, reason: reopenReason }));
   const handleLink = () => {
-    const id = selectedTicket?.incidentId ?? Number(incidentId);
-    act('li', () => linkIncident(problem.id, { incidentId: id, linkedBySpId: currentSpId, notes: incidentNotes }));
+    const ids = selectedTickets.map((t) => t.incidentId);
+    act('li', () => linkIncidents(problem.id, {
+      incidentIds: ids, linkedBySpId: currentSpId, notes: incidentNotes,
+    }));
+    setSelectedTickets([]);
+    setIncidentNotes('');
   };
+  // Already-linked incidents are excluded from the picker so the same
+  // incident can never be selected/submitted twice (duplicate prevention).
+  const linkedIncidentIds = new Set((problem.linkedIncidents ?? []).map((li) => li.incidentId));
+  const selectableTickets = inProgressTickets.filter((t) => !linkedIncidentIds.has(t.incidentId));
 
   const AccBtn = ({ label, icon, loading, disabled, onClick }) => (
     <Button
@@ -581,26 +758,35 @@ function ActionsTab({ problem, currentSpId, onRefresh }) {
         <AccordionSummary expandIcon={<ExpandMoreIcon />}>
           <Stack direction="row" spacing={1} alignItems="center">
             <LinkIcon sx={{ fontSize: 16, color: '#27235C' }} />
-            <Typography variant="caption" sx={{ fontWeight: 700 }}>Link Incident</Typography>
+            <Typography variant="caption" sx={{ fontWeight: 700 }}>Link Incidents</Typography>
           </Stack>
         </AccordionSummary>
         <AccordionDetails sx={{ pt: 0 }}>
 
-          {/* Smart dropdown — shows In Progress tickets */}
+          {/* Smart multi-select dropdown — shows In Progress tickets, search + select multiple */}
           <Autocomplete
+            multiple
             size="small"
-            options={inProgressTickets}
+            options={selectableTickets}
             loading={ticketsLoading}
-            value={selectedTicket}
-            onChange={(_, val) => {
-              setSelectedTicket(val);
-              setIncidentId(val ? String(val.incidentId) : '');
-            }}
+            value={selectedTickets}
+            onChange={(_, val) => setSelectedTickets(val)}
             getOptionLabel={(opt) =>
               `${opt.ticketNumber ?? `INC-${opt.incidentId}`} — ${opt.subject ?? ''}`
             }
             isOptionEqualToValue={(opt, val) => opt.incidentId === val?.incidentId}
-            noOptionsText={ticketsLoading ? 'Loading…' : 'No in-progress incidents found'}
+            noOptionsText={ticketsLoading ? 'Loading…' : 'No unlinked in-progress incidents found'}
+            renderTags={(tagValue, getTagProps) =>
+              tagValue.map((opt, index) => (
+                <Chip
+                  {...getTagProps({ index })}
+                  key={opt.incidentId}
+                  size="small"
+                  label={opt.ticketNumber ?? `INC-${opt.incidentId}`}
+                  sx={{ fontWeight: 600 }}
+                />
+              ))
+            }
             renderOption={(props, opt) => (
               <Box component="li" {...props} key={opt.incidentId} sx={{ py: 0.75 }}>
                 <Stack>
@@ -621,7 +807,7 @@ function ActionsTab({ problem, currentSpId, onRefresh }) {
             renderInput={(params) => (
               <TextField
                 {...params}
-                label="Select In-Progress Incident"
+                label="Search & select incidents"
                 sx={{ mb: 1 }}
                 InputProps={{
                   ...params.InputProps,
@@ -643,10 +829,10 @@ function ActionsTab({ problem, currentSpId, onRefresh }) {
             sx={{ mb: 1 }}
           />
           <AccBtn
-            label="Link"
+            label={selectedTickets.length > 1 ? `Link ${selectedTickets.length} Incidents` : 'Link'}
             icon={<LinkIcon />}
             loading={submitting === 'li'}
-            disabled={!selectedTicket && !incidentId}
+            disabled={selectedTickets.length === 0}
             onClick={handleLink}
           />
         </AccordionDetails>
@@ -726,10 +912,34 @@ function ActionsTab({ problem, currentSpId, onRefresh }) {
         </Box>
       )}
 
-      {s === 'CLOSED' && (
-        <Typography variant="body2" sx={{ color: '#9CA3AF', textAlign: 'center', py: 3 }}>
-          This problem is closed. No further actions available.
-        </Typography>
+      {/* Reopen Problem — Support Personnel only (US75) */}
+      {canReopen && (
+        <Box sx={{ mt: 1, p: 1.5, border: '1px solid #FBCFE8', borderRadius: 2, background: '#FDF2F8' }}>
+          <Typography variant="caption" sx={{ display: 'block', color: '#9D174D', fontWeight: 700, mb: 0.5 }}>
+            Reopen Problem
+          </Typography>
+          <Typography variant="caption" sx={{ color: '#6B7280', display: 'block', mb: 1 }}>
+            This problem is closed. Reopen it so it can be reassessed when necessary.
+          </Typography>
+          <TextField
+            fullWidth size="small" label="Reason for reopening" multiline rows={2}
+            value={reopenReason}
+            onChange={(e) => setReopenReason(e.target.value)}
+            sx={{ mb: 1, backgroundColor: '#fff' }}
+          />
+          <Button
+            variant="contained" size="small"
+            startIcon={submitting === 'ro' ? <CircularProgress size={14} color="inherit" /> : <ReplayIcon />}
+            disabled={submitting === 'ro' || !reopenReason.trim()}
+            onClick={async () => { await handleReopen(); setReopenReason(''); }}
+            sx={{
+              borderRadius: '8px', textTransform: 'none',
+              backgroundColor: '#9D174D', '&:hover': { backgroundColor: '#831843' },
+            }}
+          >
+            Reopen Problem
+          </Button>
+        </Box>
       )}
     </Box>
   );
@@ -745,6 +955,7 @@ function ActionsTab({ problem, currentSpId, onRefresh }) {
 export default function ProblemDetailPanel({ problem, onClose, onRefresh }) {
   const [tab, setTab] = useState(0);
   const { user, isSupportPersonnel, isITSMManager } = useAuth();
+  const [unlinkingId, setUnlinkingId] = useState(null);
 
   // Reset to Details tab whenever a different problem is selected
   useEffect(() => { setTab(0); }, [problem?.id]);
@@ -753,11 +964,25 @@ export default function ProblemDetailPanel({ problem, onClose, onRefresh }) {
   const isSpRole      = isSupportPersonnel();
   const isManagerRole = isITSMManager();
 
+  const handleUnlinkIncident = async (linkId) => {
+    setUnlinkingId(linkId);
+    try {
+      await unlinkIncident(problem.id, linkId);
+      toast.success('Incident unlinked');
+      onRefresh?.();
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Failed to unlink incident');
+    } finally {
+      setUnlinkingId(null);
+    }
+  };
+
   const tabs = isSpRole
-    ? ['Details', 'Attachments', 'Actions']
-    : ['Details', 'Attachments'];
+    ? ['Details', 'Notes', 'Attachments', 'Actions']
+    : ['Details', 'Notes', 'Attachments'];
 
   const attachmentCount = problem?.attachments?.length ?? 0;
+  const notesCount      = problem?.notes?.length ?? 0;
 
   // APP_BAR_HEIGHT must match the MUI AppBar height used in this app's layout.
   // The default MUI AppBar is 64 px on desktop and 56 px on mobile (xs).
@@ -862,9 +1087,9 @@ export default function ProblemDetailPanel({ problem, onClose, onRefresh }) {
               <Tab
                 key={label}
                 label={
-                  label === 'Attachments' && attachmentCount > 0 ? (
+                  (label === 'Attachments' && attachmentCount > 0) || (label === 'Notes' && notesCount > 0) ? (
                     <Stack direction="row" spacing={0.5} alignItems="center">
-                      <span>Attachments</span>
+                      <span>{label}</span>
                       <Box
                         component="span"
                         sx={{
@@ -874,7 +1099,7 @@ export default function ProblemDetailPanel({ problem, onClose, onRefresh }) {
                           lineHeight: '16px', display: 'inline-block',
                         }}
                       >
-                        {attachmentCount}
+                        {label === 'Attachments' ? attachmentCount : notesCount}
                       </Box>
                     </Stack>
                   ) : label
@@ -906,25 +1131,60 @@ export default function ProblemDetailPanel({ problem, onClose, onRefresh }) {
                   <InfoRow label="Manager"      value={problem.managerName} />
                   <InfoRow label="Created"      value={fmt(problem.createdAt)} />
                   {problem.closedAt && <InfoRow label="Closed" value={fmt(problem.closedAt)} />}
+                  {problem.reopenedAt && <InfoRow label="Reopened" value={fmt(problem.reopenedAt)} />}
+                  {problem.reopenCount > 0 && <InfoRow label="Reopen Count" value={problem.reopenCount} />}
                   <InfoRow label="KEDB"         value={problem.hasKnownErrorRecord ? '✅ Yes' : '—'} />
                 </Section>
 
                 {problem.linkedIncidents?.length > 0 && (
                   <>
                     <Divider sx={{ my: 1.5 }} />
-                    <Section title="Linked Incidents" icon={<LinkIcon sx={{ fontSize: 14 }} />}>
-                      {problem.linkedIncidents.map((li) => (
-                        <Box key={li.linkId} sx={{ p: 1, mb: 0.75, borderRadius: 1, background: '#F9FAFB', border: '1px solid #E5E7EB' }}>
-                          <Typography variant="caption" sx={{ fontWeight: 700 }}>INC-{li.incidentId}</Typography>
-                          {li.incidentTitle && (
-                            <Typography variant="caption" sx={{ display: 'block', color: '#374151' }}>{li.incidentTitle}</Typography>
-                          )}
-                          {li.notes && (
-                            <Typography variant="caption" sx={{ color: '#6B7280' }}>{li.notes}</Typography>
-                          )}
-                          <Typography variant="caption" sx={{ display: 'block', color: '#9CA3AF' }}>{fmt(li.linkedAt)}</Typography>
-                        </Box>
-                      ))}
+                    <Section title={`Linked Incidents (${problem.linkedIncidents.length})`} icon={<LinkIcon sx={{ fontSize: 14 }} />}>
+                      <TableContainer component={Paper} variant="outlined" sx={{ boxShadow: 'none' }}>
+                        <Table size="small">
+                          <TableHead>
+                            <TableRow sx={{ '& th': { fontWeight: 700, fontSize: '0.65rem', color: '#6B7280', background: '#F9FAFB' } }}>
+                              <TableCell>Incident</TableCell>
+                              <TableCell>Notes</TableCell>
+                              <TableCell>Linked At</TableCell>
+                              {isSpRole && <TableCell align="right">Action</TableCell>}
+                            </TableRow>
+                          </TableHead>
+                          <TableBody>
+                            {problem.linkedIncidents.map((li) => (
+                              <TableRow key={li.linkId} hover>
+                                <TableCell>
+                                  <Typography variant="caption" sx={{ fontWeight: 700, display: 'block' }}>INC-{li.incidentId}</Typography>
+                                  {li.incidentTitle && (
+                                    <Typography variant="caption" sx={{ color: '#6B7280' }}>{li.incidentTitle}</Typography>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  <Typography variant="caption" sx={{ color: '#6B7280' }}>{li.notes || '—'}</Typography>
+                                </TableCell>
+                                <TableCell>
+                                  <Typography variant="caption" sx={{ color: '#9CA3AF' }}>{fmt(li.linkedAt)}</Typography>
+                                </TableCell>
+                                {isSpRole && (
+                                  <TableCell align="right">
+                                    <Tooltip title="Unlink incident">
+                                      <IconButton
+                                        size="small"
+                                        onClick={() => handleUnlinkIncident(li.linkId)}
+                                        disabled={unlinkingId === li.linkId}
+                                      >
+                                        {unlinkingId === li.linkId
+                                          ? <CircularProgress size={14} />
+                                          : <DeleteOutlineIcon sx={{ fontSize: 16, color: '#E01950' }} />}
+                                      </IconButton>
+                                    </Tooltip>
+                                  </TableCell>
+                                )}
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </TableContainer>
                     </Section>
                   </>
                 )}
@@ -970,8 +1230,18 @@ export default function ProblemDetailPanel({ problem, onClose, onRefresh }) {
               </Box>
             )}
 
-            {/* Attachments — both roles, canUpload controlled by role */}
+            {/* Notes — both roles; Add/Edit controls restricted to ITSM Manager (US68/US69) */}
             {tab === 1 && (
+              <NotesTab
+                problem={problem}
+                currentUserId={currentSpId}
+                canManageNotes={isManagerRole}
+                onRefresh={onRefresh}
+              />
+            )}
+
+            {/* Attachments — both roles, canUpload controlled by role */}
+            {tab === 2 && (
               <AttachmentsTab
                 problem={problem}
                 currentSpId={currentSpId}
@@ -979,8 +1249,8 @@ export default function ProblemDetailPanel({ problem, onClose, onRefresh }) {
               />
             )}
 
-            {/* Actions — Support Personnel only (tab index 2) */}
-            {tab === 2 && isSpRole && (
+            {/* Actions — Support Personnel only (tab index 3) */}
+            {tab === 3 && isSpRole && (
               <ActionsTab
                 problem={problem}
                 currentSpId={currentSpId}

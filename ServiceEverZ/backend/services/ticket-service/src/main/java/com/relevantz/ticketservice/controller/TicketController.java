@@ -140,7 +140,7 @@ public class TicketController {
         TicketResponse data = ourService.userAcknowledge(id, userId);
         return ResponseEntity.ok(ok("Acknowledgement recorded — support notified", data));
     }
- 
+
     @GetMapping("/health")
     public ResponseEntity<ApiResponse<String>> health() {
         return ResponseEntity.ok(ok("Ticket Service running", "UP"));

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -254,5 +255,49 @@ public class AssetController {
 				.contentType(
 						MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
 				.body(template);
+	}
+
+	// ── Asset list export (CSV / Excel) ─────────────────────────
+	/**
+	 * GET /api/assets/export/csv
+	 *
+	 * Exports the full asset list as a CSV file. Restricted to the
+	 * ITSM_MANAGER role; the caller's effective role is forwarded by the
+	 * frontend/gateway in the X-User-Role header.
+	 */
+	@GetMapping("/export/csv")
+	public ResponseEntity<byte[]> exportCsv(
+			@RequestHeader(value = "X-User-Role", required = false) String userRole) {
+		requireItsmManager(userRole);
+		byte[] data = assetService.exportAssetsAsCsv();
+		return ResponseEntity.ok()
+				.header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"asset-list.csv\"")
+				.contentType(MediaType.parseMediaType("text/csv"))
+				.body(data);
+	}
+
+	/**
+	 * GET /api/assets/export/excel
+	 *
+	 * Exports the full asset list as an .xlsx workbook. Restricted to the
+	 * ITSM_MANAGER role.
+	 */
+	@GetMapping("/export/excel")
+	public ResponseEntity<byte[]> exportExcel(
+			@RequestHeader(value = "X-User-Role", required = false) String userRole) {
+		requireItsmManager(userRole);
+		byte[] data = assetService.exportAssetsAsExcel();
+		return ResponseEntity.ok()
+				.header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"asset-list.xlsx\"")
+				.contentType(
+						MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+				.body(data);
+	}
+
+	private void requireItsmManager(String userRole) {
+		if (userRole == null || !userRole.equalsIgnoreCase("ITSM_MANAGER")) {
+			throw new com.rvz.serviceeverz.exceptions.UnauthorizedAccessException(
+					"Only ITSM Managers are authorized to export the asset list");
+		}
 	}
 }

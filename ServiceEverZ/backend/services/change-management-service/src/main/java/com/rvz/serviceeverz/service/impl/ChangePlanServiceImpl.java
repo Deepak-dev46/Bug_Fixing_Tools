@@ -5,6 +5,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +34,9 @@ public class ChangePlanServiceImpl implements ChangePlanService {
     private final EmailComposerService emailComposerService;
     private final UserServiceClient userServiceClient;
 
+    @Value("${notification.manager.user-id}")
+    private Long notificationManagerUserId;
+
     public ChangePlanServiceImpl(ChangePlanRepository changePlanRepository,
                                   ChangeAuditLogRepository auditLogRepository,
                                   EmailComposerService emailComposerService,
@@ -45,18 +50,29 @@ public class ChangePlanServiceImpl implements ChangePlanService {
     @Override
     @Transactional
     public ChangePlanResponse createChangePlan(CreateChangePlanRequest req) {
-        ChangePlan plan = new ChangePlan();
-        plan.setChangeNumber(generateChangeNumber());
-        plan.setTitle(req.getTitle());
-        plan.setDescription(req.getDescription());
-        plan.setChangeType(req.getChangeType());
-        plan.setPriority(req.getPriority());
-        plan.setStatus(ChangeStatus.DRAFT);
-        plan.setPlannedStartTime(req.getPlannedStartTime());
-        plan.setPlannedEndTime(req.getPlannedEndTime());
-        plan.setCreatedBySpId(req.getCreatedBySpId());
-        plan.setRevisionCount(0);
-        ChangePlan saved = changePlanRepository.save(plan);
+        final int maxAttempts = 5;
+        ChangePlan saved = null;
+        for (int attempt = 1; attempt <= maxAttempts && saved == null; attempt++) {
+            ChangePlan plan = new ChangePlan();
+            plan.setChangeNumber(generateChangeNumber());
+            plan.setTitle(req.getTitle());
+            plan.setDescription(req.getDescription());
+            plan.setChangeType(req.getChangeType());
+            plan.setPriority(req.getPriority());
+            plan.setStatus(ChangeStatus.DRAFT);
+            plan.setPlannedStartTime(req.getPlannedStartTime());
+            plan.setPlannedEndTime(req.getPlannedEndTime());
+            plan.setCreatedBySpId(req.getCreatedBySpId());
+            plan.setRevisionCount(0);
+            try {
+                saved = changePlanRepository.saveAndFlush(plan);
+            } catch (DataIntegrityViolationException ex) {
+                if (attempt == maxAttempts) {
+                    throw new ChangeManagementException("Failed to generate a unique change number, please try again.");
+                }
+                // Another request took this change number first (race on generateChangeNumber) — retry.
+            }
+        }
         addAuditLog(saved, null, ChangeStatus.DRAFT, req.getCreatedBySpId(), "SP", "Change plan created as DRAFT");
         return toResponse(saved);
     }
@@ -103,7 +119,27 @@ public class ChangePlanServiceImpl implements ChangePlanService {
         ChangePlan saved = changePlanRepository.save(plan);
         String note = "Submitted for approval" + (plan.getRevisionCount() > 0 ? " (Revision #" + plan.getRevisionCount() + ")" : "");
         addAuditLog(saved, prev, ChangeStatus.PENDING_APPROVAL, spId, "SP", note);
+        notifyManagerOfSubmission(saved, spId);
         return toResponse(saved);
+    }
+
+    /**
+     * Notifies the configured ITSM Manager (notification.manager.user-id) that a
+     * change plan is awaiting their approval. Notification failures are logged
+     * (via EmailComposerService) and must never block the submission itself.
+     */
+    private void notifyManagerOfSubmission(ChangePlan plan, Long spId) {
+        try {
+            UserEmailResponse manager = userServiceClient.getUserById(notificationManagerUserId).getData();
+            if (manager == null || manager.getEmail() == null || manager.getEmail().isBlank()) {
+                return;
+            }
+            UserEmailResponse sp = userServiceClient.getUserById(spId).getData();
+            String spName = (sp != null && sp.getFullName() != null) ? sp.getFullName() : "A Support Personnel";
+            emailComposerService.sendChangeRequestToManager(manager.getEmail(), manager.getFullName(), plan, spName);
+        } catch (Exception ex) {
+            // Best-effort: a failed lookup/notification should not block the submission.
+        }
     }
 
     @Override
@@ -181,7 +217,19 @@ public class ChangePlanServiceImpl implements ChangePlanService {
     }
 
     private String generateChangeNumber() {
-        return String.format("CHG-%s-%03d", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd")), changePlanRepository.count() + 1);
+        String datePart = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        String prefix = "CHG-" + datePart + "-";
+        List<ChangePlan> todaysPlans = changePlanRepository.findAllByChangeNumberStartingWithOrderByChangeNumberDesc(prefix);
+        int next = 1;
+        if (!todaysPlans.isEmpty()) {
+            String lastNumber = todaysPlans.get(0).getChangeNumber();
+            try {
+                next = Integer.parseInt(lastNumber.substring(prefix.length())) + 1;
+            } catch (NumberFormatException | IndexOutOfBoundsException ex) {
+                next = todaysPlans.size() + 1;
+            }
+        }
+        return String.format("%s%03d", prefix, next);
     }
 
     private ChangePlanResponse toResponse(ChangePlan p) {

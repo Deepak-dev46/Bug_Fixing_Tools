@@ -3,7 +3,7 @@ import { formatDate, PAGE_SIZE, getAckTimeLeft } from '../../utils/helpers';
 import { Chip, Spinner, Button, InfoField, Pagination } from '../../components/itsm/UI';
 import { assignmentApi, ticketApi } from '../../api/ourApi';
 import { useAuth } from '../../context/AuthContext';
-import toast from 'react-hot-toast';
+import toast from '../../utils/toast';
  
 function BlurModal({ title, children, onClose, actionLabel, onAction, actionLoading, actionVariant = 'success' }) {
   return (
@@ -169,7 +169,7 @@ export default function SupportAcknowledgePage({ showSnack, defaultTab = 'ASSIGN
         supportPersonId: loggedInUserId,
       });
  
-      toast.success('✅ Ticket acknowledged! It is now In Progress.');
+      toast.success('Ticket acknowledged! It is now In Progress.');
       setPopup(null);
       setCurrentPage(1);
  

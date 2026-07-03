@@ -103,6 +103,21 @@ export const downloadBulkImportTemplate = (category = 'LAPTOP') =>
     params: { category },
     responseType: 'blob',
   });
+
+// ── Export Asset List (ITSM Manager only) ─────────────────────────────────────
+// GET /api/assets/export/csv | /api/assets/export/excel
+// Backend additionally re-checks the X-User-Role header before returning data.
+export const exportAssetsAsCsv = (userRole) =>
+  assetApi.get('/api/assets/export/csv', {
+    responseType: 'blob',
+    headers: { 'X-User-Role': userRole },
+  });
+
+export const exportAssetsAsExcel = (userRole) =>
+  assetApi.get('/api/assets/export/excel', {
+    responseType: 'blob',
+    headers: { 'X-User-Role': userRole },
+  });
  
 // ── Asset Mappings ───────────────────────────────────────────────────────────
 export const createMapping          = (data)       => assetApi.post('/api/asset-mappings', data);

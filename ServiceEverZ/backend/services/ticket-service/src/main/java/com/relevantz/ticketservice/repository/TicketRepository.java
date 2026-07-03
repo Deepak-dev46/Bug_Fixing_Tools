@@ -30,4 +30,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     List<Ticket> findByStatusIn(List<TicketStatus> statuses);
     @Query("SELECT t.assigneeName FROM Ticket t WHERE t.ticketId = ?1")
     String getAssigneeName(long id);
+
+    // ✅ Used by the no-login email "Acknowledge" link
+    java.util.Optional<Ticket> findByAcknowledgeToken(String acknowledgeToken);
 }

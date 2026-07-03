@@ -3,7 +3,7 @@ import {
   Box, Typography, Stack, Button, IconButton, Tooltip, Paper,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   CircularProgress, TextField, Dialog, DialogTitle, DialogContent,
-  DialogActions, Chip, Divider,
+  DialogActions, Chip, Divider, FormControl, InputLabel, Select, MenuItem,
 } from '@mui/material';
 import AddIcon     from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -12,6 +12,7 @@ import AcUnitIcon  from '@mui/icons-material/AcUnit';
 import { getAllFreezeWindows, createFreezeWindow, deleteFreezeWindow, getActiveFreezeWindows } from '../../api/changeApi';
 import { useAuth } from '../../context/AuthContext';
 import toast from '../../utils/toast';
+import { FREEZE_WINDOW_REASONS } from '../../constants/freezeReasons';
 
 const fmt    = (dt) => dt ? new Date(dt).toLocaleString() : '—';
 const fmtShort = (dt) => dt ? new Date(dt).toLocaleDateString() : '—';
@@ -21,7 +22,7 @@ const isActive = (fw) => {
   return new Date(fw.freezeStart) <= now && new Date(fw.freezeEnd) >= now;
 };
 
-const EMPTY_FORM = { reason: '', freezeStart: '', freezeEnd: '' };
+const EMPTY_FORM = { reason: '', customReason: '', freezeStart: '', freezeEnd: '' };
 
 export default function FreezeWindowPage() {
   const { user }       = useAuth();
@@ -54,7 +55,9 @@ export default function FreezeWindowPage() {
 
   const validate = () => {
     const e = {};
-    if (!form.reason.trim())    e.reason      = 'Reason is required';
+    if (!form.reason)           e.reason      = 'Reason is required';
+    if (form.reason === 'OTHER' && !form.customReason.trim())
+      e.customReason = 'Please specify a reason';
     if (!form.freezeStart)      e.freezeStart = 'Freeze start is required';
     if (!form.freezeEnd)        e.freezeEnd   = 'Freeze end is required';
     if (form.freezeStart && form.freezeEnd && form.freezeEnd <= form.freezeStart)
@@ -68,7 +71,8 @@ export default function FreezeWindowPage() {
     setSaving(true);
     try {
       await createFreezeWindow({
-        reason:             form.reason,
+        reasonCode:         form.reason,
+        reasonDetail:       form.reason === 'OTHER' ? form.customReason.trim() : null,
         freezeStart:        form.freezeStart + ':00',
         freezeEnd:          form.freezeEnd   + ':00',
         createdByManagerId: user?.id ?? 1,
@@ -146,13 +150,13 @@ export default function FreezeWindowPage() {
           </Stack>
           {active.map((fw) => (
             <Typography key={fw.id} variant="caption" sx={{ display: 'block', color: '#1D4ED8', mt: 0.5, ml: 3.5 }}>
-              • {fw.reason} ({fmt(fw.freezeStart)} → {fmt(fw.freezeEnd)})
+              • {fw.reasonLabel}{fw.reasonDetail ? ` — ${fw.reasonDetail}` : ''} ({fmt(fw.freezeStart)} → {fmt(fw.freezeEnd)})
             </Typography>
           ))}
         </Paper>
       )}
 
-      Summary cards
+      {/* Summary cards */}
       <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
         {[
           { label: 'Total Windows', count: windows.length, color: '#EEF2FF', text: '#3730A3' },
@@ -208,7 +212,7 @@ export default function FreezeWindowPage() {
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" sx={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {fw.reason}
+                        {fw.reasonLabel}{fw.reasonDetail ? ` — ${fw.reasonDetail}` : ''}
                       </Typography>
                     </TableCell>
                     <TableCell><Typography variant="caption">{fmt(fw.freezeStart)}</Typography></TableCell>
@@ -252,12 +256,32 @@ export default function FreezeWindowPage() {
         <Divider />
         <DialogContent sx={{ pt: 2.5 }}>
           <Stack spacing={2.5}>
-            <TextField
-              fullWidth size="small" label="Reason" required multiline rows={3}
-              value={form.reason} onChange={(e) => setForm(f => ({ ...f, reason: e.target.value }))}
-              error={!!errors.reason} helperText={errors.reason}
-              sx={fieldSx}
-            />
+            <FormControl fullWidth size="small" required error={!!errors.reason} sx={fieldSx}>
+              <InputLabel id="freeze-reason-label">Reason</InputLabel>
+              <Select
+                labelId="freeze-reason-label"
+                label="Reason"
+                value={form.reason}
+                onChange={(e) => setForm(f => ({ ...f, reason: e.target.value, customReason: e.target.value === 'OTHER' ? f.customReason : '' }))}
+              >
+                {FREEZE_WINDOW_REASONS.map((opt) => (
+                  <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
+                ))}
+              </Select>
+              {errors.reason && (
+                <Typography variant="caption" sx={{ color: '#D32F2F', ml: '14px', mt: '3px' }}>
+                  {errors.reason}
+                </Typography>
+              )}
+            </FormControl>
+            {form.reason === 'OTHER' && (
+              <TextField
+                fullWidth size="small" label="Specify Reason" required multiline rows={2}
+                value={form.customReason} onChange={(e) => setForm(f => ({ ...f, customReason: e.target.value }))}
+                error={!!errors.customReason} helperText={errors.customReason}
+                sx={fieldSx}
+              />
+            )}
             <TextField
               fullWidth size="small" label="Freeze Start" required type="datetime-local"
               value={form.freezeStart} onChange={(e) => setForm(f => ({ ...f, freezeStart: e.target.value }))}
