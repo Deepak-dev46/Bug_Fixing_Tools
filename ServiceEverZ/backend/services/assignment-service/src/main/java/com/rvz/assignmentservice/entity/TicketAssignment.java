@@ -12,6 +12,8 @@ public class TicketAssignment {
     private Long assignmentId;
     @Column(name = "ticket_id")
     private Long ticketId;
+    @Column(name = "ticket_type")
+    private String ticketType;
     @Column(name = "support_person_id")
     private Long supportPersonId;
     @Column(name = "support_person_name")
@@ -38,6 +40,8 @@ public class TicketAssignment {
     public void setAssignmentId(Long assignmentId) { this.assignmentId = assignmentId; }
     public Long getTicketId() { return ticketId; }
     public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
+    public String getTicketType() { return ticketType; }
+    public void setTicketType(String ticketType) { this.ticketType = ticketType; }
     public Long getSupportPersonId() { return supportPersonId; }
     public void setSupportPersonId(Long supportPersonId) { this.supportPersonId = supportPersonId; }
     public String getSupportPersonName() { return supportPersonName; }

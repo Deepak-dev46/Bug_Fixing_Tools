@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.rvz.assignmentservice.dto.ApiResponse;
@@ -56,14 +57,19 @@ public class AssignmentController {
     }
 
     @GetMapping("/workload-summary")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getWorkloadSummary() {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getWorkloadSummary(
+            @RequestParam(required = false) String type) {
         List<SupportPersonnelCapacity> agents = capacityRepo.findByActiveTrue();
- 
+        String ticketType = type != null ? type.toUpperCase() : null;
+     
         List<Map<String, Object>> result = agents.stream().map(agent -> {
-            long activeCount = ticketAssignmentRepo
-                .findBySupportPersonIdAndStatusNot(agent.getSupportPersonId(), "CLOSED")
-                .size();
- 
+            long activeCount = ticketType != null
+                ? ticketAssignmentRepo.findBySupportPersonIdAndStatusNotAndTicketType(
+                    agent.getSupportPersonId(), "CLOSED", ticketType).size()
+                : ticketAssignmentRepo
+                    .findBySupportPersonIdAndStatusNot(agent.getSupportPersonId(), "CLOSED")
+                    .size();
+     
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("supportPersonId",     agent.getSupportPersonId());
             m.put("supportPersonName",   agent.getSupportPersonName());

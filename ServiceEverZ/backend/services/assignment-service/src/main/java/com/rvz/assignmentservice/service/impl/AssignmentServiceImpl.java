@@ -136,32 +136,34 @@ public class AssignmentServiceImpl implements AssignmentService {
                     selected.getSupportPersonId(), selected.getSupportPersonName());
         }
  
-        TicketAssignment assignment = ticketRepo.findByTicketId(request.getTicketId())
+//        TicketAssignment assignment = ticketRepo.findByTicketId(request.getTicketId())
+//                .orElse(new TicketAssignment());
+// 
+//        assignment.setTicketId(request.getTicketId());
+//        assignment.setSupportPersonId(selected.getSupportPersonId());
+        String ticketType = request.getTicketType() != null
+                ? request.getTicketType().toUpperCase() : "SERVICE";
+         
+        TicketAssignment assignment = ticketRepo
+                .findByTicketIdAndTicketType(request.getTicketId(), ticketType)
                 .orElse(new TicketAssignment());
- 
+         
         assignment.setTicketId(request.getTicketId());
+        assignment.setTicketType(ticketType);
         assignment.setSupportPersonId(selected.getSupportPersonId());
+         
         assignment.setSupportPersonName(selected.getSupportPersonName());
         assignment.setPriority(request.getPriority() != null ? request.getPriority().toUpperCase() : "MEDIUM");
         assignment.setEstimatedHours(request.getEstimatedHours());
         assignment.setResponseTimeHours(request.getResponseTimeHours());
         assignment.setRemainingHours(null);
-//        assignment.setStatus(AssignmentConstants.STATUS_ASSIGNED);
-//        assignment.setAssignedAt(LocalDateTime.now());
-//        assignment.setReassigned(false);
-// 
-//        TicketAssignment saved = ticketRepo.save(assignment);
         assignment.setStatus(isManual ? AssignmentConstants.STATUS_OPEN : AssignmentConstants.STATUS_ASSIGNED);
         assignment.setAssignedAt(LocalDateTime.now());
         assignment.setAcknowledgedAt(isManual ? LocalDateTime.now() : null);
         assignment.setReassigned(false);
          
-        TicketAssignment saved = ticketRepo.save(assignment);
-        // For MANUAL assignment: write assigneeId + IN_PROGRESS to ticket table immediately
-        // (ITSM manager directly confirmed — no acknowledge step required)
-        // For AUTO assignment: do NOT write to ticket table yet.
-        // assigneeId/assigneeName will only be saved when the support person acknowledges.
-        if (isManual) {
+        TicketAssignment saved = ticketRepo.save(assignment);	
+        if (isManual && "SERVICE".equals(ticketType)) {
             try {
                 updateTicketAssignee(request.getTicketId(),
                         selected.getSupportPersonId(), selected.getSupportPersonName(),
@@ -172,6 +174,7 @@ public class AssignmentServiceImpl implements AssignmentService {
                         request.getTicketId(), e.getMessage());
             }
         }
+         
  
         //  Step 3 — Email notification to assigned agent
         String email = resolveUserEmail(selected.getSupportPersonId());

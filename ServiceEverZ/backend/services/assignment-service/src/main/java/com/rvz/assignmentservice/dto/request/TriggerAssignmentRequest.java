@@ -1,13 +1,9 @@
 package com.rvz.assignmentservice.dto.request;
 
-/**
- * FIX: Added supportPersonId for manual assignment.
- * When supportPersonId is set, AssignmentServiceImpl assigns to that specific person.
- * When null, it uses round-robin (highest remaining hours) auto-assign.
- */
 public class TriggerAssignmentRequest {
 
     private Long   ticketId;
+    private String ticketType;
     private String priority;
     private Double estimatedHours;
     private Double responseTimeHours;
@@ -58,4 +54,12 @@ public class TriggerAssignmentRequest {
 	public void setAssignedByName(String assignedByName) {
 		this.assignedByName = assignedByName;
 	}
+	public String getTicketType() {
+		return ticketType;
+	}
+	 
+	public void setTicketType(String ticketType) {
+		this.ticketType = ticketType;
+	}
+	 
 }
