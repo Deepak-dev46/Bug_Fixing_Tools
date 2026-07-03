@@ -2,8 +2,8 @@
 const BASE_URL = 'http://localhost:8080/api/service-catalog';
 
 /* ── Service Types ── */
-export const getServiceTypes = async () => {
-  const res = await fetch(`${BASE_URL}/serviceTypes`);
+export const getServiceTypes = async (activeOnly = false) => {
+  const res = await fetch(`${BASE_URL}/serviceTypes?activeOnly=${activeOnly}`);
   return { data: await res.json() };
 };
 export const createServiceType = async (body) => {
@@ -26,12 +26,12 @@ export const deleteServiceType = async (id) => {
 };
 
 /* ── Categories ── */
-export const getCategoriesByType = async (typeId) => {
-  const res = await fetch(`${BASE_URL}/categories?serviceTypeId=${typeId}`);
+export const getCategoriesByType = async (typeId, activeOnly = false) => {
+  const res = await fetch(`${BASE_URL}/categories?serviceTypeId=${typeId}&activeOnly=${activeOnly}`);
   return { data: await res.json() };
 };
-export const getServiceCategories = async () => {
-  const res = await fetch(`${BASE_URL}/categories`);
+export const getServiceCategories = async (activeOnly = false) => {
+  const res = await fetch(`${BASE_URL}/categories?activeOnly=${activeOnly}`);
   return { data: await res.json() };
 };
 export const createCategory = async (body) => {
@@ -53,8 +53,8 @@ export const deleteCategory = async (id) => {
 };
 
 /* ── Subcategories ── */
-export const getSubcategoriesByCategory = async (categoryId) => {
-  const res = await fetch(`${BASE_URL}/subcategories?categoryId=${categoryId}`);
+export const getSubcategoriesByCategory = async (categoryId, activeOnly = false) => {
+  const res = await fetch(`${BASE_URL}/subcategories?categoryId=${categoryId}&activeOnly=${activeOnly}`);
   return { data: await res.json() };
 };
 export const getSubcategories = getSubcategoriesByCategory;

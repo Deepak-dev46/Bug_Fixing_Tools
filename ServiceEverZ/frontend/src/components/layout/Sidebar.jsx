@@ -39,6 +39,8 @@ import FeedbackIcon from '@mui/icons-material/Feedback';
 import TuneIcon from '@mui/icons-material/Tune'; // ✅ CHANGE 4
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'; // ✅ CHANGE 5
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'; // ✅ CHANGE 5
+import EventBusyIcon from '@mui/icons-material/EventBusy';
+import BookIcon from '@mui/icons-material/Book';
 
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
@@ -85,6 +87,7 @@ const ITSM_NAV = [
   { label: 'Dashboard', icon: DashboardIcon, path: '/itsm/overview', featureKey: 'ITSM_DASHBOARD' },
   { label: 'My tickets', icon: TicketIcon, path: '/itsm/Mytickets', featureKey: 'ITSM_TICKETS' },
   { label: 'Feedback', icon: FeedbackIcon, path: '/itsm/dashboard', featureKey: 'ITSM_FEEDBACK' },
+  { label: 'Support Audit', icon: BookIcon, path: '/itsm/audit', featureKey: 'ITSM_FEEDBACK' },
   { label: 'All tickets', icon: TicketIcon, path: '/itsm/tickets', featureKey: 'ITSM_TICKETS' },
   { label: 'Assign Tickets', icon: ApprovalIcon, path: '/itsm/assign', featureKey: 'ITSM_ASSIGN' },
   { label: 'Resource Availability', icon: EventBusyIcon, path: '/itsm/resource-availability', featureKey: 'ITSM_RESOURCE_AVAILABILITY' },
