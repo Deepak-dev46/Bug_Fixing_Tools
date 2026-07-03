@@ -32,11 +32,16 @@ public class AssignmentController {
     private final AssignmentService assignmentService;
     private final SupportPersonnelCapacityRepository capacityRepo;
     private final TicketAssignmentRepository ticketAssignmentRepo;
+    private final com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient;
+
     public AssignmentController(AssignmentService assignmentService,
-                                SupportPersonnelCapacityRepository capacityRepo,TicketAssignmentRepository ticketAssignmentRepo) {
-        this.assignmentService = assignmentService;
-        this.capacityRepo      = capacityRepo;
-        this.ticketAssignmentRepo = ticketAssignmentRepo;
+                                SupportPersonnelCapacityRepository capacityRepo,
+                                TicketAssignmentRepository ticketAssignmentRepo,
+                                com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient) {
+        this.assignmentService      = assignmentService;
+        this.capacityRepo           = capacityRepo;
+        this.ticketAssignmentRepo   = ticketAssignmentRepo;
+        this.supportResourceClient  = supportResourceClient;
     }
 
     @PostMapping("/trigger")
@@ -153,17 +158,26 @@ public class AssignmentController {
 
     // ─────────────────────────────────────────────────────────────────────────
     // GET /api/assignments/capacity/all
-    // Returns all active support personnel — used by ManualAssignPage to
-    // populate the personnel picker (replaces the user-service user list).
+    // Returns all active support personnel with their real availability status.
+    // Issue 2 fix: availabilityStatus now reflects AVAILABLE / ON_LEAVE from
+    //              the support_resource table in ticket-service instead of
+    //              always showing "Available".
     // ─────────────────────────────────────────────────────────────────────────
     @GetMapping("/capacity/all")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAllCapacity() {
         List<SupportPersonnelCapacity> list = capacityRepo.findByActiveTrue();
+
+        // Fetch availability status map { userId → "AVAILABLE"/"ON_LEAVE" }
+        java.util.Map<Long, String> statusMap = fetchAvailabilityStatusMap();
+
         List<Map<String, Object>> result = list.stream().map(c -> {
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("supportPersonId",   c.getSupportPersonId());
-            m.put("supportPersonName", c.getSupportPersonName());
-            m.put("active",            c.getActive());
+            m.put("supportPersonId",    c.getSupportPersonId());
+            m.put("supportPersonName",  c.getSupportPersonName());
+            m.put("active",             c.getActive());
+            // Issue 2: real status instead of hardcoded "Available"
+            String avail = statusMap.getOrDefault(c.getSupportPersonId(), "AVAILABLE");
+            m.put("availabilityStatus", avail);
             return m;
         }).toList();
 
@@ -173,6 +187,30 @@ public class AssignmentController {
         res.setData(result);
         res.setTimestamp(LocalDateTime.now());
         return ResponseEntity.ok(res);
+    }
+
+    /** Fetches { userId → status } map from ticket-service (graceful fallback). */
+    @SuppressWarnings("unchecked")
+    private java.util.Map<Long, String> fetchAvailabilityStatusMap() {
+        java.util.Map<Long, String> statusMap = new java.util.HashMap<>();
+        try {
+            Map<String, Object> response = supportResourceClient.getAllSupportResources();
+            Object data = response.get("data");
+            if (data instanceof List<?> dataList) {
+                for (Object item : dataList) {
+                    if (item instanceof Map<?, ?> m) {
+                        Object userId = m.get("userId");
+                        Object status = m.get("status");
+                        if (userId != null && status != null) {
+                            statusMap.put(Long.valueOf(userId.toString()), status.toString());
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Ticket-service unavailable — fall back to AVAILABLE for everyone
+        }
+        return statusMap;
     }
     @GetMapping("/all")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAllAssignments() {

@@ -28,6 +28,7 @@ import com.serviceeverz.authservice.util.PasswordExpiryUtil;
 
 @Service
 public class AuthServiceImpl {
+
     private final UserServiceClient userServiceClient;
     private final RoleServiceClient roleServiceClient;
     private final RmoServiceClient rmoServiceClient;
@@ -37,43 +38,44 @@ public class AuthServiceImpl {
     private final EmailClient emailClient;
     private final PasswordExpiryUtil passwordExpiryUtil;
     private final SupportLoginRepository supportLoginRepo;
+
     @Value("${app.password.expiry-warning-days:7}")
     private int passwordExpiryWarningDays;
- 
+
     private static final int FALLBACK_PASSWORD_EXPIRY_DAYS = 90;
- 
+
     @Autowired
     public AuthServiceImpl(UserServiceClient userServiceClient,
-                           RoleServiceClient roleServiceClient,
-                           RmoServiceClient rmoServiceClient,
-                           JwtUtil jwtUtil,
-                           PasswordEncoder passwordEncoder,
-                           OtpRepository otpRepository,
-                           EmailClient emailClient,
-                           PasswordExpiryUtil passwordExpiryUtil,
-                           SupportLoginRepository supportLoginRepo) {
+            RoleServiceClient roleServiceClient,
+            RmoServiceClient rmoServiceClient,
+            JwtUtil jwtUtil,
+            PasswordEncoder passwordEncoder,
+            OtpRepository otpRepository,
+            EmailClient emailClient,
+            PasswordExpiryUtil passwordExpiryUtil, SupportLoginRepository supportLoginRepo) {
         this.userServiceClient = userServiceClient;
         this.roleServiceClient = roleServiceClient;
-        this.rmoServiceClient  = rmoServiceClient;
+        this.rmoServiceClient = rmoServiceClient;
         this.jwtUtil = jwtUtil;
         this.passwordEncoder = passwordEncoder;
         this.otpRepository = otpRepository;
         this.emailClient = emailClient;
         this.passwordExpiryUtil = passwordExpiryUtil;
-        this.supportLoginRepo=supportLoginRepo;
+        this.supportLoginRepo = supportLoginRepo;
     }
- 
+
     private List<String> fetchEffectiveRoles(Long userId, List<String> assignedRoles) {
         if (assignedRoles.contains("ADMIN") || assignedRoles.contains("RMO")) {
             return new ArrayList<>(assignedRoles);
         }
- 
+
         List<String> effective = new ArrayList<>(assignedRoles);
         try {
             List<String> projectRoles = rmoServiceClient.getEffectiveRolesForUser(userId);
             if (projectRoles != null) {
                 for (String r : projectRoles) {
-                    if (!effective.contains(r)) effective.add(r);
+                    if (!effective.contains(r))
+                        effective.add(r);
                 }
             }
         } catch (Exception e) {
@@ -81,7 +83,7 @@ public class AuthServiceImpl {
         }
         return effective;
     }
- 
+
     private int resolvePasswordExpiryDays() {
         try {
             PasswordPolicyInternalDto policy = userServiceClient.getPasswordPolicy();
@@ -94,24 +96,25 @@ public class AuthServiceImpl {
             return FALLBACK_PASSWORD_EXPIRY_DAYS;
         }
     }
- 
+
     private void applyPasswordExpiryFields(LoginResponse response, LocalDateTime passwordChangedAt, boolean isAdmin) {
         int expiryDays = resolvePasswordExpiryDays();
- 
+
         boolean expired = passwordExpiryUtil.isExpired(passwordChangedAt, expiryDays);
         response.setPasswordExpired(expired);
- 
+
         if (isAdmin) {
             response.setPasswordExpiringSoon(false);
             response.setDaysUntilPasswordExpiry(null);
             return;
         }
- 
-        boolean expiringSoon = passwordExpiryUtil.isExpiringSoon(passwordChangedAt, expiryDays, passwordExpiryWarningDays);
+
+        boolean expiringSoon = passwordExpiryUtil.isExpiringSoon(passwordChangedAt, expiryDays,
+                passwordExpiryWarningDays);
         response.setPasswordExpiringSoon(expiringSoon);
         response.setDaysUntilPasswordExpiry(passwordExpiryUtil.daysUntilExpiry(passwordChangedAt, expiryDays));
     }
- 
+
     public LoginResponse login(LoginRequest req) {
         UserDetailDto user;
         try {
@@ -119,60 +122,65 @@ public class AuthServiceImpl {
         } catch (Exception e) {
             throw new RuntimeException("Invalid email or password");
         }
- 
-        if (user == null) throw new RuntimeException("Invalid email or password");
-        if (user.isAccountLocked()) throw new RuntimeException("Account is locked. Try again later.");
- 
+
+        if (user == null)
+            throw new RuntimeException("Invalid email or password");
+        if (user.isAccountLocked())
+            throw new RuntimeException("Account is locked. Try again later.");
+
         String status = user.getStatus();
         if (!"ACTIVE".equals(status) && !"PENDINGACTIVATION".equals(status)) {
             throw new RuntimeException("Account is disabled or inactive. Contact your administrator.");
         }
- 
+
         if (!passwordEncoder.matches(req.getPassword(), user.getPasswordHash())) {
             userServiceClient.incrementFailedAttempt(req.getEmail());
             throw new RuntimeException("Invalid email or password");
         }
- 
+
         userServiceClient.resetFailedAttempt(req.getEmail());
- 
+
         if ("PENDINGACTIVATION".equals(status)) {
-            try { userServiceClient.activateUser(req.getEmail()); }
-            catch (Exception e) { System.err.println("Failed to activate user: " + e.getMessage()); }
+            try {
+                userServiceClient.activateUser(req.getEmail());
+            } catch (Exception e) {
+                System.err.println("Failed to activate user: " + e.getMessage());
+            }
         }
- 
+
         List<String> roles;
         try {
             roles = roleServiceClient.getRolesForUser(user.getId());
         } catch (Exception e) {
             roles = List.of();
         }
- 
+
         boolean isAdmin = roles.contains("ADMIN");
- 
+
         if (isAdmin) {
             long recentOtpCount = otpRepository.countByEmailAndExpiryTimeAfter(
                     user.getEmail(), LocalDateTime.now().minusSeconds(1));
             if (recentOtpCount > 0) {
                 throw new RuntimeException("OTP already sent. Please wait 2 min.");
             }
- 
+
             String otp = String.valueOf((int) (Math.random() * 900000) + 100000);
             otpRepository.save(new OtpVerification(user.getEmail(), otp,
                     LocalDateTime.now().plusMinutes(2), false));
             emailClient.sendOtp(new OtpRequest(user.getEmail(), otp));
- 
+
             LoginResponse response = new LoginResponse();
             response.setMessage("OTP sent to registered email");
             response.setRequiresOtp(true);
             response.setFirstLogin(user.isFirstLogin());
             applyPasswordExpiryFields(response, user.getPasswordChangedAt(), true);
             return response;
- 
+
         } else {
             List<String> effectiveRoles = fetchEffectiveRoles(user.getId(), roles);
- 
+
             String token = jwtUtil.generateToken(user.getId(), user.getEmail(), effectiveRoles);
- 
+
             LoginResponse response = new LoginResponse();
             response.setToken(token);
             response.setTokenType("Bearer");
@@ -188,32 +196,41 @@ public class AuthServiceImpl {
             return response;
         }
     }
- 
+
     public LoginResponse verifyOtp(OtpRequest req) {
         OtpVerification otpData = otpRepository.findTopByEmailOrderByIdDesc(req.getEmail())
                 .orElseThrow(() -> new RuntimeException("OTP not found"));
-        if (otpData.isVerified()) throw new RuntimeException("OTP already used");
-        if (otpData.getExpiryTime().isBefore(LocalDateTime.now())) throw new RuntimeException("OTP expired");
-        if (!otpData.getOtp().equals(req.getOtp())) throw new RuntimeException("Invalid OTP");
- 
+        if (otpData.isVerified())
+            throw new RuntimeException("OTP already used");
+        if (otpData.getExpiryTime().isBefore(LocalDateTime.now()))
+            throw new RuntimeException("OTP expired");
+        if (!otpData.getOtp().equals(req.getOtp()))
+            throw new RuntimeException("Invalid OTP");
+
         otpData.setVerified(true);
         otpRepository.save(otpData);
- 
+
         UserDetailDto user = userServiceClient.getUserByEmail(req.getEmail());
         if ("PENDINGACTIVATION".equals(user.getStatus())) {
-            try { userServiceClient.activateUser(req.getEmail()); }
-            catch (Exception e) { System.err.println("Failed to activate admin: " + e.getMessage()); }
+            try {
+                userServiceClient.activateUser(req.getEmail());
+            } catch (Exception e) {
+                System.err.println("Failed to activate admin: " + e.getMessage());
+            }
         }
- 
+
         List<String> roles;
-        try { roles = roleServiceClient.getRolesForUser(user.getId()); }
-        catch (Exception e) { roles = List.of(); }
- 
+        try {
+            roles = roleServiceClient.getRolesForUser(user.getId());
+        } catch (Exception e) {
+            roles = List.of();
+        }
+
         List<String> effectiveRoles = fetchEffectiveRoles(user.getId(), roles);
         boolean isAdmin = roles.contains("ADMIN");
- 
+
         String token = jwtUtil.generateToken(user.getId(), user.getEmail(), effectiveRoles);
- 
+
         LoginResponse response = new LoginResponse();
         response.setToken(token);
         response.setTokenType("Bearer");
@@ -228,39 +245,45 @@ public class AuthServiceImpl {
         response.setRequiresOtp(false);
         return response;
     }
- 
+
     public void resendOtp(OtpRequest req) {
         UserDetailDto user;
-        try { user = userServiceClient.getUserByEmail(req.getEmail()); }
-        catch (Exception e) { throw new RuntimeException("User not found"); }
- 
+        try {
+            user = userServiceClient.getUserByEmail(req.getEmail());
+        } catch (Exception e) {
+            throw new RuntimeException("User not found");
+        }
+
         List<String> roles;
-        try { roles = roleServiceClient.getRolesForUser(user.getId()); }
-        catch (Exception e) { roles = List.of(); }
- 
-        if (!roles.contains("ADMIN")) throw new RuntimeException("Resend OTP is only valid for admin users");
- 
+        try {
+            roles = roleServiceClient.getRolesForUser(user.getId());
+        } catch (Exception e) {
+            roles = List.of();
+        }
+
+        if (!roles.contains("ADMIN"))
+            throw new RuntimeException("Resend OTP is only valid for admin users");
+
         String otp = String.valueOf((int) (Math.random() * 900000) + 100000);
         otpRepository.save(new OtpVerification(req.getEmail(), otp, LocalDateTime.now().plusMinutes(5), false));
         emailClient.sendOtp(new OtpRequest(req.getEmail(), otp));
     }
 
-	public String logoutStatus(UserDetailDto dto) {
-		try {
-			SupportLogin records = new SupportLogin();
-			records.setEmail(dto.getEmail());
-			records.setStatus("LOGOUT");
-			records.setTime(LocalDateTime.now());
-			supportLoginRepo.save(records);
-		} catch (Exception e) {
-			e.printStackTrace();
-			return e.getMessage();
-		}
-		return "Audited..";
-	}
+    public String logoutStatus(UserDetailDto dto) {
+        try {
+            SupportLogin records = new SupportLogin();
+            records.setEmail(dto.getEmail());
+            records.setStatus("LOGOUT");
+            records.setTime(LocalDateTime.now());
+            supportLoginRepo.save(records);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return e.getMessage();
+        }
+        return "Audited..";
+    }
 
-	
-	public List<SupportLogin> getLoginData() {
-		return supportLoginRepo.findAll();
-	}
+    public List<SupportLogin> getLoginData() {
+        return supportLoginRepo.findAll();
+    }
 }

@@ -5,7 +5,9 @@ import {
   Chip, Button, TextField, MenuItem, CircularProgress,
   Alert, Tooltip,
 } from '@mui/material';
-import { Close, Edit, Save, Cancel, Person } from '@mui/icons-material';
+import { Close, Edit, Save, Cancel, Person, Download } from '@mui/icons-material';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { rmoApi, RMO_PROJECT_STATUSES, RMO_DEPARTMENTS } from '../../../api/rmoApi';
 import { formatDate, formatDateTime } from '../../../utils/formatters';
  
@@ -69,6 +71,93 @@ const ProjectDetailsDrawer = ({ open, project, users = [], onClose, onUpdated })
     }
   };
  
+  const handleDownloadPdf = () => {
+    const doc = new jsPDF();
+    const marginX = 14;
+    let y = 18;
+
+    // Title
+    doc.setFontSize(16);
+    doc.setFont(undefined, 'bold');
+    doc.text(project.projectName || 'Project Details', marginX, y);
+    y += 6;
+    doc.setFontSize(10);
+    doc.setFont(undefined, 'normal');
+    doc.setTextColor(107, 114, 128);
+    doc.text(`${project.projectCode || 'No code'}  •  Status: ${(project.status || '').replace('_', ' ')}`, marginX, y);
+    doc.setTextColor(0, 0, 0);
+    y += 8;
+
+    // Project details table
+    const detailRows = [
+      ['Client', project.client], ['Practice', project.practice],
+      ['Business Unit', project.businessUnit], ['Region', project.region],
+      ['Department', project.department], ['Engagement Model', project.engagementModel],
+      ['Category', project.category], ['Type', project.type],
+      ['Division', project.division], ['Cost Group', project.costGroup],
+      ['Description', project.description],
+    ].map(([label, value]) => [label, value || '—']);
+
+    autoTable(doc, {
+      startY: y,
+      head: [['Project Details', '']],
+      body: detailRows,
+      theme: 'grid',
+      headStyles: { fillColor: [39, 35, 92] },
+      styles: { fontSize: 9, cellPadding: 2 },
+      columnStyles: { 0: { fontStyle: 'bold', cellWidth: 45 } },
+    });
+    y = doc.lastAutoTable.finalY + 8;
+
+    // Managers table
+    autoTable(doc, {
+      startY: y,
+      head: [['Role', 'Assigned To']],
+      body: [
+        ['Resource Owner', getUserName(project.resourceOwnerid)],
+        ['L1 Manager', getUserName(project.l1ManagerId)],
+        ['L2 Manager', getUserName(project.l2ManagerId)],
+      ],
+      theme: 'grid',
+      headStyles: { fillColor: [39, 35, 92] },
+      styles: { fontSize: 9, cellPadding: 2 },
+    });
+    y = doc.lastAutoTable.finalY + 8;
+
+    // Members table
+    autoTable(doc, {
+      startY: y,
+      head: [[`Assigned Employees (${members.length})`, 'Membership']],
+      body: members.length
+        ? members.map((m) => [getUserName(m.userId), m.membershipType])
+        : [['No employees assigned yet.', '']],
+      theme: 'grid',
+      headStyles: { fillColor: [39, 35, 92] },
+      styles: { fontSize: 9, cellPadding: 2 },
+    });
+    y = doc.lastAutoTable.finalY + 8;
+
+    // Timestamps table
+    autoTable(doc, {
+      startY: y,
+      head: [['Field', 'Value']],
+      body: [
+        ['Created', formatDateTime(project.createdAt) || '—'],
+        ['Last Updated', formatDateTime(project.updatedAt) || '—'],
+        ['Client Owner', project.clientOwner || '—'],
+        ['Reporting', project.reportingDetails || '—'],
+        ['Started At', project.projectStartDate || '—'],
+        ['Ended At', project.projectEndDate || '—'],
+      ],
+      theme: 'grid',
+      headStyles: { fillColor: [39, 35, 92] },
+      styles: { fontSize: 9, cellPadding: 2 },
+    });
+
+    const fileName = `${(project.projectCode || project.projectName || 'project').replace(/\s+/g, '_')}_details.pdf`;
+    doc.save(fileName);
+  };
+
   const STATUS_COLORS = {
     ACTIVE:    { bg: '#DCFCE7', color: '#15803D' },
     INACTIVE:  { bg: '#F3F4F6', color: '#6B7280' },
@@ -276,6 +365,20 @@ const ProjectDetailsDrawer = ({ open, project, users = [], onClose, onUpdated })
           </>
         )}
       </Box>
+
+      {/* Footer */}
+      {!editMode && (
+        <Box sx={{ px: 3, py: 2, borderTop: '1px solid #E5E7EB', display: 'flex', justifyContent: 'flex-end' }}>
+          <Button
+            variant="contained"
+            startIcon={<Download />}
+            onClick={handleDownloadPdf}
+            sx={{ bgcolor: '#27235C', '&:hover': { bgcolor: '#1B193F' } }}
+          >
+            Download details
+          </Button>
+        </Box>
+      )}
     </Drawer>
   );
 };

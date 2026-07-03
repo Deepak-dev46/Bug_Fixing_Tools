@@ -24,7 +24,6 @@ const getAuthHeaders = (singleRole = false) => {
     'X-User-Id': user.userId ?? '',
   };
 };
-
 export const roleApi = {
   // ─────────────────────────────────────────
   // ✅ ROLE CRUD (role-service :8082)
@@ -88,6 +87,12 @@ export const roleApi = {
     roleAxios.get(`/api/v1/admin/user-roles/${userId}/roles`, {
       headers: getAuthHeaders(),
     }),
+
+  getRoleAssignmentHistory: (employeeId, roleId) =>
+    roleAxios.get(
+      `/api/v1/admin/user-roles/${employeeId}/roles/${roleId}/history`,
+      { headers: getAuthHeaders() }
+    ),
 
   // ─────────────────────────────────────────
   // ✅ ROLE PERMISSIONS

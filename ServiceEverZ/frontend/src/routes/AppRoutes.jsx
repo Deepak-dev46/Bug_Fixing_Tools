@@ -15,6 +15,7 @@ import AssetManagementPage from '../pages/asset/AssetManagementPage';
 import DashboardPage from '../pages/admin/DashboardPage';
 import UserManagementPage from '../pages/admin/UserManagementPage';
 import ManualAssignPage from '../pages/itsm/ManualAssignPage';
+import SupportResourceAvailabilityPage from '../pages/itsm/SupportResourceAvailabilityPage';
 
 const UserProfilePage    = lazy(() => import('../pages/users/UserProfilePage'));
 const ChangePasswordPage = lazy(() => import('../pages/users/ChangePasswordPage'));
@@ -85,7 +86,6 @@ import CreateTicketWrapper from '../pages/enduser/CreateTicketWrapper';
 import TicketMonitorPage from '../pages/itsm/TicketMonitorPage';
 import ITSMManagerDashboardPage from '../pages/itsm/ITSMManagerDashboardPage';
 import FeatureControlPage from '../pages/admin/FeatureControlPage';
-import SupportPersonLogin from '../pages/admin/SupportPersonLogin';
  
  
  
@@ -213,10 +213,10 @@ const AppRoutes = () => (
   <Route path="service-catalog/create/request"   element={<OurCreateTicketPage />} />
   <Route path="service-catalog/create/incident"  element={<CreateIncidentPage />} />
   <Route path="assign"                           element={<ManualAssignPage defaultTab="tickets" />} />
+  <Route path="resource-availability"            element={<SupportResourceAvailabilityPage />} />
   <Route path="assign-incidents"                 element={<ManualAssignPage defaultTab="incidents" />} />
   <Route path="monitor"                          element={<TicketMonitorPage />} />
   <Route path="sla"                              element={<SlaManagementPage />} />
-  <Route path="audit"                              element={<SupportPersonLogin />} />
   <Route path="asset-approval"                   element={<Suspense fallback={<PageFallback />}><ITSMManagerAssetPage /></Suspense>} />
   <Route path="retention"                        element={<Suspense fallback={<PageFallback />}><RetentionPolicyPage /></Suspense>} />
   <Route path="changemanagement"                 element={<Suspense fallback={<PageFallback />}><ITSMManagerChangePage /></Suspense>} />
@@ -224,6 +224,7 @@ const AppRoutes = () => (
   <Route path="problem-management/trending"      element={<Suspense fallback={<PageFallback />}><TrendingProblemsPage /></Suspense>} />
   <Route path="knowledgebase"                    element={<Suspense fallback={<PageFallback />}><ITSMManagerPage /></Suspense>} />
   <Route path="reports"                          element={<Suspense fallback={<PageFallback />}><ReportsPage /></Suspense>} />
+ 
 </Route>
  
 
