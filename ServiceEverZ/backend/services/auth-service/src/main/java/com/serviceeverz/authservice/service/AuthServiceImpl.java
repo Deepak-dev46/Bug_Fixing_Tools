@@ -1,6 +1,15 @@
 // FILE: auth-service/src/main/java/com/serviceeverz/authservice/service/AuthServiceImpl.java
 package com.serviceeverz.authservice.service;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
 import com.serviceeverz.authservice.client.EmailClient;
 import com.serviceeverz.authservice.client.RmoServiceClient;
 import com.serviceeverz.authservice.client.RoleServiceClient;
@@ -16,19 +25,9 @@ import com.serviceeverz.authservice.repository.OtpRepository;
 import com.serviceeverz.authservice.repository.SupportLoginRepository;
 import com.serviceeverz.authservice.util.JwtUtil;
 import com.serviceeverz.authservice.util.PasswordExpiryUtil;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 public class AuthServiceImpl {
-<<<<<<< ServiceEverZ/backend/services/auth-service/src/main/java/com/serviceeverz/authservice/service/AuthServiceImpl.java
- 
     private final UserServiceClient userServiceClient;
     private final RoleServiceClient roleServiceClient;
     private final RmoServiceClient rmoServiceClient;
@@ -37,7 +36,7 @@ public class AuthServiceImpl {
     private final OtpRepository otpRepository;
     private final EmailClient emailClient;
     private final PasswordExpiryUtil passwordExpiryUtil;
- 
+    private final SupportLoginRepository supportLoginRepo;
     @Value("${app.password.expiry-warning-days:7}")
     private int passwordExpiryWarningDays;
  
@@ -51,7 +50,8 @@ public class AuthServiceImpl {
                            PasswordEncoder passwordEncoder,
                            OtpRepository otpRepository,
                            EmailClient emailClient,
-                           PasswordExpiryUtil passwordExpiryUtil) {
+                           PasswordExpiryUtil passwordExpiryUtil,
+                           SupportLoginRepository supportLoginRepo) {
         this.userServiceClient = userServiceClient;
         this.roleServiceClient = roleServiceClient;
         this.rmoServiceClient  = rmoServiceClient;
@@ -60,6 +60,7 @@ public class AuthServiceImpl {
         this.otpRepository = otpRepository;
         this.emailClient = emailClient;
         this.passwordExpiryUtil = passwordExpiryUtil;
+        this.supportLoginRepo=supportLoginRepo;
     }
  
     private List<String> fetchEffectiveRoles(Long userId, List<String> assignedRoles) {
