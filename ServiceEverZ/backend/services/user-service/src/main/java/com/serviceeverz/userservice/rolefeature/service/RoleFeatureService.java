@@ -48,6 +48,7 @@ public class RoleFeatureService {
         new FeatureDef("ITSM_RETENTION",  "Retention policies", "Data retention config",         "Config",    "ITSM_MANAGER",       "/itsm/retention",                   false),
         new FeatureDef("ITSM_CHANGE",     "Change management",  "Change requests and plans",     "Changes",   "ITSM_MANAGER",       "/itsm/changemanagement",            true),
         new FeatureDef("ITSM_REPORTS",    "Reports",            "ITSM analytics and reports",    "Reports",   "ITSM_MANAGER",       "/itsm/reports",                     true),
+        new FeatureDef("ITSM_RESOURCE_AVAILABILITY", "Resource Availability", "Mark support resources as Available or On Leave to control auto-assignment", "Tickets", "ITSM_MANAGER", "/itsm/resource-availability", true),
         // SUPPORT_PERSONNEL
         new FeatureDef("SUPPORT_DASHBOARD",   "Dashboard",        "Support overview",             "Core",      "SUPPORT_PERSONNEL",  "/support/dashboard",               true),
         new FeatureDef("SUPPORT_ACKNOWLEDGE", "Acknowledge",      "Acknowledge and pick tickets", "Tickets",   "SUPPORT_PERSONNEL",  "/support/acknowledge",             true),
