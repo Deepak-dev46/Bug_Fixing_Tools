@@ -17,6 +17,8 @@ import UserManagementPage from '../pages/admin/UserManagementPage';
 import ManualAssignPage from '../pages/itsm/ManualAssignPage';
 import SupportResourceAvailabilityPage from '../pages/itsm/SupportResourceAvailabilityPage';
 
+import SupportPersonLogin from '../pages/admin/SupportPersonLogin';
+
 const UserProfilePage    = lazy(() => import('../pages/users/UserProfilePage'));
 const ChangePasswordPage = lazy(() => import('../pages/users/ChangePasswordPage'));
 
@@ -212,6 +214,7 @@ const AppRoutes = () => (
   <Route path="service-catalog"                  element={<ServiceCatalogBrowsePage />} />
   <Route path="service-catalog/create/request"   element={<OurCreateTicketPage />} />
   <Route path="service-catalog/create/incident"  element={<CreateIncidentPage />} />
+  <Route path="audit"                              element={<SupportPersonLogin />} />
   <Route path="assign"                           element={<ManualAssignPage defaultTab="tickets" />} />
   <Route path="resource-availability"            element={<SupportResourceAvailabilityPage />} />
   <Route path="assign-incidents"                 element={<ManualAssignPage defaultTab="incidents" />} />
