@@ -13,9 +13,9 @@ export const updateProfile = (data) =>
 
  
 // POST change password (logged-in user)
-export const changePassword = (currentPassword, newPassword) =>
+export const changePassword = (oldPassword, newPassword) =>
   userAxios
-    .post("/api/v1/users/change-password", { currentPassword, newPassword })
+    .post("/api/v1/users/change-password", { oldPassword, newPassword })
     .then((r) => r.data);
  
 // POST change first/forced password

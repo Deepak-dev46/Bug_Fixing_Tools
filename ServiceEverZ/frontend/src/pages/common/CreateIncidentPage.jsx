@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { userApi } from '../../api/userApi';
 import { getAllLocations } from '../../api/LocationApi';
-import toast from 'react-hot-toast';
+import toast from '../../utils/toast';
 import {
     Dialog, DialogTitle, DialogContent,
     Stack, Box, Typography, IconButton, CircularProgress

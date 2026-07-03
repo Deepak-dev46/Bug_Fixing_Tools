@@ -40,6 +40,18 @@ sla:
     HIGH: 8
     CRITICAL: 4
 
+# ── IMAP polling for "Acknowledge" reply emails (mailto: button in resolution email).
+# Same Gmail inbox email-ticket-service already polls — separate poll loop looking
+# for acknowledgment replies (subject: "TICKET-ACK <token>") instead of new tickets.
+email:
+  imap:
+    host: imap.gmail.com
+    port: 993
+    username: relevantz.servicedesk@gmail.com
+    password: hvcyefchhtpnqwbx
+    folder: INBOX
+    ack-poll-interval-ms: 30000
+
 # ── URLs to Team C's services (Feign fallback URLs if Eureka is down) ──
 their.user.service.url: http://api-gateway:8080
 master.service.url: http://api-gateway:8080

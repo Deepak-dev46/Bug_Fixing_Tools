@@ -127,6 +127,15 @@ public class Ticket {
 
     private String resolutionNotes;
 
+    // ✅ One-time token used in the "Acknowledge" button sent in the resolution email.
+    // Lets the end user acknowledge with a single click, no login required.
+    // Cleared once used so the link cannot be reused.
+    @Column(length = 64)
+    private String acknowledgeToken;
+
+    public String getAcknowledgeToken() { return acknowledgeToken; }
+    public void setAcknowledgeToken(String acknowledgeToken) { this.acknowledgeToken = acknowledgeToken; }
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

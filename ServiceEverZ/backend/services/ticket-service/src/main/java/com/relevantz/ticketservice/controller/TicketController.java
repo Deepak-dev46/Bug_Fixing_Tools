@@ -50,16 +50,19 @@ public class TicketController {
     private final TicketRepository ticketRepository;
     private final SimilarTicketService similarTicketService;
     private final TicketPdfService ticketPdfService;
+    private final com.relevantz.ticketservice.service.SupportResourceService supportResourceService;
 
     public TicketController(TicketService service, OurTicketService ourService,
                             TicketRepository ticketRepository,
                             SimilarTicketService similarTicketService,
-                            TicketPdfService ticketPdfService) {
+                            TicketPdfService ticketPdfService,
+                            com.relevantz.ticketservice.service.SupportResourceService supportResourceService) {
         this.service = service;
         this.ourService = ourService;
         this.ticketRepository = ticketRepository;
         this.similarTicketService = similarTicketService;
         this.ticketPdfService = ticketPdfService;
+        this.supportResourceService = supportResourceService;
     }
  
     // =========================================================
@@ -137,7 +140,7 @@ public class TicketController {
         TicketResponse data = ourService.userAcknowledge(id, userId);
         return ResponseEntity.ok(ok("Acknowledgement recorded — support notified", data));
     }
- 
+
     @GetMapping("/health")
     public ResponseEntity<ApiResponse<String>> health() {
         return ResponseEntity.ok(ok("Ticket Service running", "UP"));
@@ -251,13 +254,23 @@ public class TicketController {
     }
  
     @PutMapping("/{id}/assign")
-    public ResponseEntity<TicketResponse> assignTicket(@PathVariable Long id, @RequestBody Map<String, Object> body) {
+    public ResponseEntity<?> assignTicket(@PathVariable Long id, @RequestBody Map<String, Object> body) {
         Long assigneeId       = Long.valueOf(body.get("assigneeId").toString());
         String name           = body.getOrDefault("assigneeName", "").toString();
         String assignedByName = body.get("assignedByName") != null
                 ? body.get("assignedByName").toString() : null;
         boolean isManual      = Boolean.TRUE.equals(body.get("isManual"))
                 || "true".equalsIgnoreCase(String.valueOf(body.get("isManual")));
+
+        // AC-3 / AC-4: block AUTO-assignment to resources marked On Leave.
+        // ITSM Managers can still manually override and assign to anyone.
+        if (!isManual && !supportResourceService.isUserAvailable(assigneeId)) {
+            Map<String, Object> error = new java.util.HashMap<>();
+            error.put("success", false);
+            error.put("message", "Cannot auto-assign: resource is currently marked On Leave");
+            return ResponseEntity.badRequest().body(error);
+        }
+
         return ResponseEntity.ok(service.assignTicket(id, assigneeId, name, assignedByName, isManual));
     }
  

@@ -31,9 +31,12 @@ public class RoleFeatureService {
         new FeatureDef("ADMIN_REPORTS",   "Reports",         "Download system reports",          "Reports", "ADMIN",                "/report",                           true),
         new FeatureDef("ADMIN_FEAT_CTRL", "Feature control", "Restrict features per role",       "Core",    "ADMIN",                "/feature-control",                  true),
         // RMO
-        new FeatureDef("RMO_DASHBOARD",  "RMO Overview", "Resource overview dashboard",          "Core",      "RMO",                "/rmo/dashboard",                    true),
-        new FeatureDef("RMO_PROJECTS",   "Projects",     "Manage projects",                      "Projects",  "RMO",                "/rmo/projects",                     true),
-        new FeatureDef("RMO_RESOURCES",  "Resources",    "Assign employees to projects",         "Resources", "RMO",                "/rmo/resources",                    true),
+       // RMO
+new FeatureDef("RMO_DASHBOARD",  "RMO Overview", "Resource overview dashboard",          "Core",      "RMO", "/rmo/dashboard",              true),
+new FeatureDef("RMO_PROJECTS",   "Projects",     "Manage projects",                      "Projects",  "RMO", "/rmo/projects",               true),
+new FeatureDef("RMO_RESOURCES",  "Resources",    "Assign employees to projects",         "Resources", "RMO", "/rmo/resources",              true),
+new FeatureDef("RMO_REPORTS",    "Reports",      "Project status reports",               "Reports",   "RMO", "/rmo/reports/project-status", true),  
+
         // ITSM_MANAGER
         new FeatureDef("ITSM_DASHBOARD",  "Dashboard",          "ITSM overview",                "Core",      "ITSM_MANAGER",       "/itsm/overview",                    true),
         new FeatureDef("ITSM_FEEDBACK",   "Feedback",           "CSAT feedback dashboard",       "Reports",   "ITSM_MANAGER",       "/itsm/dashboard",                   true),
@@ -48,6 +51,7 @@ public class RoleFeatureService {
         new FeatureDef("ITSM_RETENTION",  "Retention policies", "Data retention config",         "Config",    "ITSM_MANAGER",       "/itsm/retention",                   false),
         new FeatureDef("ITSM_CHANGE",     "Change management",  "Change requests and plans",     "Changes",   "ITSM_MANAGER",       "/itsm/changemanagement",            true),
         new FeatureDef("ITSM_REPORTS",    "Reports",            "ITSM analytics and reports",    "Reports",   "ITSM_MANAGER",       "/itsm/reports",                     true),
+        new FeatureDef("ITSM_RESOURCE_AVAILABILITY", "Resource Availability", "Mark support resources as Available or On Leave to control auto-assignment", "Tickets", "ITSM_MANAGER", "/itsm/resource-availability", true),
         // SUPPORT_PERSONNEL
         new FeatureDef("SUPPORT_DASHBOARD",   "Dashboard",        "Support overview",             "Core",      "SUPPORT_PERSONNEL",  "/support/dashboard",               true),
         new FeatureDef("SUPPORT_ACKNOWLEDGE", "Acknowledge",      "Acknowledge and pick tickets", "Tickets",   "SUPPORT_PERSONNEL",  "/support/acknowledge",             true),

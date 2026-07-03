@@ -43,6 +43,7 @@ public class AssignmentServiceImpl implements AssignmentService {
     private final MailClient                          mailClient;
     private final MasterDataClient                    masterDataClient;
     private final TicketClient                        ticketClient;
+    private final com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient;
  
     @Value("${itsm.manager.user.id:0}")
     private Long itsmManagerUserId;
@@ -52,13 +53,15 @@ public class AssignmentServiceImpl implements AssignmentService {
                                   AssignmentMapper mapper,
                                   MailClient mailClient,
                                   MasterDataClient masterDataClient,
-                                  TicketClient ticketClient) {
-        this.ticketRepo       = ticketRepo;
-        this.capacityRepo     = capacityRepo;
-        this.mapper           = mapper;
-        this.mailClient       = mailClient;
-        this.masterDataClient = masterDataClient;
-        this.ticketClient     = ticketClient;
+                                  TicketClient ticketClient,
+                                  com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient) {
+        this.ticketRepo            = ticketRepo;
+        this.capacityRepo          = capacityRepo;
+        this.mapper                = mapper;
+        this.mailClient            = mailClient;
+        this.masterDataClient      = masterDataClient;
+        this.ticketClient          = ticketClient;
+        this.supportResourceClient = supportResourceClient;
     }
  
     // ── Round-Robin selection ────────────────────────────────────────────────
@@ -103,10 +106,10 @@ public class AssignmentServiceImpl implements AssignmentService {
         if (active.isEmpty()) {
             throw new AssignmentException("No active support personnel available");
         }
- 
+
         SupportPersonnelCapacity selected;
         boolean isManual = request.getSupportPersonId() != null;
- 
+
         if (isManual) {
             selected = active.stream()
                     .filter(p -> p.getSupportPersonId().equals(request.getSupportPersonId()))
@@ -116,9 +119,21 @@ public class AssignmentServiceImpl implements AssignmentService {
             log.info("Manual assignment: ticketId={} → personId={} ({})",
                     request.getTicketId(), selected.getSupportPersonId(), selected.getSupportPersonName());
         } else {
-            selected = selectNextPerson(active, null);
-            log.info("Auto round-robin: ticketId={} → personId={} ({})",
-                    request.getTicketId(), selected.getSupportPersonId(), selected.getSupportPersonName());
+            // Issue 1 fix: exclude support personnel who are On Leave from auto-assignment
+            List<Long> onLeaveIds = fetchOnLeaveUserIds();
+            List<SupportPersonnelCapacity> eligible = active.stream()
+                    .filter(p -> !onLeaveIds.contains(p.getSupportPersonId()))
+                    .collect(Collectors.toList());
+
+            if (eligible.isEmpty()) {
+                throw new AssignmentException(
+                    "No available support personnel for auto-assignment (all are On Leave or inactive)");
+            }
+
+            selected = selectNextPerson(eligible, null);
+            log.info("Auto round-robin (excluding {} on-leave): ticketId={} → personId={} ({})",
+                    onLeaveIds.size(), request.getTicketId(),
+                    selected.getSupportPersonId(), selected.getSupportPersonName());
         }
  
         TicketAssignment assignment = ticketRepo.findByTicketId(request.getTicketId())
@@ -390,6 +405,56 @@ public class AssignmentServiceImpl implements AssignmentService {
         }
     }
  
+    /**
+     * Issue 1: Fetches userIds currently marked On Leave from ticket-service.
+     * Falls back to empty list if ticket-service is unavailable so auto-assignment
+     * is never fully blocked by a downstream failure.
+     */
+    @SuppressWarnings("unchecked")
+    private java.util.List<Long> fetchOnLeaveUserIds() {
+        try {
+            Map<String, Object> response = supportResourceClient.getUserIdsOnLeave();
+            Object data = response.get("data");
+            if (data instanceof java.util.List<?> list) {
+                return list.stream()
+                        .filter(o -> o != null)
+                        .map(o -> Long.valueOf(o.toString()))
+                        .collect(Collectors.toList());
+            }
+        } catch (Exception e) {
+            log.warn("[SupportResource] Could not fetch on-leave user ids: {}. " +
+                     "Proceeding with all active personnel.", e.getMessage());
+        }
+        return java.util.Collections.emptyList();
+    }
+
+    /**
+     * Issue 2: Fetches availability status map { userId → "AVAILABLE"/"ON_LEAVE" }
+     * from ticket-service to enrich the capacity/all endpoint response.
+     */
+    @SuppressWarnings("unchecked")
+    public java.util.Map<Long, String> fetchAvailabilityStatusMap() {
+        java.util.Map<Long, String> statusMap = new java.util.HashMap<>();
+        try {
+            Map<String, Object> response = supportResourceClient.getAllSupportResources();
+            Object data = response.get("data");
+            if (data instanceof java.util.List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> m) {
+                        Object userId  = m.get("userId");
+                        Object status  = m.get("status");
+                        if (userId != null && status != null) {
+                            statusMap.put(Long.valueOf(userId.toString()), status.toString());
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("[SupportResource] Could not fetch availability status map: {}", e.getMessage());
+        }
+        return statusMap;
+    }
+
     private void sendEmail(String to, String subject, String body) {
         try {
             mailClient.sendEmail(new EmailRequest(to, subject, body, false));
