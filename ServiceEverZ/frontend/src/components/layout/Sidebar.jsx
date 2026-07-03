@@ -22,7 +22,6 @@ import {
   MergeType as MergeTypeIcon,
   BarChart as ReportsIcon,
 } from '@mui/icons-material';
-import BookIcon from '@mui/icons-material/Book';
 import LayersIcon from '@mui/icons-material/Layers';
 import InventoryIcon from '@mui/icons-material/Inventory';
 import StorageIcon from '@mui/icons-material/Storage';
@@ -85,10 +84,10 @@ const END_USER_NAV = [
 const ITSM_NAV = [
   { label: 'Dashboard', icon: DashboardIcon, path: '/itsm/overview', featureKey: 'ITSM_DASHBOARD' },
   { label: 'My tickets', icon: TicketIcon, path: '/itsm/Mytickets', featureKey: 'ITSM_TICKETS' },
-  { label: 'Support Audit', icon: BookIcon, path: '/itsm/audit', featureKey: 'ITSM_FEEDBACK' },
   { label: 'Feedback', icon: FeedbackIcon, path: '/itsm/dashboard', featureKey: 'ITSM_FEEDBACK' },
   { label: 'All tickets', icon: TicketIcon, path: '/itsm/tickets', featureKey: 'ITSM_TICKETS' },
   { label: 'Assign Tickets', icon: ApprovalIcon, path: '/itsm/assign', featureKey: 'ITSM_ASSIGN' },
+  { label: 'Resource Availability', icon: EventBusyIcon, path: '/itsm/resource-availability', featureKey: 'ITSM_RESOURCE_AVAILABILITY' },
   { label: 'Monitor Tickets', icon: AssessmentIcon, path: '/itsm/monitor', featureKey: 'ITSM_MONITOR' },
   { label: 'Service catalog', icon: CatalogIcon, path: '/itsm/manage/service-catalog', featureKey: 'ITSM_CATALOG' },
   { label: 'Create request', icon: CreateIcon, path: '/itsm/service-catalog', featureKey: 'ITSM_CATALOG' },
