@@ -13,5 +13,9 @@ public interface TicketAssignmentRepository extends JpaRepository<TicketAssignme
     List<TicketAssignment> findBySupportPersonId(Long supportPersonId);
     List<TicketAssignment> findByStatus(String status);
     List<TicketAssignment> findBySupportPersonIdAndStatusNot(Long supportPersonId, String status);
+    Optional<TicketAssignment> findByTicketIdAndTicketType(Long ticketId, String ticketType);
+    List<TicketAssignment> findBySupportPersonIdAndStatusNotAndTicketType(
+            Long supportPersonId, String status, String ticketType);
+     
 }
 

@@ -1,6 +1,15 @@
 // FILE: auth-service/src/main/java/com/serviceeverz/authservice/service/AuthServiceImpl.java
 package com.serviceeverz.authservice.service;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
 import com.serviceeverz.authservice.client.EmailClient;
 import com.serviceeverz.authservice.client.RmoServiceClient;
 import com.serviceeverz.authservice.client.RoleServiceClient;
@@ -16,14 +25,6 @@ import com.serviceeverz.authservice.repository.OtpRepository;
 import com.serviceeverz.authservice.repository.SupportLoginRepository;
 import com.serviceeverz.authservice.util.JwtUtil;
 import com.serviceeverz.authservice.util.PasswordExpiryUtil;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 public class AuthServiceImpl {
