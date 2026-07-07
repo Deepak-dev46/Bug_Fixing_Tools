@@ -4,46 +4,41 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 /**
- * Stores CSAT feedback submitted by users after ticket resolution.
- * Anonymous records must NOT contain ticketId / requesterName / requesterUserId.
+ * Stores CSAT feedback submitted by users after ticket closure.
+ *
+ * Updated: added answersJson column to store dynamic template question answers.
  */
 @Entity
 @Table(name = "csat_survey",
-       uniqueConstraints = @UniqueConstraint(columnNames = "ticket_id"))   // prevent duplicates
+       uniqueConstraints = @UniqueConstraint(columnNames = "ticket_id"))
 public class CsatSurvey {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long surveyId;
 
-    /** Null when anonymous = true (PII protection) */
     @Column(name = "ticket_id")
     private Long ticketId;
 
-    /** Null when anonymous = true */
     @Column(name = "ticket_number")
     private String ticketNumber;
 
-    /** Null when anonymous = true */
     @Column(name = "requester_name")
     private String requesterName;
 
-    /** Null when anonymous = true */
     @Column(name = "requester_user_id")
     private Long requesterUserId;
 
-    /** Always stored — needed for agent-wise report */
     @Column(name = "resolved_by_id")
     private Long resolvedById;
 
     @Column(name = "resolved_by_name")
     private String resolvedByName;
 
-    /** Always stored — needed for category-wise report */
     @Column(name = "category_name")
     private String categoryName;
 
-    /** 1–5 CSAT score */
+    /** 1–5 overall CSAT score — primary metric */
     @Column(name = "rating")
     private Integer rating;
 
@@ -56,9 +51,16 @@ public class CsatSurvey {
     @Column(name = "submitted_at", nullable = false, updatable = false)
     private LocalDateTime submittedAt;
 
-    /** Tracks whether a survey email has already been sent for duplicate prevention */
     @Column(name = "survey_sent", nullable = false)
     private Boolean surveySent = false;
+
+    /**
+     * NEW: JSON map of dynamic template question answers.
+     * Format: { "questionId": "answer value", ... }
+     * Null if submitted before template feature was added.
+     */
+    @Column(name = "answers_json", columnDefinition = "TEXT")
+    private String answersJson;
 
     @PrePersist
     public void onCreate() {
@@ -105,4 +107,7 @@ public class CsatSurvey {
 
     public Boolean getSurveySent() { return surveySent; }
     public void setSurveySent(Boolean surveySent) { this.surveySent = surveySent; }
+
+    public String getAnswersJson() { return answersJson; }
+    public void setAnswersJson(String answersJson) { this.answersJson = answersJson; }
 }

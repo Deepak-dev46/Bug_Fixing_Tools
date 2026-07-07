@@ -1,6 +1,7 @@
 package com.relevantz.ticketservice.service;
 
 import com.relevantz.ticketservice.dto.CsatDtos.*;
+import com.relevantz.ticketservice.dto.FeedbackTemplateDtos.FeedbackTemplateResponse;
 import com.relevantz.ticketservice.model.CsatSurvey;
 import com.relevantz.ticketservice.model.Ticket;
 import com.relevantz.ticketservice.repository.CsatSurveyRepository;
@@ -8,6 +9,7 @@ import com.relevantz.ticketservice.repository.TicketRepository;
 import com.relevantz.ticketservice.exception.ResourceNotFoundException;
 import com.relevantz.ticketservice.exception.BadRequestException;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import jakarta.mail.internet.MimeMessage;
@@ -22,14 +24,14 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Sub-module 02 — CSAT / Feedback Service
+ * Sub-module 02 — CSAT / Feedback Service (Updated)
  *
- * Responsibilities:
- *  - Trigger survey email when ticket moves to RESOLVED or CLOSED.
- *  - Prevent duplicate surveys (idempotent — safe to call on reopen/reclose).
- *  - Decode token from survey link and return pre-filled form data.
- *  - Save feedback with anonymous-data stripping.
- *  - Provide ISTM Manager dashboard data.
+ * Key changes from original:
+ *  - triggerSurveyIfNeeded now resolves the best-matching FeedbackTemplate
+ *    for the ticket's service type / category / subcategory combination.
+ *  - The templateId is embedded in the survey token so the frontend can
+ *    load the correct dynamic question set from /api/feedback-templates/resolve.
+ *  - No predefined fixed questions — everything is driven by templates.
  */
 @Service
 @Transactional
@@ -37,7 +39,9 @@ public class CsatService {
 
     private final CsatSurveyRepository csatRepository;
     private final TicketRepository ticketRepository;
+    private final FeedbackTemplateService templateService;
     private final JavaMailSender mailSender;
+    private final ObjectMapper objectMapper;
 
     @Value("${spring.mail.username:servicedesk@company.com}")
     private String fromAddress;
@@ -47,20 +51,25 @@ public class CsatService {
 
     public CsatService(CsatSurveyRepository csatRepository,
                        TicketRepository ticketRepository,
-                       JavaMailSender mailSender) {
-        this.csatRepository  = csatRepository;
+                       FeedbackTemplateService templateService,
+                       JavaMailSender mailSender,
+                       ObjectMapper objectMapper) {
+        this.csatRepository   = csatRepository;
         this.ticketRepository = ticketRepository;
+        this.templateService  = templateService;
         this.mailSender       = mailSender;
+        this.objectMapper     = objectMapper;
     }
 
-    // ── Trigger Survey on Ticket Resolved / Closed ────────────────────────────
+    // ── Trigger Survey on Ticket Closed ──────────────────────────────────────
 
     /**
-     * Called by TicketService when ticket status changes to RESOLVED or CLOSED.
+     * Called by TicketService when ticket status changes to CLOSED.
+     * (Changed from RESOLVED/CLOSED — feedback is sent only on CLOSED per requirement.)
      * Idempotent — will NOT send a second email if one was already sent.
      *
-     * @param ticketId        resolved/closed ticket
-     * @param requesterEmail  email address to send the survey to
+     * Resolves the best-matching feedback template for the ticket's service catalog
+     * combination and embeds the templateId in the survey link token.
      */
     public void triggerSurveyIfNeeded(Long ticketId, String requesterEmail) {
 
@@ -74,7 +83,20 @@ public class CsatService {
             return;
         }
 
-        // Create or update the survey record (no rating yet — awaiting user response)
+        // ── Resolve best-matching template ────────────────────────────────────
+        Optional<FeedbackTemplateResponse> templateOpt = templateService.findBestMatchTemplate(
+                ticket.getTypeId(),
+                ticket.getCategoryId(),
+                ticket.getSubCategoryId());
+
+        if (templateOpt.isEmpty()) {
+            System.out.println("[CsatService] No active feedback template found for ticket "
+                    + ticketId + " — survey not sent.");
+            return;
+        }
+        FeedbackTemplateResponse template = templateOpt.get();
+
+        // Create or update the survey placeholder record
         CsatSurvey survey = existing.orElse(new CsatSurvey());
         survey.setTicketId(ticketId);
         survey.setTicketNumber(ticket.getTicketNumber());
@@ -86,24 +108,24 @@ public class CsatService {
         survey.setSurveySent(true);
         csatRepository.save(survey);
 
-        // Build token for survey link
-        String token = buildSurveyToken(ticket, requesterEmail);
+        // Build token with templateId included
+        String token = buildSurveyToken(ticket, requesterEmail, template.getTemplateId());
         String surveyLink = frontendUrl + "/feedback?token=" + token;
 
         sendSurveyEmail(requesterEmail, ticket.getTicketNumber(), surveyLink,
-                ticket.getRequesterName());
+                ticket.getRequesterName(), template.getTemplateName());
     }
 
     // ── Decode Token → Pre-filled Form Data ──────────────────────────────────
 
     /**
      * Decodes the Base64 survey token sent in the email link.
-     * Returns pre-mapped form data so the frontend can auto-fill fields.
+     * Returns pre-mapped ticket information AND the templateId so the frontend
+     * can fetch the correct question set.
      */
     public SurveyTokenPayload decodeSurveyToken(String token) {
         try {
             String json = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
-            // Simple manual parsing — keeps the service free of extra JSON lib deps
             SurveyTokenPayload payload = new SurveyTokenPayload();
             payload.setTicketId(extractLong(json, "ticketId"));
             payload.setTicketNumber(extractString(json, "ticketNumber"));
@@ -113,6 +135,10 @@ public class CsatService {
             payload.setResolvedByName(extractString(json, "resolvedByName"));
             payload.setCategoryName(extractString(json, "categoryName"));
             payload.setRequesterEmail(extractString(json, "requesterEmail"));
+            payload.setTemplateId(extractLong(json, "templateId"));       // NEW
+            payload.setServiceTypeId(extractLong(json, "serviceTypeId")); // NEW
+            payload.setCategoryId(extractLong(json, "categoryId"));       // NEW
+            payload.setSubcategoryId(extractLong(json, "subcategoryId")); // NEW
             return payload;
         } catch (Exception e) {
             throw new BadRequestException("Invalid or expired survey token.");
@@ -122,11 +148,11 @@ public class CsatService {
     // ── Submit Feedback ───────────────────────────────────────────────────────
 
     /**
-     * Saves submitted feedback. Applies anonymous-data stripping per spec.
+     * Saves submitted feedback.
+     * answers is a JSON string of { questionId → answer } map from the dynamic form.
      */
     public CsatSurveyResponse submitFeedback(SubmitFeedbackRequest req) {
 
-        // Duplicate submission check
         if (req.getTicketId() != null) {
             Optional<CsatSurvey> existing = csatRepository.findByTicketId(req.getTicketId());
             if (existing.isPresent() && existing.get().getRating() != null) {
@@ -135,17 +161,12 @@ public class CsatService {
         }
 
         CsatSurvey survey;
-
         if (req.getTicketId() != null) {
-            // Update the existing placeholder record
-            survey = csatRepository.findByTicketId(req.getTicketId())
-                     .orElse(new CsatSurvey());
+            survey = csatRepository.findByTicketId(req.getTicketId()).orElse(new CsatSurvey());
         } else {
-            // Anonymous with no ticket ref — create fresh
             survey = new CsatSurvey();
         }
 
-        // Always store
         survey.setResolvedById(req.getResolvedById());
         survey.setResolvedByName(req.getResolvedByName());
         survey.setCategoryName(req.getCategoryName());
@@ -153,15 +174,14 @@ public class CsatService {
         survey.setComments(req.getComments());
         survey.setAnonymous(req.getAnonymous());
         survey.setSurveySent(true);
-        survey.setTicketId(req.getTicketId());
+        survey.setAnswersJson(req.getAnswersJson()); // Store dynamic answers
 
         if (Boolean.TRUE.equals(req.getAnonymous())) {
-            // ── Anonymous: STRIP user-identifying fields ──────────────────────
+            survey.setTicketId(null);
             survey.setTicketNumber(null);
             survey.setRequesterName(null);
             survey.setRequesterUserId(null);
         } else {
-            // ── Non-anonymous: store all fields ──────────────────────────────
             survey.setTicketId(req.getTicketId());
             survey.setTicketNumber(req.getTicketNumber());
             survey.setRequesterName(req.getRequesterName());
@@ -171,9 +191,8 @@ public class CsatService {
         return CsatSurveyResponse.from(csatRepository.save(survey));
     }
 
-    // ── ISTM Manager Dashboard ────────────────────────────────────────────────
+    // ── ITSM Manager Dashboard ─────────────────────────────────────────────────
 
-    /** Full list of all submitted feedback — ISTM Manager only */
     public CsatDashboardSummary getDashboard(Long agentId, String category,
                                               LocalDateTime from, LocalDateTime to) {
         List<CsatSurvey> records;
@@ -200,7 +219,8 @@ public class CsatService {
     // ── Email Sender ──────────────────────────────────────────────────────────
 
     private void sendSurveyEmail(String to, String ticketNumber,
-                                  String surveyLink, String userName) {
+                                  String surveyLink, String userName,
+                                  String templateName) {
         try {
             MimeMessage msg = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(msg, true, "UTF-8");
@@ -210,13 +230,14 @@ public class CsatService {
 
             String body = "<html><body>"
                     + "<p>Hello " + escapeHtml(userName) + ",</p>"
-                    + "<p>Your ticket <b>" + ticketNumber + "</b> has been resolved successfully.</p>"
-                    + "<p>Please provide your feedback by clicking below:</p>"
+                    + "<p>Your ticket <b>" + ticketNumber + "</b> has been closed.</p>"
+                    + "<p>We would love to hear about your experience. Please take a moment to complete our feedback survey:</p>"
                     + "<p><a href='" + surveyLink + "' style='"
                     +    "background:#1976d2;color:#fff;padding:10px 20px;"
                     +    "text-decoration:none;border-radius:4px;display:inline-block'>"
                     +    "Provide Feedback"
                     + "</a></p>"
+                    + "<p><small>Survey: " + escapeHtml(templateName) + "</small></p>"
                     + "<p>Thank you,<br/>Service Desk Team</p>"
                     + "</body></html>";
 
@@ -230,16 +251,20 @@ public class CsatService {
 
     // ── Token helpers ─────────────────────────────────────────────────────────
 
-    private String buildSurveyToken(Ticket ticket, String requesterEmail) {
+    private String buildSurveyToken(Ticket ticket, String requesterEmail, Long templateId) {
         String json = "{"
             + "\"ticketId\":" + ticket.getTicketId() + ","
             + "\"ticketNumber\":\"" + ticket.getTicketNumber() + "\","
-            + "\"requesterName\":\"" + ticket.getRequesterName() + "\","
+            + "\"requesterName\":\"" + safe(ticket.getRequesterName()) + "\","
             + "\"requesterUserId\":" + ticket.getUserId() + ","
             + "\"resolvedById\":" + ticket.getAssigneeId() + ","
             + "\"resolvedByName\":\"" + safe(ticket.getAssigneeName()) + "\","
             + "\"categoryName\":\"" + safe(ticket.getCategoryName()) + "\","
-            + "\"requesterEmail\":\"" + requesterEmail + "\""
+            + "\"requesterEmail\":\"" + requesterEmail + "\","
+            + "\"templateId\":" + templateId + ","
+            + "\"serviceTypeId\":" + (ticket.getTypeId() != null ? ticket.getTypeId() : "null") + ","
+            + "\"categoryId\":" + (ticket.getCategoryId() != null ? ticket.getCategoryId() : "null") + ","
+            + "\"subcategoryId\":" + (ticket.getSubCategoryId() != null ? ticket.getSubCategoryId() : "null")
             + "}";
         return Base64.getUrlEncoder().withoutPadding()
                      .encodeToString(json.getBytes(StandardCharsets.UTF_8));
@@ -252,7 +277,6 @@ public class CsatService {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
-    // Minimal JSON field extractors (avoids adding Jackson dependency for a token)
     private String extractString(String json, String key) {
         String search = "\"" + key + "\":\"";
         int start = json.indexOf(search);
@@ -270,7 +294,9 @@ public class CsatService {
         int end = json.indexOf(",", start);
         if (end == -1) end = json.indexOf("}", start);
         if (end == -1) return null;
-        try { return Long.parseLong(json.substring(start, end).trim()); }
+        String val = json.substring(start, end).trim();
+        if (val.equals("null")) return null;
+        try { return Long.parseLong(val); }
         catch (NumberFormatException e) { return null; }
     }
 }

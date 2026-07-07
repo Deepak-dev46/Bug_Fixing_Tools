@@ -46,6 +46,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 import SupportCreateTicketModal from '../../pages/support/SupportCreateTicketModal';
 import { userAxios } from '../../api/axiosInstance';
+import SettingsIcon from '@mui/icons-material/Settings';
 
 export const SIDEBAR_WIDTH = 260;
 export const COLLAPSED_W = 72;
@@ -101,6 +102,7 @@ const ITSM_NAV = [
   { label: 'Retention policies', icon: LocalPoliceIcon, path: '/itsm/retention', featureKey: 'ITSM_RETENTION' },
   { label: 'Change management', icon: PublishedWithChangesIcon, path: '/itsm/changemanagement', featureKey: 'ITSM_CHANGE' },
   { label: 'Reports', icon: ReportsIcon, path: '/itsm/reports', featureKey: 'ITSM_REPORTS' },
+  { label: 'Feedback Templates', icon: SettingsIcon, path: '/itsm/feedback-templates', featureKey: 'ITSM_FEEDBACK' },
 ];
 
 const SUPPORT_NAV = [
