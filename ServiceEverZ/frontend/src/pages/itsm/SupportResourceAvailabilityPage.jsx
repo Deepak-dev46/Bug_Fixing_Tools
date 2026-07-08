@@ -22,7 +22,7 @@ import {
   getSupportResources,
   markResourceOnLeave,
   markResourceAvailable,
-} from '../../api/supportResourceApi';
+} from '../../api/SupportResourceApi';
 
 const BRAND = '#27235C';
 const ACCENT = '#97247E';

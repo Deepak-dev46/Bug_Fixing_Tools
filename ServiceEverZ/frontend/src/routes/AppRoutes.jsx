@@ -88,6 +88,7 @@ import CreateTicketWrapper from '../pages/enduser/CreateTicketWrapper';
 import TicketMonitorPage from '../pages/itsm/TicketMonitorPage';
 import ITSMManagerDashboardPage from '../pages/itsm/ITSMManagerDashboardPage';
 import FeatureControlPage from '../pages/admin/FeatureControlPage';
+import FeedbackTemplateManager from '../pages/itsm/FeedbackTemplateManager';
  
  
  
@@ -220,6 +221,7 @@ const AppRoutes = () => (
   <Route path="assign-incidents"                 element={<ManualAssignPage defaultTab="incidents" />} />
   <Route path="monitor"                          element={<TicketMonitorPage />} />
   <Route path="sla"                              element={<SlaManagementPage />} />
+  <Route path="feedback-templates" element={<FeedbackTemplateManager />} />
   <Route path="asset-approval"                   element={<Suspense fallback={<PageFallback />}><ITSMManagerAssetPage /></Suspense>} />
   <Route path="retention"                        element={<Suspense fallback={<PageFallback />}><RetentionPolicyPage /></Suspense>} />
   <Route path="changemanagement"                 element={<Suspense fallback={<PageFallback />}><ITSMManagerChangePage /></Suspense>} />

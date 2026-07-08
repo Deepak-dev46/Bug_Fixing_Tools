@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import InternalNotesPanel from '../../components/collaboration/InternalNotesPanel';
 import {
   Box, Paper, Typography, Stack, Tab, Tabs, Divider,
@@ -49,6 +50,9 @@ import {
   reopenTicket,
   pauseTicket,
   resumeTicket,
+  editComment,
+  toggleCommentReaction,
+  getTicketCommentsForUser,
 } from '../../api/ticketApi';
 import TicketStatusChip from '../../components/common/TicketStatusChip';
 import { updateAllowUserReply } from '../../api/ticketApi';
@@ -130,15 +134,199 @@ function SidebarMetaRow({ icon, label, value, valueColor }) {
   );
 }
 
-function CommentBubble({ comment, isOwnMessage }) {
+const REACTION_OPTIONS = [
+  { key: 'LIKE',         emoji: '👍', label: 'Like' },
+  { key: 'ACKNOWLEDGED', emoji: '✅', label: 'Acknowledged' },
+  { key: 'THANKS',       emoji: '🙏', label: 'Thanks' },
+];
+
+// ── EmojiPickerPortal ──────────────────────────────────────────────────────────
+// Renders the emoji picker pill into document.body via a React Portal so it
+// is never clipped or obscured by any ancestor overflow/stacking context.
+// Uses position:fixed so scrollY/scrollX are irrelevant — viewport coords only.
+
+function EmojiPickerPortal({ anchorRef, commentId, myReactions = [], onToggle, isOwnMessage, visible, onPickerMouseEnter, onPickerMouseLeave }) {
+  const activeKey = myReactions?.[0] ?? null;
+  const [style, setStyle] = React.useState(null);
+
+  React.useLayoutEffect(() => {
+    if (!visible || !anchorRef.current) { setStyle(null); return; }
+
+    const rect = anchorRef.current.getBoundingClientRect();
+    const PILL_H = 44;
+    const GAP    = 6;
+
+    // Prefer above the bubble; drop below only when there is no room
+    const placeAbove = rect.top >= PILL_H + GAP;
+    const top  = placeAbove ? rect.top - PILL_H - GAP : rect.bottom + GAP;
+
+    // Align pill to the right edge of own-messages, left edge of others
+    const posStyle = isOwnMessage
+      ? { right: window.innerWidth - rect.right }   // right-anchor
+      : { left: rect.left };                         // left-anchor
+
+    setStyle({ top, ...posStyle, placeAbove });
+  }, [visible, anchorRef, isOwnMessage]);
+
+  if (!visible || !style) return null;
+
+  const slideDir = style.placeAbove ? '8px' : '-8px';
+
+  return createPortal(
+    <Box
+      onMouseEnter={onPickerMouseEnter}
+      onMouseLeave={onPickerMouseLeave}
+      sx={{
+        position: 'fixed',
+        top:   style.top,
+        left:  style.left  !== undefined ? style.left  : 'unset',
+        right: style.right !== undefined ? style.right : 'unset',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '2px',
+        px: '8px',
+        py: '4px',
+        borderRadius: '20px',
+        backgroundColor: '#FFFFFF',
+        boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+        border: '1px solid #E5E7EB',
+        zIndex: 9999,
+        pointerEvents: 'auto',
+        animation: 'pickerFade 0.15s ease forwards',
+        '@keyframes pickerFade': {
+          from: { opacity: 0, transform: `translateY(${slideDir})` },
+          to:   { opacity: 1, transform: 'translateY(0)' },
+        },
+      }}
+    >
+      {REACTION_OPTIONS.map(({ key, emoji, label }) => {
+        const isActive = activeKey === key;
+        return (
+          <Box
+            key={key}
+            title={label}
+            onClick={(e) => { e.stopPropagation(); onToggle(commentId, key); onPickerMouseLeave?.(); }}
+            sx={{
+              fontSize: '1.4rem',
+              lineHeight: 1,
+              px: '5px',
+              py: '3px',
+              borderRadius: '50%',
+              cursor: 'pointer',
+              userSelect: 'none',
+              transition: 'transform 0.12s ease, background 0.12s ease',
+              backgroundColor: isActive ? '#EEF0FB' : 'transparent',
+              outline: isActive ? '2px solid #27235C' : 'none',
+              outlineOffset: '1px',
+              '&:hover': { transform: 'scale(1.4)', backgroundColor: '#F3F4F6' },
+            }}
+          >
+            {emoji}
+          </Box>
+        );
+      })}
+    </Box>,
+    document.body
+  );
+}
+
+// ── ReactionBadges ─────────────────────────────────────────────────────────────
+// Always-visible reaction count badges rendered in normal flow below the bubble.
+function ReactionBadges({ commentId, reactionCounts = {}, myReactions = [], onToggle, isOwnMessage }) {
+  const activeKey    = myReactions?.[0] ?? null;
+  const hasReactions = REACTION_OPTIONS.some(({ key }) => (reactionCounts[key] ?? 0) > 0);
+  if (!hasReactions) return null;
+
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        gap: 0.5,
+        flexWrap: 'wrap',
+        mt: 0.75,
+        justifyContent: isOwnMessage ? 'flex-end' : 'flex-start',
+      }}
+    >
+      {REACTION_OPTIONS.map(({ key, emoji }) => {
+        const count    = reactionCounts[key] ?? 0;
+        if (count === 0) return null;
+        const isActive = activeKey === key;
+        return (
+          <Box
+            key={key}
+            onClick={() => onToggle(commentId, key)}
+            title={`${count} reaction${count !== 1 ? 's' : ''}`}
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.4,
+              px: 0.8,
+              py: 0.2,
+              borderRadius: '10px',
+              fontSize: '0.85rem',
+              cursor: 'pointer',
+              userSelect: 'none',
+              border: `1.5px solid ${isActive ? '#27235C' : '#E5E7EB'}`,
+              backgroundColor: isActive ? '#EEF0FB' : '#F9FAFB',
+              transition: 'all 0.15s ease',
+              '&:hover': { borderColor: '#27235C', backgroundColor: '#EEF0FB' },
+            }}
+          >
+            <span>{emoji}</span>
+            <Typography component="span" sx={{ fontSize: '0.75rem', fontWeight: 600, color: isActive ? '#27235C' : '#6B7280', lineHeight: 1 }}>
+              {count}
+            </Typography>
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
+
+function CommentBubble({ comment, isOwnMessage, userId, onEdit, onToggleReaction }) {
+  const [editMode, setEditMode]         = React.useState(false);
+  const [editText, setEditText]         = React.useState(comment.comment);
+  const [saving,   setSaving]           = React.useState(false);
+  const [isHovered, setIsHovered]       = useState(false);
+  const bubbleRef                       = useRef(null); // anchor for portal picker
+  const leaveTimerRef                   = useRef(null); // debounce leave so picker stays open
+
+  const handleMouseEnter = () => {
+    clearTimeout(leaveTimerRef.current);
+    setIsHovered(true);
+  };
+  const handleMouseLeave = () => {
+    // 200 ms grace period — lets the user move mouse from bubble to the picker pill
+    leaveTimerRef.current = setTimeout(() => setIsHovered(false), 200);
+  };
+  // Clean up on unmount
+  React.useEffect(() => () => clearTimeout(leaveTimerRef.current), []);
+
+  // 15-min edit window check (client-side guard; server also enforces)
+  const canEdit = isOwnMessage && (() => {
+    const created = new Date(comment.createdAt);
+    return Date.now() - created.getTime() < 15 * 60 * 1000;
+  })();
+
+  const handleSave = async () => {
+    if (!editText.trim()) return;
+    setSaving(true);
+    try {
+      await onEdit(comment.id, editText.trim());
+      setEditMode(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <Stack
       direction="row"
       spacing={1.5}
       sx={{
-        width: "100%",
+        width: '100%',
         mb: 2.5,
-        justifyContent: isOwnMessage ? "flex-end" : "flex-start"
+        justifyContent: isOwnMessage ? 'flex-end' : 'flex-start',
       }}
     >
       {!isOwnMessage && (
@@ -147,74 +335,159 @@ function CommentBubble({ comment, isOwnMessage }) {
             width: 34,
             height: 34,
             flexShrink: 0,
-            background: "linear-gradient(135deg, #97247E 0%, #C45AA8 100%)",
-            fontSize: "0.78rem",
-            fontWeight: 700
+            background: 'linear-gradient(135deg, #97247E 0%, #C45AA8 100%)',
+            fontSize: '0.78rem',
+            fontWeight: 700,
           }}
         >
-          {comment.authorName?.[0]?.toUpperCase() ?? "U"}
+          {comment.authorName?.[0]?.toUpperCase() ?? 'U'}
         </Avatar>
       )}
- 
-      <Box sx={{ maxWidth: "75%", minWidth: 120 }}>
+
+      {/* Entire message column is the hover zone */}
+      <Box
+        sx={{ maxWidth: '75%', minWidth: 120 }}
+        onMouseEnter={handleMouseEnter}
+        onMouseLeave={handleMouseLeave}
+      >
+        {/* Author + timestamp */}
         <Box sx={{ mb: 0.8 }}>
           <Typography
             sx={{
-              fontSize: "0.8rem",
+              fontSize: '0.8rem',
               fontWeight: 700,
-              color: "#1F2937",
-              textAlign: isOwnMessage ? "right" : "left"
+              color: '#1F2937',
+              textAlign: isOwnMessage ? 'right' : 'left',
             }}
           >
             {comment.authorName}
           </Typography>
- 
           <Typography
             sx={{
-              fontSize: "0.72rem",
-              color: "#9CA3AF",
+              fontSize: '0.72rem',
+              color: '#9CA3AF',
               mt: 0.2,
-              textAlign: isOwnMessage ? "right" : "left"
+              textAlign: isOwnMessage ? 'right' : 'left',
             }}
           >
             {fmtDate(comment.createdAt)}
+            {comment.edited && (
+              <Box
+                component="span"
+                sx={{ ml: 0.8, color: '#B0B7C3', fontStyle: 'italic' }}
+              >
+                (edited {fmtDate(comment.editedAt)})
+              </Box>
+            )}
           </Typography>
         </Box>
- 
-        <Box
-          sx={{
-            p: 1.8,
-            borderRadius: isOwnMessage ? "12px 4px 12px 12px" : "4px 12px 12px 12px",
-            backgroundColor: isOwnMessage ? "#EEF0FB" : "#FFFFFF",
-            border: `1px solid ${isOwnMessage ? "#C7C9E8" : "#E5E7EB"}`,
-            boxShadow: "0 1px 4px rgba(0,0,0,0.05)"
-          }}
-        >
-          <Typography
+
+        {/* Bubble (ref used as anchor for portal picker) */}
+        <Box ref={bubbleRef} sx={{ position: 'relative' }}>
+          {/* Comment body / edit mode */}
+          <Box
             sx={{
-              fontSize: "0.85rem",
-              whiteSpace: "pre-wrap",
-              lineHeight: 1.6,
-              color: "#374151"
+              p: 1.8,
+              borderRadius: isOwnMessage ? '12px 4px 12px 12px' : '4px 12px 12px 12px',
+              backgroundColor: isOwnMessage ? '#EEF0FB' : '#FFFFFF',
+              border: `1px solid ${isOwnMessage ? '#C7C9E8' : '#E5E7EB'}`,
+              boxShadow: isHovered ? '0 2px 8px rgba(0,0,0,0.10)' : '0 1px 4px rgba(0,0,0,0.05)',
+              transition: 'box-shadow 0.15s ease',
             }}
           >
-            {comment.comment}
-          </Typography>
+            {editMode ? (
+              <Stack spacing={1}>
+                <TextField
+                  multiline
+                  minRows={2}
+                  maxRows={6}
+                  value={editText}
+                  onChange={(e) => setEditText(e.target.value)}
+                  size="small"
+                  fullWidth
+                  autoFocus
+                  sx={{ '& .MuiOutlinedInput-root': { fontSize: '0.85rem', borderRadius: '8px' } }}
+                />
+                <Stack direction="row" spacing={1} justifyContent="flex-end">
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    onClick={() => { setEditMode(false); setEditText(comment.comment); }}
+                    sx={{ fontSize: '0.75rem', borderRadius: '6px' }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="contained"
+                    onClick={handleSave}
+                    disabled={saving || !editText.trim()}
+                    sx={{ fontSize: '0.75rem', borderRadius: '6px', backgroundColor: '#27235C', '&:hover': { backgroundColor: '#1B193F' } }}
+                  >
+                    {saving ? 'Saving…' : 'Save'}
+                  </Button>
+                </Stack>
+              </Stack>
+            ) : (
+              <Box>
+                <Typography sx={{ fontSize: '0.85rem', whiteSpace: 'pre-wrap', lineHeight: 1.6, color: '#374151' }}>
+                  {comment.comment}
+                </Typography>
+                {/* Edit link — only own comments within 15 min */}
+                {canEdit && !editMode && (
+                  <Box
+                    onClick={() => setEditMode(true)}
+                    sx={{
+                      mt: 0.5,
+                      fontSize: '0.72rem',
+                      color: '#9CA3AF',
+                      cursor: 'pointer',
+                      textAlign: 'right',
+                      '&:hover': { color: '#27235C', textDecoration: 'underline' },
+                    }}
+                  >
+                    Edit
+                  </Box>
+                )}
+              </Box>
+            )}
+          </Box>
+
+          {/* Portal picker — floats above/below the bubble, never overlaps text */}
+          <EmojiPickerPortal
+            anchorRef={bubbleRef}
+            commentId={comment.id}
+            myReactions={comment.myReactions}
+            onToggle={onToggleReaction}
+            isOwnMessage={isOwnMessage}
+            visible={isHovered}
+            onPickerMouseEnter={handleMouseEnter}
+            onPickerMouseLeave={handleMouseLeave}
+          />
         </Box>
+
+        {/* Reaction badges — always visible in normal flow below the bubble */}
+        <ReactionBadges
+          commentId={comment.id}
+          reactionCounts={comment.reactionCounts}
+          myReactions={comment.myReactions}
+          onToggle={onToggleReaction}
+          isOwnMessage={isOwnMessage}
+        />
       </Box>
- 
+
       {isOwnMessage && (
         <Avatar
           sx={{
             width: 34,
             height: 34,
             flexShrink: 0,
-            background: "linear-gradient(135deg, #27235C 0%, #524F7D 100%)",
-            fontSize: "0.78rem",
-            fontWeight: 700
+            background: 'linear-gradient(135deg, #27235C 0%, #524F7D 100%)',
+            fontSize: '0.78rem',
+            fontWeight: 700,
           }}
         >
-          {comment.authorName?.[0]?.toUpperCase() ?? "M"}
+          {comment.authorName?.[0]?.toUpperCase() ?? 'M'}
         </Avatar>
       )}
     </Stack>
@@ -967,8 +1240,74 @@ function exportTicketCSV(ticket, comments, history) {
 
 /* ─── Tabs Content ───────────────────────────────────────────── */
  const MAX_CHARS = 100;
+
+// ── Context-aware quick reply suggestions (Support Agent) ─────────────────────
+// Returns 3-5 most relevant replies based on ticket status and last comment role.
+function getSupportQuickReplies(ticketStatus, lastComment) {
+  const lastRole = lastComment?.authRole || null;
+  const lastText = (lastComment?.comment || '').toLowerCase();
+
+  // Closure stage
+  if (ticketStatus === 'CLOSED') {
+    return [
+      { label: 'Ticket closed',               text: 'Ticket closed.' },
+      { label: 'Resolved and closed',         text: 'The ticket has been resolved and closed.' },
+      { label: 'Thank you',                   text: 'Thank you.' },
+    ];
+  }
+
+  // Resolution stage — ticket is resolved or support just sent a resolution
+  if (
+    ticketStatus === 'RESOLVED' ||
+    (lastRole === 'SUPPORT_PERSONNEL' &&
+      (lastText.includes('resolved') || lastText.includes('completed') || lastText.includes('access has been granted')))
+  ) {
+    return [
+      { label: 'Closing ticket',              text: 'Closing the ticket as the issue is resolved.' },
+      { label: 'Ticket closed',               text: 'Ticket closed.' },
+      { label: 'Resolved and closed',         text: 'The ticket has been resolved and closed.' },
+      { label: 'Thank you',                   text: 'Thank you.' },
+    ];
+  }
+
+  // Work in progress — IN_PROGRESS or ON_HOLD
+  if (ticketStatus === 'IN_PROGRESS' || ticketStatus === 'ON_HOLD') {
+    return [
+      { label: 'Issue identified, fixing',    text: 'Issue identified. Working on a fix.' },
+      { label: 'Fix being applied',           text: 'A fix is being applied.' },
+      { label: 'Will update shortly',         text: 'We will update you shortly.' },
+      { label: 'Issue resolved — verify',     text: 'The issue has been resolved. Please verify.' },
+      { label: 'Change completed',            text: 'The requested change has been completed.' },
+    ];
+  }
+
+  // User replied with a complaint — still facing issue
+  if (
+    lastRole !== 'SUPPORT_PERSONNEL' &&
+    (lastText.includes('still') || lastText.includes('not fixed') || lastText.includes('reopen'))
+  ) {
+    return [
+      { label: 'Investigating again',         text: 'The issue is under investigation.' },
+      { label: 'Issue identified, fixing',    text: 'Issue identified. Working on a fix.' },
+      { label: 'Will update shortly',         text: 'We will update you shortly.' },
+      { label: 'Could you confirm the issue', text: 'Could you please confirm the issue?' },
+      { label: 'Provide screenshot',          text: 'Please provide a screenshot.' },
+    ];
+  }
+
+  // OPEN / ASSIGNED / REOPENED — initial acknowledgement / investigation
+  return [
+    { label: 'Checking the issue',            text: 'Checking the issue.' },
+    { label: 'Investigating',                 text: 'Investigating the issue.' },
+    { label: 'Reviewing details',             text: 'Reviewing the details.' },
+    { label: 'Confirm the issue?',            text: 'Could you please confirm the issue?' },
+    { label: 'Share error message',           text: 'Please share the error message.' },
+  ];
+}
+
 function ConversationsTab({
   comments,
+  setComments,
   ticket,
   commentText,
   setCommentText,
@@ -976,11 +1315,25 @@ function ConversationsTab({
   submitting,
   commentsEndRef,
   allowUserReply,
-  onToggleUserReply
+  onToggleUserReply,
+  user,
 }) {
   const canComment = COMMENT_ALLOWED.includes(ticket?.status);
   const charCount = commentText.length;
   const isEmpty = commentText.trim().length === 0;
+
+  // Derive context-aware quick replies for support agent
+  const lastComment = comments.length > 0 ? comments[comments.length - 1] : null;
+  const quickReplies = getSupportQuickReplies(ticket?.status, lastComment);
+
+  // Quick reply: insert template text into the text box
+  const handleQuickReply = (templateText) => {
+    if (templateText.length <= MAX_CHARS) {
+      setCommentText(templateText);
+    } else {
+      setCommentText(templateText.slice(0, MAX_CHARS));
+    }
+  };
  
   const getCounterColor = () => {
     if (charCount >= MAX_CHARS) return '#EF4444';
@@ -1003,6 +1356,82 @@ function ConversationsTab({
     if (isEmpty) return '#9CA3AF';
     if (charCount >= MAX_CHARS) return '#EF4444';
     return '#24A148';
+  };
+
+  // Edit comment handler (support personnel, own comments, within 15 min)
+  const handleEditComment = async (commentId, newBody) => {
+    try {
+      await editComment(commentId, { body: newBody, requesterId: user?.userId });
+      // Refresh to get updated editedAt / isEdited from server
+      const { data } = await getTicketCommentsForUser(ticket?.id, user?.userId);
+      setComments(data);
+      toast.success('Comment updated');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to edit comment');
+    }
+  };
+
+  // Toggle / replace reaction — one active reaction per user per message.
+  // If same emoji → remove it. If different emoji → remove old first, then add new.
+  const handleToggleReaction = async (commentId, emoji) => {
+    if (!user?.userId) return;
+
+    // Snapshot current state for rollback on error
+    const snapshot      = comments.find((c) => c.id === commentId);
+    const currentActive = snapshot?.myReactions?.[0] ?? null;
+    const isSame        = currentActive === emoji;
+
+    // Optimistic update
+    setComments((prev) =>
+      prev.map((c) => {
+        if (c.id !== commentId) return c;
+        const newMyReactions = isSame ? [] : [emoji];
+        const updatedCounts  = { ...(c.reactionCounts ?? {}) };
+        if (currentActive && !isSame) {
+          updatedCounts[currentActive] = Math.max(0, (updatedCounts[currentActive] ?? 1) - 1);
+        }
+        if (!isSame) {
+          updatedCounts[emoji] = (updatedCounts[emoji] ?? 0) + 1;
+        } else {
+          updatedCounts[emoji] = Math.max(0, (updatedCounts[emoji] ?? 1) - 1);
+        }
+        return { ...c, myReactions: newMyReactions, reactionCounts: updatedCounts };
+      })
+    );
+
+    try {
+      let finalData;
+
+      if (!isSame && currentActive) {
+        // Remove the existing reaction first, then add the new one
+        await toggleCommentReaction(commentId, { userId: user.userId, emoji: currentActive });
+        const { data } = await toggleCommentReaction(commentId, { userId: user.userId, emoji });
+        finalData = data;
+      } else {
+        // Simple toggle (add if none, remove if same)
+        const { data } = await toggleCommentReaction(commentId, { userId: user.userId, emoji });
+        finalData = data;
+      }
+
+      // Reconcile with authoritative server response
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === commentId
+            ? { ...c, reactionCounts: finalData.reactionCounts, myReactions: finalData.myReactions }
+            : c
+        )
+      );
+    } catch {
+      // Roll back optimistic update
+      setComments((prev) =>
+        prev.map((c) =>
+          c.id === commentId
+            ? { ...c, reactionCounts: snapshot?.reactionCounts, myReactions: snapshot?.myReactions }
+            : c
+        )
+      );
+      toast.error('Failed to update reaction');
+    }
   };
  
   return (
@@ -1030,9 +1459,12 @@ function ConversationsTab({
             const isSupport = c.authRole === 'SUPPORT_PERSONNEL';
             return (
               <CommentBubble
-key={c.id || i}
+                key={c.id || i}
                 comment={c}
                 isOwnMessage={isSupport}
+                userId={user?.userId}
+                onEdit={handleEditComment}
+                onToggleReaction={handleToggleReaction}
               />
             );
           })}
@@ -1093,6 +1525,32 @@ key={c.id || i}
                 },
               }}
             />
+          </Stack>
+
+          {/* ── Quick Reply Suggestions (context-aware, support agent) ── */}
+          <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mb: 1.5 }}>
+            <Typography sx={{ fontSize: '0.75rem', color: '#6B7280', flexShrink: 0 }}>Quick reply:</Typography>
+            {quickReplies.map((t) => (
+              <Box
+                key={t.label}
+                onClick={() => handleQuickReply(t.text)}
+                sx={{
+                  fontSize: '0.73rem',
+                  px: 1.2,
+                  py: 0.4,
+                  borderRadius: '8px',
+                  border: '1px solid #E5E7EB',
+                  backgroundColor: '#F9FAFB',
+                  color: '#374151',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                  '&:hover': { borderColor: '#27235C', color: '#27235C', backgroundColor: '#EEF0FB' },
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                {t.label}
+              </Box>
+            ))}
           </Stack>
  
           {/* Text Input */}
@@ -1457,7 +1915,7 @@ export default function SupportTicketDetailPage() {
     try {
       const [{ data: t }, { data: c }, { data: h }] = await Promise.all([
         getTicketById(id),
-        getTicketComments(id),
+        getTicketCommentsForUser(id, user?.userId),
         getTicketHistory(id),
       ]);
       setTicket(t);
@@ -1491,7 +1949,7 @@ export default function SupportTicketDetailPage() {
       await addComment(id, { body: trimmed, authorId: user?.userId, authorName: user?.fullName, authorRole: user?.roles?.[0] });
       setCommentText('');
       toast.success('Comment added');
-      const { data } = await getTicketComments(id);
+      const { data } = await getTicketCommentsForUser(id, user?.userId);
       setComments(data);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Failed to add comment');
@@ -1723,9 +2181,9 @@ export default function SupportTicketDetailPage() {
 
           {tab === 0 && (
             <ConversationsTab
-              comments={comments} ticket={ticket} commentText={commentText} setCommentText={setCommentText}
+              comments={comments} setComments={setComments} ticket={ticket} commentText={commentText} setCommentText={setCommentText}
               onAddComment={handleAddComment} submitting={submittingComment} commentsEndRef={commentsEndRef}
-              allowUserReply={allowUserReply}
+              allowUserReply={allowUserReply} user={user}
               onToggleUserReply={async () => {
                 try {
                   const newValue = !allowUserReply;
