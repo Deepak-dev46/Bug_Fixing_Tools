@@ -30,7 +30,6 @@ import com.relevantz.ticketservice.dto.TicketResponse;
 import com.relevantz.ticketservice.exception.ResourceNotFoundException;
 import com.relevantz.ticketservice.model.ApprovalLevel;
 import com.relevantz.ticketservice.model.ApprovalStatus;
-import com.relevantz.ticketservice.model.Priority;
 import com.relevantz.ticketservice.model.Ticket;
 import com.relevantz.ticketservice.model.TicketAttachments;
 import com.relevantz.ticketservice.model.TicketHistory;
@@ -42,6 +41,8 @@ import com.relevantz.ticketservice.repository.TicketAttachmentRepository;
 import com.relevantz.ticketservice.repository.TicketHistoryRepository;
 import com.relevantz.ticketservice.repository.TicketQueueRepository;
 import com.relevantz.ticketservice.repository.TicketRepository;
+import com.relevantz.ticketservice.rules.TicketDecisionFacts;
+import com.relevantz.ticketservice.rules.TicketDecisionService;
 import com.relevantz.ticketservice.service.OurTicketService;
 
 @Service
@@ -66,11 +67,13 @@ public class OurTicketServiceImpl implements OurTicketService {
 	private final UserServiceClient userServiceClient;
 	private final ServiceCatalogClient catalogClient;
     private final TicketAccessPeriodRepository accessPeriodRepo;
+	private final TicketDecisionService ticketDecisionService;
 
 	public OurTicketServiceImpl(TicketRepository ticketRepo, TicketQueueRepository queueRepo,
 			TicketHistoryRepository historyRepo, TicketAttachmentRepository attachmentRepo,
 			MasterDataClient masterClient, RmoClient rmoClient, ApprovalClient approvalClient, MailClient mailClient,
-			UserServiceClient userServiceClient, ServiceCatalogClient catalogClient,TicketAccessPeriodRepository accessPeriodRepo) {
+			UserServiceClient userServiceClient, ServiceCatalogClient catalogClient,TicketAccessPeriodRepository accessPeriodRepo,
+			TicketDecisionService ticketDecisionService) {
 		this.ticketRepo = ticketRepo;
 		this.queueRepo = queueRepo;
 		this.historyRepo = historyRepo;
@@ -82,6 +85,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 		this.userServiceClient = userServiceClient;
 		this.catalogClient = catalogClient;
 		this.accessPeriodRepo=accessPeriodRepo;
+		this.ticketDecisionService = ticketDecisionService;
 	}
 
 	/*
@@ -250,16 +254,13 @@ public class OurTicketServiceImpl implements OurTicketService {
 		t.setAssetId(req.getAssetId());
 		t.setMode(TicketMode.PORTAL);
 
-		// boolean isOthers = req.getItem() != null && req.getItem().trim().equalsIgnoreCase("others");
-		// t.setRequiresResourceApproval(isOthers);
-		String itemLabel = req.getItem() != null ? req.getItem().trim().toLowerCase() : "";
-		boolean isOthers = itemLabel.equals("others") || itemLabel.startsWith("others") || itemLabel.contains("other");
-		t.setRequiresResourceApproval(isOthers);
-		log.info("Ticket item='{}', requiresResourceApproval={}", req.getItem(), isOthers);
+		TicketDecisionFacts decision = ticketDecisionService.evaluate(t.getPriority(), req.getItem());
+		t.setRequiresResourceApproval(decision.isRequiresResourceApproval());
+		log.info("Ticket item='{}', requiresResourceApproval={}", req.getItem(), decision.isRequiresResourceApproval());
 
 		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 		t.setSlaStartTime(now);
-		t.setSlaDeadline(now.plusHours(slaHours(t.getPriority())));
+		t.setSlaDeadline(now.plusHours(decision.getSlaHours()));
 		t.setSlaBreached(false);
 		t.setAllowUserReply(false);
 
@@ -356,44 +357,47 @@ public class OurTicketServiceImpl implements OurTicketService {
 			}
 		}
 
-		TicketQueue l1 = new TicketQueue();
-		l1.setTicketId(ticket.getTicketId());
-		l1.setApprovalLevel(ApprovalLevel.L1);
-		l1.setStatus(ApprovalStatus.PENDING);
-		l1.setApproverName(l1Name);
-		if (l1Id != null) {
-			l1.setApproverId(l1Id);
-		}
-		queueRepo.save(l1);
+		// Which approval levels apply to this ticket is a rule-driven decision
+		// (L1/L2 always required; RESOURCE_OWNER added when the resource-approval
+		// rule fires for this item name) rather than hardcoded here. Evaluated in
+		// one pass so the RESOURCE_OWNER rule sees the correct requiresResourceApproval
+		// value from the same firing, not a stale one set after the fact.
+		TicketDecisionFacts decision = ticketDecisionService.evaluate(ticket.getPriority(), ticket.getItemName());
 
-		TicketQueue l2 = new TicketQueue();
-		l2.setTicketId(ticket.getTicketId());
-		l2.setApprovalLevel(ApprovalLevel.L2);
-		l2.setStatus(ApprovalStatus.PENDING);
-		l2.setApproverName(l2Name);
-		if (l2Id != null) {
-			l2.setApproverId(l2Id);
-		}
-		queueRepo.save(l2);
+		for (ApprovalLevel level : decision.getApprovalLevels()) {
+			TicketQueue q = new TicketQueue();
+			q.setTicketId(ticket.getTicketId());
+			q.setApprovalLevel(level);
+			q.setStatus(ApprovalStatus.PENDING);
 
-		if (Boolean.TRUE.equals(ticket.getRequiresResourceApproval())) {
-			String roName = "Resource Owner";
-			if (roId != null) {
-				String n = resolveUserName(roId);
-				if (n != null) {
-					roName = n;
-
+			switch (level) {
+			case L1 -> {
+				q.setApproverName(l1Name);
+				if (l1Id != null) {
+					q.setApproverId(l1Id);
 				}
 			}
-			TicketQueue ro = new TicketQueue();
-			ro.setTicketId(ticket.getTicketId());
-			ro.setApprovalLevel(ApprovalLevel.RESOURCE_OWNER);
-			ro.setStatus(ApprovalStatus.PENDING);
-			ro.setApproverName(roName);
-			if (roId != null) {
-				ro.setApproverId(roId);
+			case L2 -> {
+				q.setApproverName(l2Name);
+				if (l2Id != null) {
+					q.setApproverId(l2Id);
+				}
 			}
-			queueRepo.save(ro);
+			case RESOURCE_OWNER -> {
+				String roName = "Resource Owner";
+				if (roId != null) {
+					String n = resolveUserName(roId);
+					if (n != null) {
+						roName = n;
+					}
+				}
+				q.setApproverName(roName);
+				if (roId != null) {
+					q.setApproverId(roId);
+				}
+			}
+			}
+			queueRepo.save(q);
 		}
 	}
 
@@ -666,14 +670,6 @@ public class OurTicketServiceImpl implements OurTicketService {
 		return (value != null && !value.isBlank()) ? value : fallback;
 	}
 
-	private int slaHours(Priority p) {
-		return switch (p) {
-		case HIGH -> 8;
-		case LOW -> 72;
-		default -> 24;
-		};
-	}
-
 	@Override
 	public TicketResponse updateDraft(Long ticketId, CreateTicketRequest req) {
 		Ticket ticket = ticketRepo.findById(ticketId)
@@ -715,18 +711,15 @@ public class OurTicketServiceImpl implements OurTicketService {
 			ticket.setMobileNumber(mob);
 
 		// Recalculate requiresResourceApproval based on updated item
-		String itemName = ticket.getItemName() != null ? ticket.getItemName().trim().toLowerCase() : "";
-		ticket.setRequiresResourceApproval(
-				itemName.equals("others") || itemName.startsWith("other") || itemName.contains("others"));
+		TicketDecisionFacts decision = ticketDecisionService.evaluate(ticket.getPriority(), ticket.getItemName());
+		ticket.setRequiresResourceApproval(decision.isRequiresResourceApproval());
 
 		// Fix SLA fields if they are null from original save (prevent constraint
 		// errors)
 		if (ticket.getSlaStartTime() == null)
 			ticket.setSlaStartTime(LocalDateTime.now(ZoneOffset.UTC));
 		if (ticket.getSlaDeadline() == null) {
-			Priority p = ticket.getPriority();
-			int hrs = (p == Priority.HIGH) ? 8 : (p == Priority.LOW) ? 72 : 24;
-			ticket.setSlaDeadline(ticket.getSlaStartTime().plusHours(hrs));
+			ticket.setSlaDeadline(ticket.getSlaStartTime().plusHours(decision.getSlaHours()));
 		}
 		if (ticket.getSlaBreached() == null)
 			ticket.setSlaBreached(false);
