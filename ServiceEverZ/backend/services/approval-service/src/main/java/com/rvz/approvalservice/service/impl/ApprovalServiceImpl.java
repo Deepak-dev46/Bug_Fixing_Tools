@@ -30,6 +30,8 @@ import com.rvz.approvalservice.exception.ApprovalException;
 import com.rvz.approvalservice.exception.ResourceNotFoundException;
 import com.rvz.approvalservice.repository.TicketApprovalRepository;
 import com.rvz.approvalservice.repository.TicketHistoryRepository;
+import com.rvz.approvalservice.rules.ApprovalDecisionService;
+import com.rvz.approvalservice.rules.ApprovalGuardFacts;
 import com.rvz.approvalservice.service.ApprovalService;
 
 @Service
@@ -56,10 +58,12 @@ public class ApprovalServiceImpl implements ApprovalService {
 	private final AssignmentClient assignmentClient;
 	private final SlaClient slaClient;
 	private final TicketHistoryRepository historyRepository;
+	private final ApprovalDecisionService decisionService;
 
 	public ApprovalServiceImpl(TicketApprovalRepository approvalRepository, ApprovalMapper approvalMapper,
 			MailClient mailClient, MasterDataClient masterDataClient, TicketClient ticketClient,
-			AssignmentClient assignmentClient, SlaClient slaClient, TicketHistoryRepository historyRepository) {
+			AssignmentClient assignmentClient, SlaClient slaClient, TicketHistoryRepository historyRepository,
+			ApprovalDecisionService decisionService) {
 		this.approvalRepository = approvalRepository;
 		this.approvalMapper = approvalMapper;
 		this.mailClient = mailClient;
@@ -68,6 +72,7 @@ public class ApprovalServiceImpl implements ApprovalService {
 		this.assignmentClient = assignmentClient;
 		this.slaClient = slaClient;
 		this.historyRepository = historyRepository;
+		this.decisionService = decisionService;
 	}
 
 	// ═══════════════════════════════════════════════════════════════════════
@@ -198,17 +203,20 @@ public class ApprovalServiceImpl implements ApprovalService {
 			};
 
 			// Distinct status per level — L1_APPROVED and L2_APPROVED are new enum values
-			TicketStatus histStatus;
-			if (isRejected) {
-				histStatus = TicketStatus.CANCELLED;
-			} else {
-				histStatus = switch (level) {
-					case "L1"       -> TicketStatus.L1_APPROVED;
-					case "L2"       -> TicketStatus.L2_APPROVED;
-					case "RESOURCE" -> TicketStatus.L2_APPROVED; // Resource Owner = final approval stage
-					default         -> TicketStatus.OPEN;
-				};
-			}
+			// Old hardcoded switch (kept for reference — Drools rules below are
+			// behavior-identical):
+			// TicketStatus histStatus;
+			// if (isRejected) {
+			//     histStatus = TicketStatus.CANCELLED;
+			// } else {
+			//     histStatus = switch (level) {
+			//         case "L1"       -> TicketStatus.L1_APPROVED;
+			//         case "L2"       -> TicketStatus.L2_APPROVED;
+			//         case "RESOURCE" -> TicketStatus.L2_APPROVED; // Resource Owner = final approval stage
+			//         default         -> TicketStatus.OPEN;
+			//     };
+			// }
+			TicketStatus histStatus = decisionService.historyStatus(level, isRejected);
 
 			String remarkSuffix = (request.getRemarks() != null && !request.getRemarks().isBlank())
 					? " — " + request.getRemarks() : "";
@@ -275,8 +283,16 @@ public class ApprovalServiceImpl implements ApprovalService {
 		    return;
 		}
 		 
-		if (!ApprovalConstants.PENDING.equals(approval.getL1Status())) {
-			throw new ApprovalException("L1 approval already processed with status: " + approval.getL1Status());
+		// Old hardcoded guard (kept for reference — Drools rule below is
+		// behavior-identical):
+		// if (!ApprovalConstants.PENDING.equals(approval.getL1Status())) {
+		//     throw new ApprovalException("L1 approval already processed with status: " + approval.getL1Status());
+		// }
+		ApprovalGuardFacts l1Guard = decisionService.evaluateGuard("L1",
+				Boolean.TRUE.equals(approval.getRequiresResourceApproval()),
+				approval.getL1Status(), approval.getL2Status(), approval.getResourceOwnerStatus());
+		if (!l1Guard.isAllowed()) {
+			throw new ApprovalException(l1Guard.getDenialReason());
 		}
 		approval.setL1Status(action);
 		approval.setRemarks(remarks);
@@ -338,11 +354,19 @@ public class ApprovalServiceImpl implements ApprovalService {
 		    return;
 		}
 		 
-		if (!ApprovalConstants.APPROVED.equals(approval.getL1Status())) {
-			throw new ApprovalException("L2 cannot act before L1 approval is completed");
-		}
-		if (!ApprovalConstants.PENDING.equals(approval.getL2Status())) {
-			throw new ApprovalException("L2 approval already processed with status: " + approval.getL2Status());
+		// Old hardcoded guards (kept for reference — Drools rules below are
+		// behavior-identical):
+		// if (!ApprovalConstants.APPROVED.equals(approval.getL1Status())) {
+		//     throw new ApprovalException("L2 cannot act before L1 approval is completed");
+		// }
+		// if (!ApprovalConstants.PENDING.equals(approval.getL2Status())) {
+		//     throw new ApprovalException("L2 approval already processed with status: " + approval.getL2Status());
+		// }
+		ApprovalGuardFacts l2Guard = decisionService.evaluateGuard("L2",
+				Boolean.TRUE.equals(approval.getRequiresResourceApproval()),
+				approval.getL1Status(), approval.getL2Status(), approval.getResourceOwnerStatus());
+		if (!l2Guard.isAllowed()) {
+			throw new ApprovalException(l2Guard.getDenialReason());
 		}
 		approval.setL2Status(action);
 		approval.setRemarks(remarks);
@@ -376,14 +400,22 @@ public class ApprovalServiceImpl implements ApprovalService {
 	}
 
 	private void processResourceOwner(TicketApproval approval, String action, String remarks) {
-		if (!Boolean.TRUE.equals(approval.getRequiresResourceApproval())) {
-			throw new ApprovalException("Resource owner approval is not required for this ticket");
-		}
-		if (!ApprovalConstants.APPROVED.equals(approval.getL2Status())) {
-			throw new ApprovalException("Resource owner cannot act before L2 approval is completed");
-		}
-		if (!ApprovalConstants.PENDING.equals(approval.getResourceOwnerStatus())) {
-			throw new ApprovalException("Resource owner approval already processed");
+		// Old hardcoded guards (kept for reference — Drools rules below are
+		// behavior-identical):
+		// if (!Boolean.TRUE.equals(approval.getRequiresResourceApproval())) {
+		//     throw new ApprovalException("Resource owner approval is not required for this ticket");
+		// }
+		// if (!ApprovalConstants.APPROVED.equals(approval.getL2Status())) {
+		//     throw new ApprovalException("Resource owner cannot act before L2 approval is completed");
+		// }
+		// if (!ApprovalConstants.PENDING.equals(approval.getResourceOwnerStatus())) {
+		//     throw new ApprovalException("Resource owner approval already processed");
+		// }
+		ApprovalGuardFacts roGuard = decisionService.evaluateGuard("RESOURCE",
+				Boolean.TRUE.equals(approval.getRequiresResourceApproval()),
+				approval.getL1Status(), approval.getL2Status(), approval.getResourceOwnerStatus());
+		if (!roGuard.isAllowed()) {
+			throw new ApprovalException(roGuard.getDenialReason());
 		}
 		if ("NEED_INFO".equals(action)) {
 		    sendEmailSafe(approval.getRequesterEmail(),
@@ -608,12 +640,15 @@ public class ApprovalServiceImpl implements ApprovalService {
 		} catch (Exception ex) {
 			log.warn("Could not fetch ticket priority for ticketId={}: {}", ticketId, ex.getMessage());
 		}
-		switch (priority) {
-		case "CRITICAL" -> slaMinutes = 240L;
-		case "HIGH" -> slaMinutes = 480L;
-		case "LOW" -> slaMinutes = 2880L;
-		default -> slaMinutes = 1440L;
-		}
+		// Old hardcoded switch (kept for reference — Drools rules below are
+		// behavior-identical):
+		// switch (priority) {
+		// case "CRITICAL" -> slaMinutes = 240L;
+		// case "HIGH" -> slaMinutes = 480L;
+		// case "LOW" -> slaMinutes = 2880L;
+		// default -> slaMinutes = 1440L;
+		// }
+		slaMinutes = decisionService.slaMinutes(priority);
 		try {
 			AssignmentTriggerRequest aReq = new AssignmentTriggerRequest(ticketId, priority, 1.0, 1.0);
 			assignmentClient.triggerAssignment(aReq);
