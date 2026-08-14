@@ -1,127 +1,536 @@
 // FILE: src/context/AuthContext.jsx
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+ 
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from 'react';
+ 
+import { useNavigate } from 'react-router-dom';
+ 
 import { tokenUtils } from '../utils/tokenUtils';
-import { authApi } from '../api/authApi';
+import keycloak, { initKeycloak } from '../keycloak/keycloak';
+ 
+import {
+  buildUserFromKeycloakToken,
+  redirectPathForUser,
+} from '../keycloak/keycloakUser';
  
 const AuthContext = createContext(null);
  
-// Prefix for the sessionStorage flag that tracks whether the password-expiry
-// toast has already been shown in this browser tab session, per user.
-export const PWD_EXPIRY_NOTIFIED_KEY_PREFIX = 'sez_pwd_expiry_shown_';
+export const PWD_EXPIRY_NOTIFIED_KEY_PREFIX =
+  'sez_pwd_expiry_shown_';
  
 export const AuthProvider = ({ children }) => {
-  const [user, setUser]       = useState(null);
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(null);
  
-  useEffect(() => {
-    const stored = tokenUtils.getUser();
-    if (stored && tokenUtils.isTokenValid()) setUser(stored);
-    else tokenUtils.clearAll();
-    setLoading(false);
-  }, []);
+  const navigate = useNavigate();
  
-  const login = useCallback((userData, token) => {
-    const normalised = {
-      ...userData,
-      roles:           userData.roles           || [],
-      effectiveRoles:  userData.effectiveRoles  || userData.roles || [],
-      allowedFeatures: userData.allowedFeatures ?? null,
-      // ── NEW: password-expiration-notification fields ─────────────────────
-      passwordExpiringSoon:    Boolean(userData.passwordExpiringSoon),
-      daysUntilPasswordExpiry: userData.daysUntilPasswordExpiry ?? null,
-    };
+  const initStarted = useRef(false);
  
-    // A brand new login clears any stale "already shown" flag for this user
-    // so PasswordExpiryNotifier re-evaluates fresh, even if the user logs
-    // out and back in within the same browser tab.
-    if (normalised.userId != null) {
+  // ---------------------------------------------------------
+  // Apply Keycloak session
+  // ---------------------------------------------------------
+ 
+  const applyKeycloakSession = useCallback(async (kc) => {
+    const userData = buildUserFromKeycloakToken(kc);
+ 
+    let allowedFeatures = null;
+ 
+    // ADMIN can access everything
+    if (!userData.roles.includes('ADMIN')) {
       try {
-        sessionStorage.removeItem(`${PWD_EXPIRY_NOTIFIED_KEY_PREFIX}${normalised.userId}`);
-      } catch {
-        // sessionStorage unavailable — safe to ignore
+        const { roleFeatureApi } = await import(
+          '../api/roleFeatureApi'
+        );
+ 
+        const featureSets = await Promise.allSettled(
+          userData.roles.map((role) =>
+            roleFeatureApi
+              .getEnabledKeys(role)
+              .then((res) => res.data || [])
+          )
+        );
+ 
+        const merged = new Set();
+ 
+        featureSets.forEach((result) => {
+          if (result.status === 'fulfilled') {
+            result.value.forEach((feature) => {
+              merged.add(feature);
+            });
+          }
+        });
+ 
+        allowedFeatures = [...merged];
+      } catch (error) {
+        console.error(
+          'Failed to load role features:',
+          error
+        );
+ 
+        // null means no feature restriction
+        allowedFeatures = null;
       }
     }
  
-    tokenUtils.setToken(token);
-    tokenUtils.setUser(normalised);
-    setUser(normalised);
+    const normalisedUser = {
+      ...userData,
+ 
+      allowedFeatures,
+ 
+      // Keycloak is responsible for authentication.
+      // Keep these for compatibility with existing UI.
+      passwordExpiringSoon: false,
+      daysUntilPasswordExpiry: null,
+    };
+ 
+    // -------------------------------------------------------
+    // Store Keycloak token
+    // -------------------------------------------------------
+ 
+    const expiresIn = kc.tokenParsed?.exp
+      ? Math.max(
+          0,
+          kc.tokenParsed.exp -
+            Math.floor(Date.now() / 1000)
+        )
+      : undefined;
+ 
+    tokenUtils.setToken(
+      kc.token,
+      expiresIn
+    );
+ 
+    tokenUtils.setUser(normalisedUser);
+ 
+    setUser(normalisedUser);
+ 
+    return normalisedUser;
   }, []);
+ 
+  // ---------------------------------------------------------
+  // Initialize Keycloak
+  // ---------------------------------------------------------
+ 
+  useEffect(() => {
+    if (initStarted.current) {
+      return;
+    }
+ 
+    initStarted.current = true;
+ 
+    const params = new URLSearchParams(
+      window.location.search
+    );
+ 
+    const returningFromKeycloak =
+      params.has('code') &&
+      params.has('state');
+ 
+    const kcError = params.get('error');
+ 
+    const kcErrorDescription =
+      params.get('error_description');
+ 
+    // -------------------------------------------------------
+    // Keycloak returned an error
+    // -------------------------------------------------------
+ 
+    if (kcError) {
+      console.error(
+        'Keycloak login error:',
+        kcError,
+        kcErrorDescription
+      );
+ 
+      setAuthError(
+        kcErrorDescription
+          ? decodeURIComponent(
+              kcErrorDescription.replace(/\+/g, ' ')
+            )
+          : `Login failed (${kcError}). Please try again.`
+      );
+    }
+ 
+    // -------------------------------------------------------
+    // Initialize Keycloak
+    // -------------------------------------------------------
+ 
+    initKeycloak({
+      pkceMethod: 'S256',
+      checkLoginIframe: false,
+    })
+      .then(async (authenticated) => {
+        if (authenticated) {
+          setAuthError(null);
+ 
+          const normalisedUser =
+            await applyKeycloakSession(keycloak);
+ 
+          // Remove OAuth parameters from browser URL
+          if (returningFromKeycloak) {
+            window.history.replaceState(
+              {},
+              document.title,
+              window.location.pathname
+            );
+ 
+            navigate(
+              redirectPathForUser(normalisedUser),
+              {
+                replace: true,
+              }
+            );
+          }
+        } else {
+          tokenUtils.clearAll();
+ 
+          setUser(null);
+ 
+          if (
+            returningFromKeycloak &&
+            !kcError
+          ) {
+            setAuthError(
+              'Your login session expired before it could complete. Please sign in again.'
+            );
+          }
+        }
+      })
+      .catch((error) => {
+        console.error(
+          'Keycloak initialization failed:',
+          error
+        );
+ 
+        tokenUtils.clearAll();
+ 
+        setUser(null);
+ 
+        setAuthError(
+          error?.error_description ||
+            error?.message ||
+            'Something went wrong while signing you in. Please try again.'
+        );
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+ 
+    // -------------------------------------------------------
+    // Token refresh
+    // -------------------------------------------------------
+ 
+    keycloak.onTokenExpired = () => {
+      keycloak
+        .updateToken(30)
+        .then(() => {
+          if (keycloak.token) {
+            const expiresIn =
+              keycloak.tokenParsed?.exp
+                ? Math.max(
+                    0,
+                    keycloak.tokenParsed.exp -
+                      Math.floor(
+                        Date.now() / 1000
+                      )
+                  )
+                : undefined;
+ 
+            tokenUtils.setToken(
+              keycloak.token,
+              expiresIn
+            );
+          }
+        })
+        .catch((error) => {
+          console.error(
+            'Keycloak token refresh failed:',
+            error
+          );
+ 
+          tokenUtils.clearAll();
+          setUser(null);
+ 
+          setAuthError(
+            'Your session has expired. Please sign in again.'
+          );
+        });
+    };
+ 
+    return () => {
+      keycloak.onTokenExpired = undefined;
+    };
+ 
+  }, [
+    applyKeycloakSession,
+    navigate,
+  ]);
+ 
+  // ---------------------------------------------------------
+  // Login
+  // ---------------------------------------------------------
+ 
+  const loginWithKeycloak = useCallback(() => {
+    setAuthError(null);
+ 
+    keycloak.login({
+      redirectUri:
+        window.location.origin + '/',
+    });
+  }, []);
+ 
+  // ---------------------------------------------------------
+  // Logout
+  // ---------------------------------------------------------
  
   const logout = useCallback(async () => {
-    await authApi.logout();
-    tokenUtils.clearAll();
-    setUser(null);
-  }, []);
+    try {
+      tokenUtils.clearAll();
+      setUser(null);
+ 
+      await keycloak.logout({
+        redirectUri:
+          window.location.origin + '/login',
+      });
+    } catch (error) {
+      console.error(
+        'Keycloak logout failed:',
+        error
+      );
+ 
+      // Even if Keycloak logout fails,
+      // clear local application session.
+      tokenUtils.clearAll();
+      setUser(null);
+ 
+      navigate('/login', {
+        replace: true,
+      });
+    }
+  }, [navigate]);
+ 
+  // ---------------------------------------------------------
+  // Role helpers
+  // ---------------------------------------------------------
  
   const hasRole = useCallback(
-    (role) => Boolean(user?.roles?.includes(role)),
+    (role) =>
+      Boolean(
+        user?.roles?.includes(role)
+      ),
     [user]
   );
  
   const hasEffectiveRole = useCallback(
-    (role) => Boolean(user?.effectiveRoles?.includes(role)),
+    (role) =>
+      Boolean(
+        user?.effectiveRoles?.includes(role)
+      ),
     [user]
   );
  
+  // ---------------------------------------------------------
+  // Feature access
+  // ---------------------------------------------------------
+ 
   const canAccess = useCallback(
     (featureKey) => {
-      if (user?.roles?.includes('ADMIN')) return true;
-      if (user?.allowedFeatures === null || user?.allowedFeatures === undefined) return true;
-      return Boolean(user.allowedFeatures.includes(featureKey));
+      // ADMIN gets everything
+      if (
+        user?.roles?.includes('ADMIN')
+      ) {
+        return true;
+      }
+ 
+      // No restriction configured
+      if (
+        user?.allowedFeatures === null ||
+        user?.allowedFeatures === undefined
+      ) {
+        return true;
+      }
+ 
+      return Boolean(
+        user.allowedFeatures.includes(
+          featureKey
+        )
+      );
     },
     [user]
   );
  
-  const isAdmin             = useCallback(() => hasRole('ADMIN'),                  [hasRole]);
-  const isRMO               = useCallback(() => hasRole('RMO'),                    [hasRole]);
-  const isEndUser           = useCallback(() => hasRole('END_USER'),               [hasRole]);
-  const isITSMManager       = useCallback(() => hasEffectiveRole('ITSM_MANAGER'),  [hasEffectiveRole]);
-  const isSupportPersonnel  = useCallback(() => hasEffectiveRole('SUPPORT_PERSONNEL'), [hasEffectiveRole]);
-  const isApprovalManagerL1 = useCallback(() => hasEffectiveRole('APPROVAL_MANAGER_L1'), [hasEffectiveRole]);
-  const isApprovalManagerL2 = useCallback(() => hasEffectiveRole('APPROVAL_MANAGER_L2'), [hasEffectiveRole]);
-  const isResourceOwner     = useCallback(() => hasEffectiveRole('RESOURCE_OWNER'), [hasEffectiveRole]);
+  // ---------------------------------------------------------
+  // Convenience role functions
+  // ---------------------------------------------------------
  
-  const isAuthenticated = Boolean(user && tokenUtils.isTokenValid());
+  const isAdmin = useCallback(
+    () => hasRole('ADMIN'),
+    [hasRole]
+  );
  
-  // ── NEW: called after a successful in-session password change so the
-  // notification never re-appears for the rest of this session.
-  const clearPasswordExpiryWarning = useCallback(() => {
-    setUser((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, passwordExpiringSoon: false, daysUntilPasswordExpiry: null };
-      tokenUtils.setUser(updated);
-      return updated;
-    });
-  }, []);
+  const isRMO = useCallback(
+    () => hasRole('RMO'),
+    [hasRole]
+  );
+ 
+  const isEndUser = useCallback(
+    () => hasRole('END_USER'),
+    [hasRole]
+  );
+ 
+  const isITSMManager = useCallback(
+    () =>
+      hasEffectiveRole(
+        'ITSM_MANAGER'
+      ),
+    [hasEffectiveRole]
+  );
+ 
+  const isSupportPersonnel = useCallback(
+    () =>
+      hasEffectiveRole(
+        'SUPPORT_PERSONNEL'
+      ),
+    [hasEffectiveRole]
+  );
+ 
+  const isApprovalManagerL1 =
+    useCallback(
+      () =>
+        hasEffectiveRole(
+          'APPROVAL_MANAGER_L1'
+        ),
+      [hasEffectiveRole]
+    );
+ 
+  const isApprovalManagerL2 =
+    useCallback(
+      () =>
+        hasEffectiveRole(
+          'APPROVAL_MANAGER_L2'
+        ),
+      [hasEffectiveRole]
+    );
+ 
+  const isResourceOwner =
+    useCallback(
+      () =>
+        hasEffectiveRole(
+          'RESOURCE_OWNER'
+        ),
+      [hasEffectiveRole]
+    );
+ 
+  // ---------------------------------------------------------
+  // Authentication state
+  // ---------------------------------------------------------
+ 
+  const isAuthenticated =
+    Boolean(
+      user &&
+      keycloak.authenticated &&
+      tokenUtils.isTokenValid()
+    );
+ 
+  // ---------------------------------------------------------
+  // Password expiry compatibility
+  // ---------------------------------------------------------
+ 
+  const clearPasswordExpiryWarning =
+    useCallback(() => {
+      setUser((previousUser) => {
+        if (!previousUser) {
+          return previousUser;
+        }
+ 
+        const updatedUser = {
+          ...previousUser,
+          passwordExpiringSoon: false,
+          daysUntilPasswordExpiry: null,
+        };
+ 
+        tokenUtils.setUser(
+          updatedUser
+        );
+ 
+        return updatedUser;
+      });
+    }, []);
+ 
+  // ---------------------------------------------------------
+  // Context
+  // ---------------------------------------------------------
  
   return (
-    <AuthContext.Provider value={{
-      user,
-      loading,
-      login,
-      logout,
-      isAuthenticated,
-      hasRole,
-      hasEffectiveRole,
-      canAccess,
-      isAdmin,
-      isRMO,
-      isEndUser,
-      isITSMManager,
-      isSupportPersonnel,
-      isApprovalManagerL1,
-      isApprovalManagerL2,
-      isResourceOwner,
-      clearPasswordExpiryWarning, // ← NEW
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+ 
+        loading,
+ 
+        authError,
+ 
+        clearAuthError: () =>
+          setAuthError(null),
+ 
+        loginWithKeycloak,
+ 
+        logout,
+ 
+        isAuthenticated,
+ 
+        hasRole,
+ 
+        hasEffectiveRole,
+ 
+        canAccess,
+ 
+        isAdmin,
+ 
+        isRMO,
+ 
+        isEndUser,
+ 
+        isITSMManager,
+ 
+        isSupportPersonnel,
+ 
+        isApprovalManagerL1,
+ 
+        isApprovalManagerL2,
+ 
+        isResourceOwner,
+ 
+        clearPasswordExpiryWarning,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 };
  
+// -----------------------------------------------------------
+// useAuth hook
+// -----------------------------------------------------------
+ 
 export const useAuth = () => {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be inside AuthProvider');
-  return ctx;
+  const context = useContext(
+    AuthContext
+  );
+ 
+  if (!context) {
+    throw new Error(
+      'useAuth must be used inside AuthProvider'
+    );
+  }
+ 
+  return context;
 };
  

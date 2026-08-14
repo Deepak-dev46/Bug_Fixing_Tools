@@ -196,6 +196,12 @@ public class UserRoleMappingServiceImpl implements IUserRoleMappingService {
 
         // ── NEW: if SUPPORT_PERSONNEL role assigned, auto-create capacity entry ──
         notifyAssignmentServiceIfSupportPersonnel(req.getUserId(), role.getName());
+
+        // Push the updated role list onto the user's Keycloak account. Without
+        // this, a newly-created user can log in and reset their temp password
+        // fine, but gets Access Denied afterwards because Keycloak never
+        // learns about the role assigned here.
+        syncKeycloakRoles(req.getUserId());
     }
 
     @Override
@@ -203,7 +209,35 @@ public class UserRoleMappingServiceImpl implements IUserRoleMappingService {
         UserRoleMapping mapping = mappingRepository.findByUserIdAndRole_IdAndActiveTrue(userId, roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Active role mapping not found"));
         mappingRepository.deleteByUserId(userId);
+        syncKeycloakRoles(userId);
     }
+
+    // Best-effort — a Keycloak/network hiccup shouldn't fail the role
+    // assignment itself, since role-service's own DB is the source of truth.
+   private void syncKeycloakRoles(Long userId) {
+    try {
+        Map<String, Object> result =
+                userClient.syncKeycloakRoles(userId);
+ 
+        log.info(
+            "Keycloak role sync successful for userId={}: {}",
+            userId,
+            result
+        );
+ 
+    } catch (Exception ex) {
+        log.error(
+            "KEYCLOAK ROLE SYNC FAILED for userId={}",
+            userId,
+            ex
+        );
+ 
+        throw new BusinessRuleException(
+            "Role assigned in DB but failed to synchronize with Keycloak"
+        );
+    }
+}
+ 
 
     @Override
     @Transactional(readOnly = true)
@@ -246,8 +280,8 @@ public class UserRoleMappingServiceImpl implements IUserRoleMappingService {
     // If the role being assigned is SUPPORT_PERSONNEL, call assignment-service
     // to create the capacity row so auto-assignment can pick this person up.
     // Failure is non-fatal — we log a warning but don't block role assignment.
-    // ─────────────────────────────────────────────────────────────────────────
-    // private void notifyAssignmentServiceIfSupportPersonnel(Long userId, String roleName) {
+    // ───────────────────────────────────────────────────────────
+ // private void notifyAssignmentServiceIfSupportPersonnel(Long userId, String roleName) {
     //     if (!SUPPORT_PERSONNEL_ROLE.equalsIgnoreCase(roleName)) return;
     //     try {
     //         Map<String, Object> body = new HashMap<>();
@@ -285,3 +319,4 @@ public class UserRoleMappingServiceImpl implements IUserRoleMappingService {
     }
 	}
 }
+ 

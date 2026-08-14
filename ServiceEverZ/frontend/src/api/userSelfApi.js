@@ -19,9 +19,9 @@ export const changePassword = (oldPassword, newPassword) =>
     .then((r) => r.data);
  
 // POST change first/forced password
-export const changeFirstPassword = (data) =>
-  userAxios
-    .post("/api/v1/users/change-first-password", data)
-    .then((r) => r.data);
+// export const changeFirstPassword = (data) =>
+//   userAxios
+//     .post("/api/v1/users/change-first-password", data)
+//     .then((r) => r.data);
     
  

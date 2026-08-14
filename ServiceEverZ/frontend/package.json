@@ -15,6 +15,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@mui/icons-material": "^6.1.0",
     "@mui/material": "^6.1.0",
+    "keycloak-js": "^25.0.6",
     "axios": "^1.7.7",
     "dompurify": "^3.4.5",
     "framer-motion": "^12.38.0",

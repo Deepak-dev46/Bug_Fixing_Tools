@@ -21,8 +21,8 @@ eureka:
   instance:
     prefer-ip-address: true
 
-jwt.secret: thisISJustaSupewe2323erKey@11938238
-jwt.expiration: 1821982
+# jwt.secret / jwt.expiration removed — Keycloak issues and signs tokens now.
+# api-gateway validates them against Keycloak's issuer-uri (see api-gateway application.yml).
 
 app:
  password:

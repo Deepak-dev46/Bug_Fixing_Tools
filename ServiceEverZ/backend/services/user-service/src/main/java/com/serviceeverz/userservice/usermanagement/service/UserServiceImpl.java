@@ -28,6 +28,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.serviceeverz.userservice.client.EmailClient;
 import com.serviceeverz.userservice.client.RoleServiceClient;
+import com.serviceeverz.userservice.keycloak.service.KeycloakAdminService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.serviceeverz.userservice.client.dto.TempPwRequest;
 import com.serviceeverz.userservice.config.DataSeeder;
 import com.serviceeverz.userservice.location.entity.Location;
@@ -68,6 +71,8 @@ public class UserServiceImpl implements IUserService {
     private final IPasswordHistoryService passwordHistoryService;
     private final IPasswordPolicyService passwordPolicyService;
     private final RoleServiceClient roleServiceClient;
+    private final KeycloakAdminService keycloakAdminService;
+    private static final Logger log = LoggerFactory.getLogger(UserServiceImpl.class);
  
     public UserServiceImpl(
             UserRepository repo,
@@ -80,7 +85,8 @@ public class UserServiceImpl implements IUserService {
             PasswordValidationUtil passwordValidationUtil,
             IPasswordHistoryService passwordHistoryService,
             IPasswordPolicyService passwordPolicyService,
-            RoleServiceClient roleServiceClient
+            RoleServiceClient roleServiceClient,
+            KeycloakAdminService keycloakAdminService
     ) {
         this.repo = repo;
         this.encoder = encoder;
@@ -93,6 +99,7 @@ public class UserServiceImpl implements IUserService {
         this.passwordHistoryService = passwordHistoryService;
         this.passwordPolicyService = passwordPolicyService;
         this.roleServiceClient = roleServiceClient;
+        this.keycloakAdminService = keycloakAdminService;
     }
  
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -234,6 +241,18 @@ public class UserServiceImpl implements IUserService {
         }
  
         User saved = repo.save(u);
+
+        // ── Keycloak sync ────────────────────────────────
+        // Soft-fail: if Keycloak is unreachable, the user still gets
+        // created in our DB (source of truth). Run POST
+        // /api/v1/internal/keycloak/migrate-users later to catch stragglers.
+        try {
+            keycloakAdminService.createUser(saved, tempPassword);
+            List<String> roles = roleServiceClient.getRolesForUser(saved.getId());
+            keycloakAdminService.assignRealmRoles(saved.getEmail(), roles);
+        } catch (Exception ex) {
+            log.error("Keycloak sync failed for new user {}: {}", saved.getEmail(), ex.getMessage());
+        }
  
         emailClient.sendTempPassword(
                 new TempPwRequest(

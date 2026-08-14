@@ -1,32 +1,40 @@
 services:
- 
+
   mysql:
     image: mysql:8.0
     container_name: mysql
     restart: always
- 
     command:
       - --max_connections=1000
- 
     environment:
       MYSQL_ROOT_PASSWORD: root123
       MYSQL_DATABASE: serviceeverz
- 
     ports:
       - "3307:3306"
- 
     volumes:
       - mysql_data:/var/lib/mysql
- 
     networks:
       - serviceeverz-network
- 
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 5s
       timeout: 10s
       retries: 10
- 
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0
+    container_name: keycloak
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin123
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./infra/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json
+    networks:
+      - serviceeverz-network
+
   eureka-service:
     build:
       context: ./services/eureka-service
@@ -36,14 +44,36 @@ services:
     networks:
       - serviceeverz-network
 
- 
- 
+  # api-gateway:
+  #   build:
+  #     context: ./services/api-gateway
+  #   container_name: api-gateway
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://keycloak:8080/realms/serviceeverz
+  #   depends_on:
+  #     mysql:
+  #       condition: service_healthy
+  #     eureka-service:
+  #       condition: service_started
+  #     auth-service:
+  #       condition: service_started
+  #     user-service:
+  #       condition: service_started
+  #     keycloak:
+  #       condition: service_started
+  #   networks:
+  #     - serviceeverz-network
   api-gateway:
     build:
       context: ./services/api-gateway
     container_name: api-gateway
     ports:
       - "8080:8080"
+    environment:
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/serviceeverz
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/serviceeverz/protocol/openid-connect/certs
     depends_on:
       mysql:
         condition: service_healthy
@@ -53,9 +83,12 @@ services:
         condition: service_started
       user-service:
         condition: service_started
+      keycloak:
+        condition: service_started
     networks:
       - serviceeverz-network
  
+
   auth-service:
     build:
       context: ./services/auth-service
@@ -69,7 +102,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   user-service:
     build:
       context: ./services/user-service
@@ -83,7 +116,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   ticket-service:
     build:
       context: ./services/ticket-service
@@ -92,13 +125,12 @@ services:
       DB_PASSWORD: root123
     depends_on:
       mysql:
-
         condition: service_healthy
       eureka-service:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   email-service:
     build:
       context: ./services/email-service
@@ -107,7 +139,7 @@ services:
       - eureka-service
     networks:
       - serviceeverz-network
- 
+
   mail-service:
     build:
       context: ./services/mail-service
@@ -116,7 +148,7 @@ services:
       - eureka-service
     networks:
       - serviceeverz-network
-  
+
   email-ticket-service:
     build:
       context: ./services/email-ticket-service
@@ -146,7 +178,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   problem-service:
     build:
       context: ./services/problem-service
@@ -160,7 +192,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   approval-service:
     build:
       context: ./services/approval-service
@@ -174,7 +206,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   assignment-service:
     build:
       context: ./services/assignment-service
@@ -188,7 +220,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   change-management-service:
     build:
       context: ./services/change-management-service
@@ -202,7 +234,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   sla-service:
     build:
       context: ./services/sla-service
@@ -216,7 +248,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   incident-service:
     build:
       context: ./services/incident-service
@@ -230,7 +262,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   report-service:
     build:
       context: ./services/report-service
@@ -244,7 +276,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   rmo-service:
     build:
       context: ./services/rmo-service
@@ -258,7 +290,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   role-service:
     build:
       context: ./services/role-service
@@ -272,7 +304,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   service-catalog:
     build:
       context: ./services/service-catalog
@@ -287,7 +319,6 @@ services:
     networks:
       - serviceeverz-network
 
- 
   knowledgebase-service:
     build:
       context: ./services/knowledgebase-service
@@ -301,7 +332,7 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
   asset-service:
     build:
       context: ./services/asset-service
@@ -315,10 +346,10 @@ services:
         condition: service_started
     networks:
       - serviceeverz-network
- 
+
 volumes:
   mysql_data:
- 
+
 networks:
   serviceeverz-network:
     driver: bridge

@@ -1,0 +1,241 @@
+{
+  "realm": "serviceeverz",
+  "enabled": true,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "accessCodeLifespan": 300,
+  "accessCodeLifespanLogin": 1800,
+  "accessCodeLifespanUserAction": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN",
+        "description": "Administrator"
+      },
+      {
+        "name": "RMO",
+        "description": "Resource management owner"
+      },
+      {
+        "name": "ITSM_MANAGER",
+        "description": "ITSM manager full ticket management"
+      },
+      {
+        "name": "END_USER",
+        "description": "End user"
+      },
+      {
+        "name": "SUPPORT_PERSONNEL",
+        "description": "Support personnel"
+      },
+      {
+        "name": "APPROVAL_MANAGER_L1",
+        "description": "Approval manager level 1"
+      },
+      {
+        "name": "APPROVAL_MANAGER_L2",
+        "description": "Approval manager level 2"
+      },
+      {
+        "name": "RESOURCE_OWNER",
+        "description": "Resource owner"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "serviceeverz-frontend",
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "enabled": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "employeeId",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "employeeId",
+            "claim.name": "employeeId",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "user-service-admin",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "changeme-user-service-secret"
+    }
+  ],
+  "browserFlow": "browser-with-admin-otp",
+  "authenticatorConfig": [
+    {
+      "alias": "require-admin-role",
+      "config": {
+        "condUserRole": "ADMIN"
+      }
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "browser-with-admin-otp",
+      "description": "Copy of the built-in browser flow; only ADMIN users are prompted for app-based OTP.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-cookie",
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false
+        },
+        {
+          "authenticator": "identity-provider-redirector",
+          "requirement": "ALTERNATIVE",
+          "priority": 25,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false
+        },
+        {
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
+          "flowAlias": "browser-with-admin-otp Forms",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true
+        }
+      ]
+    },
+    {
+      "alias": "browser-with-admin-otp Forms",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-username-password-form",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "flowAlias": "Admin OTP Conditional",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true
+        }
+      ]
+    },
+    {
+      "alias": "Admin OTP Conditional",
+      "description": "Only runs (and only forces OTP setup) for users holding the ADMIN realm role - regular users skip straight through.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "require-admin-role"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "autheticatorFlow": false
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "santhosh.raman@relevantz.com",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "santhosh.raman@relevantz.com",
+      "firstName": "Ramdoss",
+      "lastName": "Selvaraj",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Admin@123",
+          "temporary": false
+        }
+      ],
+      "requiredActions": [
+        "CONFIGURE_TOTP"
+      ],
+      "realmRoles": [
+        "ADMIN"
+      ],
+      "attributes": {
+        "employeeId": [
+          "1001"
+        ]
+      }
+    },
+    {
+      "username": "enduser.demo@relevantz.com",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "enduser.demo@relevantz.com",
+      "firstName": "Demo",
+      "lastName": "EndUser",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "EndUser@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "END_USER"
+      ]
+    },
+    {
+      "username": "service-account-user-service-admin",
+      "enabled": true,
+      "serviceAccountClientId": "user-service-admin",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "view-users",
+          "query-users",
+          "manage-realm"
+        ]
+      }
+    }
+  ]
+}

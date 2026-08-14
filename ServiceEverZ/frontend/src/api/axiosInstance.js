@@ -9,10 +9,14 @@ import axios from 'axios';
 import { tokenUtils } from '../utils/tokenUtils';
 export { tokenUtils };
 
-const AUTH_BASE_URL = 'http://localhost:8080';  // API Gateway
-const USER_BASE_URL = 'http://localhost:8080';  // user-service (direct, has JWT filter)
-const ROLE_BASE_URL = 'http://localhost:8080';  // role-service (direct, has JWT filter)
-const RMO_BASE_URL  = 'http://localhost:8080';  // rmo-service  (direct, has JWT filter)
+// All four point at api-gateway (localhost:8080 → docker-compose maps this
+// to the api-gateway container). The gateway verifies the Keycloak-issued
+// Bearer token, then routes to auth-service / user-service / role-service /
+// rmo-service by path (see api-gateway's application.yml routes).
+const AUTH_BASE_URL = 'http://localhost:8080';
+const USER_BASE_URL = 'http://localhost:8080';
+const ROLE_BASE_URL = 'http://localhost:8080';
+const RMO_BASE_URL  = 'http://localhost:8080';
 
 const createInstance = (baseURL) =>
   axios.create({
@@ -48,24 +52,24 @@ export const ticketAxios = createInstance(AUTH_BASE_URL);  // ticket-service via
 // );
 
 
-// ── Hari modifyed for profile photo update ────────────────────────────────────
+// ── userAxios: Bearer token only ──────────────────────────────────────────
+// X-User-Id / X-User-Email / X-User-Roles used to be set here from the
+// locally-stored user object, which meant anyone could edit those headers in
+// devtools and hand themselves any role they liked — user-service never
+// re-checked them against anything. api-gateway now derives those same
+// three headers itself from the *validated* Keycloak access token (see
+// AuthHeaderRelayFilter) and overwrites whatever the client sends, so
+// sending them from here is both unnecessary and misleading to keep around.
 userAxios.interceptors.request.use((config) => {
-  const user  = tokenUtils.getUser();
   const token = tokenUtils.getToken();
- 
+
   if (token) config.headers.Authorization = `Bearer ${token}`;
- 
-  config.headers['X-User-Id']    = user?.userId ?? '';
-  config.headers['X-User-Email'] = user?.email  ?? '';
-  config.headers['X-User-Roles'] =
-    Array.isArray(user?.roles) && user.roles.length
-      ? user.roles.join(',') : '';
- 
+
   // ✅ Only force JSON if it's NOT a FormData upload
   if (!(config.data instanceof FormData)) {
     config.headers['Content-Type'] = 'application/json';
   }
- 
+
   return config;
 },
 (error) => Promise.reject(error)

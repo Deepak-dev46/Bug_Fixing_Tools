@@ -29,6 +29,6 @@ eureka:
   instance:
     prefer-ip-address: true
 
-
-jwt:
-  secret: thisISJustaSupewe2323erKey@11938238 
+# jwt.secret removed — rmo-service no longer parses tokens itself, it trusts
+# the X-User-* headers api-gateway sets after verifying the caller's
+# Keycloak-issued token (see security/JwtAuthFilter.java). 
