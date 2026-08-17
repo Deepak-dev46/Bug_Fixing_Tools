@@ -12,6 +12,13 @@
 	<version>1.0.0</version>
 	<properties>
 		<java.version>17</java.version>
+		<!-- ── FIX: explicitly pin the compiler release so the build always
+		     emits Java 17 (class file version 61.0) bytecode, regardless of
+		     which JDK actually invokes Maven/the IDE. This is what was
+		     causing: "class file version 69.0 ... only recognizes up to 61.0" ── -->
+		<maven.compiler.release>17</maven.compiler.release>
+		<maven.compiler.source>17</maven.compiler.source>
+		<maven.compiler.target>17</maven.compiler.target>
 		<spring-cloud.version>2023.0.0</spring-cloud.version>
 	</properties>
 	<dependencies>
@@ -75,6 +82,54 @@
     <artifactId>spring-dotenv</artifactId>
     <version>4.0.0</version>
 </dependency>
+
+		<!-- ── NEW: jBPM workflow engine (User Onboarding/Offboarding orchestration) ── -->
+		<dependency>
+			<groupId>org.jbpm</groupId>
+			<artifactId>jbpm-bpmn2</artifactId>
+			<version>7.74.1.Final</version>
+		</dependency>
+		<dependency>
+			<groupId>org.jbpm</groupId>
+			<artifactId>jbpm-flow</artifactId>
+			<version>7.74.1.Final</version>
+		</dependency>
+		<dependency>
+			<groupId>org.jbpm</groupId>
+			<artifactId>jbpm-flow-builder</artifactId>
+			<version>7.74.1.Final</version>
+		</dependency>
+		<dependency>
+			<groupId>org.kie</groupId>
+			<artifactId>kie-api</artifactId>
+			<version>7.74.1.Final</version>
+		</dependency>
+		<dependency>
+			<groupId>org.kie</groupId>
+			<artifactId>kie-internal</artifactId>
+			<version>7.74.1.Final</version>
+		</dependency>
+		<dependency>
+			<groupId>org.drools</groupId>
+			<artifactId>drools-core</artifactId>
+			<version>7.74.1.Final</version>
+		</dependency>
+		<dependency>
+			<groupId>org.drools</groupId>
+			<artifactId>drools-compiler</artifactId>
+			<version>7.74.1.Final</version>
+		</dependency>
+		<!--
+			jBPM 7.74.1.Final brings MVEL 2.4.15.Final transitively.
+			That MVEL version references the removed java.lang.Compiler API and
+			fails on modern JDKs. Override it with the Java-17-compatible MVEL
+			2.5.2.Final release instead of using JVM hacks.
+		-->
+		<dependency>
+			<groupId>org.mvel</groupId>
+			<artifactId>mvel2</artifactId>
+			<version>2.5.2.Final</version>
+		</dependency>
 	</dependencies>
 	<dependencyManagement>
 		<dependencies>
@@ -92,6 +147,14 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<!-- ── FIX: explicit compiler plugin config, same reason as above ── -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<release>17</release>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

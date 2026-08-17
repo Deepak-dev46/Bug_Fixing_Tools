@@ -32,10 +32,10 @@ eureka:
  
 admin:
   default:
-    email: santhosh.raman@relevantz.com
+    email: mathavan.muthuraja@relevantz.com
     password: Admin@123
-    firstName: Ramdoss
-    lastName: Selvaraj
+    firstName: Mathavan
+    lastName: Raj
     employeeId: 1001
  
 mail:

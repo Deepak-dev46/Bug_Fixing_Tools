@@ -29,6 +29,9 @@ import com.rvz.assignmentservice.exception.AssignmentException;
 import com.rvz.assignmentservice.exception.ResourceNotFoundException;
 import com.rvz.assignmentservice.repository.SupportPersonnelCapacityRepository;
 import com.rvz.assignmentservice.repository.TicketAssignmentRepository;
+import com.rvz.assignmentservice.rules.AssignmentDecisionService;
+import com.rvz.assignmentservice.rules.AssignmentStatusFacts;
+import com.rvz.assignmentservice.process.AssignmentProcessService;
 import com.rvz.assignmentservice.service.AssignmentService;
  
 @Service
@@ -44,6 +47,8 @@ public class AssignmentServiceImpl implements AssignmentService {
     private final MasterDataClient                    masterDataClient;
     private final TicketClient                        ticketClient;
     private final com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient;
+    private final AssignmentDecisionService decisionService;
+    private final AssignmentProcessService processService;
  
     @Value("${itsm.manager.user.id:0}")
     private Long itsmManagerUserId;
@@ -54,7 +59,9 @@ public class AssignmentServiceImpl implements AssignmentService {
                                   MailClient mailClient,
                                   MasterDataClient masterDataClient,
                                   TicketClient ticketClient,
-                                  com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient) {
+                                  com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient,
+                                  AssignmentDecisionService decisionService,
+                                  AssignmentProcessService processService) {
         this.ticketRepo            = ticketRepo;
         this.capacityRepo          = capacityRepo;
         this.mapper                = mapper;
@@ -62,6 +69,8 @@ public class AssignmentServiceImpl implements AssignmentService {
         this.masterDataClient      = masterDataClient;
         this.ticketClient          = ticketClient;
         this.supportResourceClient = supportResourceClient;
+        this.decisionService       = decisionService;
+        this.processService        = processService;
     }
  
     // ── Round-Robin selection ────────────────────────────────────────────────
@@ -121,8 +130,13 @@ public class AssignmentServiceImpl implements AssignmentService {
         } else {
             // Issue 1 fix: exclude support personnel who are On Leave from auto-assignment
             List<Long> onLeaveIds = fetchOnLeaveUserIds();
+            // Old inline filter (kept for reference — Drools rule below is behavior-identical):
+            // List<SupportPersonnelCapacity> eligible = active.stream()
+            //         .filter(p -> !onLeaveIds.contains(p.getSupportPersonId()))
+            //         .collect(Collectors.toList());
             List<SupportPersonnelCapacity> eligible = active.stream()
-                    .filter(p -> !onLeaveIds.contains(p.getSupportPersonId()))
+                    .filter(p -> decisionService.isEligibleForAutoAssignment(
+                            p.getSupportPersonId(), onLeaveIds.contains(p.getSupportPersonId())))
                     .collect(Collectors.toList());
 
             if (eligible.isEmpty()) {
@@ -157,13 +171,22 @@ public class AssignmentServiceImpl implements AssignmentService {
         assignment.setEstimatedHours(request.getEstimatedHours());
         assignment.setResponseTimeHours(request.getResponseTimeHours());
         assignment.setRemainingHours(null);
-        assignment.setStatus(isManual ? AssignmentConstants.STATUS_OPEN : AssignmentConstants.STATUS_ASSIGNED);
+        // Old hardcoded status/ack decision (kept for reference — Drools rules below
+        // are behavior-identical):
+        // assignment.setStatus(isManual ? AssignmentConstants.STATUS_OPEN : AssignmentConstants.STATUS_ASSIGNED);
+        // assignment.setAssignedAt(LocalDateTime.now());
+        // assignment.setAcknowledgedAt(isManual ? LocalDateTime.now() : null);
+        AssignmentStatusFacts statusDecision = decisionService.evaluateNewAssignmentStatus(isManual, ticketType);
+        assignment.setStatus(statusDecision.getStatus());
         assignment.setAssignedAt(LocalDateTime.now());
-        assignment.setAcknowledgedAt(isManual ? LocalDateTime.now() : null);
+        assignment.setAcknowledgedAt(statusDecision.isAcknowledgedNow() ? LocalDateTime.now() : null);
         assignment.setReassigned(false);
          
         TicketAssignment saved = ticketRepo.save(assignment);	
-        if (isManual && "SERVICE".equals(ticketType)) {
+        // Old hardcoded push-update gate (kept for reference — Drools rule above is
+        // behavior-identical):
+        // if (isManual && "SERVICE".equals(ticketType)) {
+        if (statusDecision.isShouldUpdateTicketAssignee()) {
             try {
                 updateTicketAssignee(request.getTicketId(),
                         selected.getSupportPersonId(), selected.getSupportPersonName(),
@@ -174,7 +197,19 @@ public class AssignmentServiceImpl implements AssignmentService {
                         request.getTicketId(), e.getMessage());
             }
         }
-         
+
+        // Start the jBPM "Wait for Engineer Acknowledgement" process for
+        // assignments that aren't already acknowledged. Manual assignments
+        // (acknowledgedNow == true) start OPEN and never needed the old
+        // scheduler either, so they don't enter the workflow.
+        if (!statusDecision.isAcknowledgedNow()) {
+            try {
+                processService.startAcknowledgementProcess(saved.getTicketId(), assignment.getPriority());
+            } catch (Exception e) {
+                log.warn("Could not start jBPM acknowledgement process for ticketId={}: {}",
+                        saved.getTicketId(), e.getMessage());
+            }
+        }
  
         //  Step 3 — Email notification to assigned agent
         String email = resolveUserEmail(selected.getSupportPersonId());
@@ -201,9 +236,24 @@ public class AssignmentServiceImpl implements AssignmentService {
             throw new AssignmentException("Only the assigned support person can acknowledge this ticket");
         }
  
+        Long pendingWorkItemId = assignment.getWorkItemId();
+
         assignment.setStatus(AssignmentConstants.STATUS_OPEN);
         assignment.setAcknowledgedAt(LocalDateTime.now());
+        assignment.setWorkItemId(null);
         TicketAssignment saved = ticketRepo.save(assignment);
+
+        // Signal jBPM: completes the pending "Wait for Engineer Acknowledgement"
+        // work item so the process instance moves to its End event. Non-fatal -
+        // the acknowledgement itself is already durably saved above.
+        if (pendingWorkItemId != null) {
+            try {
+                processService.completeAcknowledgement(pendingWorkItemId, saved.getTicketId());
+            } catch (Exception e) {
+                log.warn("Could not complete jBPM work item for ticketId={}: {}",
+                        saved.getTicketId(), e.getMessage());
+            }
+        }
  
         // updateTicketAssignee writes IN_PROGRESS history inside ticket-service.
         // We do NOT write another ASSIGNED row here — that was already written
@@ -236,6 +286,11 @@ public class AssignmentServiceImpl implements AssignmentService {
     }
  
     // ── checkAndReassignIfTimeout ────────────────────────────────────────────
+    // Manual/admin fallback entry point (still reachable via
+    // POST /api/assignments/{ticketId}/check-timeout). In normal operation
+    // this is no longer polled by a scheduler - the jBPM boundary timer
+    // calls reassignFromWorkflowTimeout(...) below instead - but the API is
+    // kept unchanged so nothing that already calls it breaks.
     @Override
     public AssignmentResponse checkAndReassignIfTimeout(Long ticketId) {
         TicketAssignment assignment = ticketRepo.findByTicketId(ticketId)
@@ -246,10 +301,58 @@ public class AssignmentServiceImpl implements AssignmentService {
             return mapper.toResponse(assignment);
         }
  
-        if (!LocalDateTime.now().isAfter(assignment.getAssignedAt().plusMinutes(30))) {
+        // Old hardcoded check (kept for reference — Drools rule below is behavior-identical,
+        // defaulting to 30 minutes for every priority just like this line did):
+        // if (!LocalDateTime.now().isAfter(assignment.getAssignedAt().plusMinutes(30))) {
+        //     return mapper.toResponse(assignment);
+        // }
+        int timeoutMinutes = decisionService.reassignmentTimeoutMinutes(assignment.getPriority());
+        if (!LocalDateTime.now().isAfter(assignment.getAssignedAt().plusMinutes(timeoutMinutes))) {
             return mapper.toResponse(assignment);
         }
  
+        return performReassignment(assignment);
+    }
+
+    // ── reassignFromWorkflowTimeout ──────────────────────────────────────────
+    // Invoked by ReassignEngineerWorkItemHandler when the jBPM boundary timer
+    // fires. The timer's own duration was set from
+    // AssignmentDecisionService#reassignmentTimeoutMinutes(...) at process
+    // start, so elapsed time is not re-derived here - only the acknowledgement
+    // race is re-checked (the engineer may have acknowledged a moment before
+    // the timer fired).
+    @Override
+    public AssignmentResponse reassignFromWorkflowTimeout(Long ticketId) {
+        TicketAssignment assignment = ticketRepo.findByTicketId(ticketId)
+                .orElseThrow(() -> new ResourceNotFoundException(AssignmentConstants.TICKET_NOT_FOUND + ticketId));
+
+        if (assignment.getAcknowledgedAt() != null ||
+            !AssignmentConstants.STATUS_ASSIGNED.equals(assignment.getStatus())) {
+            log.info("Skipping workflow-timeout reassignment for ticketId={} - already acknowledged/handled", ticketId);
+            return mapper.toResponse(assignment);
+        }
+
+        return performReassignment(assignment);
+    }
+
+    // ── linkAcknowledgementWorkItem ──────────────────────────────────────────
+    @Override
+    public void linkAcknowledgementWorkItem(Long ticketId, Long processInstanceId, Long workItemId) {
+        ticketRepo.findByTicketId(ticketId).ifPresent(a -> {
+            a.setProcessInstanceId(processInstanceId);
+            a.setWorkItemId(workItemId);
+            ticketRepo.save(a);
+        });
+    }
+
+    // ── performReassignment ──────────────────────────────────────────────────
+    // Single copy of the "pick next engineer, update assignment + capacity,
+    // notify" logic shared by checkAndReassignIfTimeout(...) (manual/admin
+    // trigger) and reassignFromWorkflowTimeout(...) (jBPM boundary timer).
+    // This is exactly the body that used to live inline in
+    // checkAndReassignIfTimeout before jBPM was introduced - unchanged.
+    private AssignmentResponse performReassignment(TicketAssignment assignment) {
+        Long ticketId = assignment.getTicketId();
         List<SupportPersonnelCapacity> active = capacityRepo.findByActiveTrue();
         Long currentPersonId = assignment.getSupportPersonId();
         String previousName  = assignment.getSupportPersonName();
@@ -262,6 +365,10 @@ public class AssignmentServiceImpl implements AssignmentService {
         assignment.setStatus(AssignmentConstants.STATUS_REASSIGNED);
         assignment.setAssignedAt(LocalDateTime.now());
         assignment.setReassigned(true);
+        // The BPMN2 process loops back to the acknowledgement task for the new
+        // engineer under the SAME process instance - clear only the (now
+        // cancelled) work item id, keep processInstanceId as-is.
+        assignment.setWorkItemId(null);
         ticketRepo.save(assignment);
  
         // Write ASSIGNED history for the reassignment
@@ -319,7 +426,10 @@ public class AssignmentServiceImpl implements AssignmentService {
                 .stream()
                 .anyMatch(c -> c.getSupportPersonId().equals(userId));
  
-        if (exists) {
+        // Old hardcoded duplicate check (kept for reference — Drools rule below is
+        // behavior-identical):
+        // if (exists) {
+        if (!decisionService.shouldCreateCapacityEntry(exists)) {
             log.info("Capacity entry already exists for userId={}, skipping", userId);
             return;
         }

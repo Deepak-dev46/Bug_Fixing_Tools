@@ -34,6 +34,14 @@ public class TicketAssignment {
     private LocalDateTime acknowledgedAt;
     @Column(name = "reassigned")
     private Boolean reassigned;
+    // jBPM linkage: identifies the running "Wait for Engineer Acknowledgement"
+    // process/work item for this assignment, if one is active. Both are null
+    // once acknowledged (process ended) or if the assignment never needed to
+    // wait (manual assignments start already-acknowledged).
+    @Column(name = "process_instance_id")
+    private Long processInstanceId;
+    @Column(name = "work_item_id")
+    private Long workItemId;
 
     public TicketAssignment() {}
     public Long getAssignmentId() { return assignmentId; }
@@ -62,4 +70,8 @@ public class TicketAssignment {
     public void setAcknowledgedAt(LocalDateTime acknowledgedAt) { this.acknowledgedAt = acknowledgedAt; }
     public Boolean getReassigned() { return reassigned; }
     public void setReassigned(Boolean reassigned) { this.reassigned = reassigned; }
+    public Long getProcessInstanceId() { return processInstanceId; }
+    public void setProcessInstanceId(Long processInstanceId) { this.processInstanceId = processInstanceId; }
+    public Long getWorkItemId() { return workItemId; }
+    public void setWorkItemId(Long workItemId) { this.workItemId = workItemId; }
 }

@@ -43,8 +43,11 @@ import com.rvz.serviceeverz.repository.ProblemIncidentLinkRepository;
 import com.rvz.serviceeverz.repository.ProblemNoteRepository;
 import com.rvz.serviceeverz.repository.ProblemRepository;
 import com.rvz.serviceeverz.repository.ProblemSubCategoryRepository;
+import com.rvz.serviceeverz.workflow.WorkflowEngineService;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 public class ProblemServiceImpl implements ProblemService {
@@ -61,6 +64,7 @@ public class ProblemServiceImpl implements ProblemService {
     private final IncidentFeignClient           incidentClient;
     private final UserFeignClient               userClient;
     private final ProblemNotificationService    notifService;
+    private final WorkflowEngineService         workflowEngineService;
  
     public ProblemServiceImpl(ProblemRepository problemRepo,
                               ProblemCategoryRepository categoryRepo,
@@ -71,7 +75,8 @@ public class ProblemServiceImpl implements ProblemService {
                               ProblemNoteRepository noteRepo,
                               IncidentFeignClient incidentClient,
                               UserFeignClient userClient,
-                              ProblemNotificationService notifService) {
+                              ProblemNotificationService notifService,
+                              WorkflowEngineService workflowEngineService) {
         this.problemRepo     = problemRepo;
         this.categoryRepo    = categoryRepo;
         this.subCategoryRepo = subCategoryRepo;
@@ -82,6 +87,11 @@ public class ProblemServiceImpl implements ProblemService {
         this.incidentClient  = incidentClient;
         this.userClient      = userClient;
         this.notifService    = notifService;
+        this.workflowEngineService = workflowEngineService;
+    }
+
+    private static String correlationKey(Long problemId) {
+        return "PROBLEM-" + problemId;
     }
  
     // ── Helpers ──────────────────────────────────────────────────
@@ -228,6 +238,21 @@ public class ProblemServiceImpl implements ProblemService {
         return r;
     }
  
+    /**
+     * Use case #31 — spawns the short-lived "problemIncidentLinkProcess" sub-process for a
+     * single ProblemIncidentLink event. Fully automatic (a single script task, no wait
+     * states), so it runs to completion and is disposed before this call returns.
+     */
+    private void startIncidentLinkSubProcess(Long problemId, Long incidentId) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("problemId", problemId);
+        params.put("incidentId", incidentId);
+        // Unique correlation key per invocation — this sub-process always completes
+        // synchronously, so nothing ever needs to look it back up afterwards.
+        String correlationKey = "PROBLEM-" + problemId + "-INCIDENT-LINK-" + incidentId + "-" + System.nanoTime();
+        workflowEngineService.startProcess(WorkflowEngineService.PROBLEM_INCIDENT_LINK_PROCESS_ID, correlationKey, params);
+    }
+
     // ── Problem Lifecycle ─────────────────────────────────────────
  
     @Override
@@ -264,6 +289,15 @@ public class ProblemServiceImpl implements ProblemService {
         p = problemRepo.save(p);
         p.setProblemNumber(String.format("PRB-%06d", p.getId()));
         p = problemRepo.save(p);
+
+        // Use case #31 — start the jBPM "problemResolutionProcess"; it parks immediately
+        // at the "SubmitRca" wait node (the first human-task ITIL stage).
+        Map<String, Object> params = new HashMap<>();
+        params.put("problemId", p.getId());
+        long processInstanceId = workflowEngineService.startProcess(
+            WorkflowEngineService.PROBLEM_RESOLUTION_PROCESS_ID, correlationKey(p.getId()), params);
+        p.setProcessInstanceId(processInstanceId);
+        p = problemRepo.save(p);
      
         // auto-link triggering incident
         if (request.getTriggeringIncidentId() != null) {
@@ -275,6 +309,7 @@ public class ProblemServiceImpl implements ProblemService {
             link.setLinkedBySpId(request.getCreatedBySpId());
             link.setNotes("Auto-linked as triggering incident during problem creation");
             linkRepo.save(link);
+            startIncidentLinkSubProcess(p.getId(), request.getTriggeringIncidentId());
         }
      
         log.info("Problem {} created with managerId={} auto-resolved from user service",
@@ -301,6 +336,7 @@ public class ProblemServiceImpl implements ProblemService {
         link.setLinkedBySpId(request.getLinkedBySpId());
         link.setNotes(request.getNotes());
         linkRepo.save(link);
+        startIncidentLinkSubProcess(p.getId(), request.getIncidentId());
  
         if (p.getStatus() == ProblemStatus.LOGGED) {
             p.setStatus(ProblemStatus.UNDER_INVESTIGATION);
@@ -342,6 +378,7 @@ public class ProblemServiceImpl implements ProblemService {
             link.setLinkedBySpId(request.getLinkedBySpId());
             link.setNotes(request.getNotes());
             linkRepo.save(link);
+            startIncidentLinkSubProcess(p.getId(), incidentId);
 
             try {
                 incidentClient.updateIncidentStatus(incidentId, "IN_PROGRESS");
@@ -388,7 +425,11 @@ public class ProblemServiceImpl implements ProblemService {
  
         if (p.getStatus() == ProblemStatus.RESOLVED || p.getStatus() == ProblemStatus.CLOSED)
             throw new IllegalStateException("Cannot update a resolved/closed problem.");
- 
+
+        // Use case #31 — signal the "SubmitRca" wait node, advancing the jBPM
+        // problemResolutionProcess to its "ProvideWorkaround" wait node.
+        workflowEngineService.signal(correlationKey(p.getId()), "SubmitRca", Map.of());
+
         p.setRootCause(request.getRootCause());
         p.setStatus(ProblemStatus.RCA_IN_PROGRESS);
         p = problemRepo.save(p);
@@ -404,7 +445,10 @@ public class ProblemServiceImpl implements ProblemService {
  
         if (p.getStatus() == ProblemStatus.RESOLVED || p.getStatus() == ProblemStatus.CLOSED)
             throw new IllegalStateException("Cannot update a resolved/closed problem.");
- 
+
+        // Use case #31 — signal "ProvideWorkaround", advancing to "ApplyPermanentFix".
+        workflowEngineService.signal(correlationKey(p.getId()), "ProvideWorkaround", Map.of());
+
         p.setWorkaround(request.getWorkaround());
         p.setWorkaroundProvidedAt(LocalDateTime.now());
         p.setStatus(ProblemStatus.WORKAROUND_PROVIDED);
@@ -421,7 +465,12 @@ public class ProblemServiceImpl implements ProblemService {
  
         if (p.getStatus() == ProblemStatus.RESOLVED || p.getStatus() == ProblemStatus.CLOSED)
             throw new IllegalStateException("Problem is already resolved/closed.");
- 
+
+        // Use case #31 — signal "ApplyPermanentFix" (this stage both applies the fix and
+        // records the Known Error, matching the use case's "Known Error Recorded ->
+        // Permanent Fix" pairing), advancing to "CloseProblem".
+        workflowEngineService.signal(correlationKey(p.getId()), "ApplyPermanentFix", Map.of());
+
         p.setPermanentFix(request.getPermanentFix());
         p.setPermanentFixAppliedAt(LocalDateTime.now());
         p.setStatus(ProblemStatus.PERMANENT_FIX_IN_PROGRESS);
@@ -471,7 +520,10 @@ public class ProblemServiceImpl implements ProblemService {
  
         if (p.getStatus() == ProblemStatus.CLOSED)
             throw new IllegalStateException("Problem is already closed.");
- 
+
+        // Use case #31 — signal "CloseProblem", completing the jBPM problemResolutionProcess.
+        workflowEngineService.signal(correlationKey(p.getId()), "CloseProblem", Map.of());
+
         p.setStatus(ProblemStatus.CLOSED);
         p.setClosedAt(LocalDateTime.now());
         p = problemRepo.save(p);
@@ -496,6 +548,16 @@ public class ProblemServiceImpl implements ProblemService {
         p.setReopenCount(p.getReopenCount() == null ? 1 : p.getReopenCount() + 1);
         // clear the previous closure so the problem reads as actively being reassessed
         p.setClosedAt(null);
+        p = problemRepo.save(p);
+
+        // Use case #31 — the previous jBPM process instance already ran to completion when
+        // the problem was closed, so reopening starts a brand-new instance, parked again at
+        // "SubmitRca" (a reopened problem needs to be re-investigated from RCA onward).
+        Map<String, Object> params = new HashMap<>();
+        params.put("problemId", p.getId());
+        long processInstanceId = workflowEngineService.startProcess(
+            WorkflowEngineService.PROBLEM_RESOLUTION_PROCESS_ID, correlationKey(p.getId()), params);
+        p.setProcessInstanceId(processInstanceId);
         p = problemRepo.save(p);
 
         // Auto-log an internal note capturing why the problem was reassessed

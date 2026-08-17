@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.rvz.serviceeverz.dto.request.CreateChangePlanRequest;
 import com.rvz.serviceeverz.dto.request.ManagerDecisionRequest;
+import com.rvz.serviceeverz.dto.request.ManualOverrideDecisionRequest;
 import com.rvz.serviceeverz.dto.request.UpdateChangePlanRequest;
 import com.rvz.serviceeverz.dto.response.ApiResponse;
 import com.rvz.serviceeverz.dto.response.ChangeAuditLogResponse;
@@ -50,6 +51,23 @@ public class ChangePlanController {
     @PostMapping("/{id}/decision")
     public ResponseEntity<ApiResponse<ChangePlanResponse>> makeDecision(@PathVariable Long id, @Valid @RequestBody ManagerDecisionRequest request) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Decision recorded", changePlanService.makeDecision(id, request)));
+    }
+
+    @PostMapping("/{id}/freeze-conflict-decision")
+    public ResponseEntity<ApiResponse<ChangePlanResponse>> resolveFreezeConflict(@PathVariable Long id,
+                                                                                  @Valid @RequestBody ManualOverrideDecisionRequest request) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Freeze conflict resolved", changePlanService.resolveFreezeConflict(id, request)));
+    }
+
+    @PostMapping("/{id}/implement")
+    public ResponseEntity<ApiResponse<ChangePlanResponse>> markImplemented(@PathVariable Long id, @RequestParam Long actorId) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Change marked as implemented", changePlanService.markImplemented(id, actorId)));
+    }
+
+    @PostMapping("/{id}/close")
+    public ResponseEntity<ApiResponse<ChangePlanResponse>> closeChange(@PathVariable Long id, @RequestParam Long actorId,
+                                                                        @RequestParam(required = false) String comment) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Change closed", changePlanService.closeChange(id, actorId, comment)));
     }
 
     @GetMapping

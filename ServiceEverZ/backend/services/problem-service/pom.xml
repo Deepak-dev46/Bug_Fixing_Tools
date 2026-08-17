@@ -17,6 +17,10 @@
 
 	<properties>
 		<java.version>17</java.version>
+		<!-- Last jBPM 7.x ("classic") release on Maven Central; used embedded (no
+		     jbpm-persistence-jpa / jbpm-human-task-service) to avoid a javax/Hibernate-5
+		     stack clash with this service's own Jakarta/Hibernate 6 JPA entities. -->
+		<jbpm.version>7.74.1.Final</jbpm.version>
 	</properties>
 
 	<!-- ✅ FIXED: Correct placement -->
@@ -84,6 +88,33 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
+		</dependency>
+
+		<!--  jBPM — embedded, lightweight process engine for use case #31
+		      (Problem-to-Known-Error Resolution). See workflow/WorkflowEngineService.java
+		      for why jbpm-bpmn2 + kie-internal alone (no persistence/human-task modules). -->
+		<dependency>
+			<groupId>org.jbpm</groupId>
+			<artifactId>jbpm-bpmn2</artifactId>
+			<version>${jbpm.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>org.kie</groupId>
+			<artifactId>kie-internal</artifactId>
+			<version>${jbpm.version}</version>
+		</dependency>
+		<!-- jBPM 7.74.1.Final still ships a javax.xml.bind (JAXB) dependency that is no
+		     longer on the JDK 17 bootclasspath by default; pull the API + runtime in
+		     explicitly so BPMN2 XML parsing works standalone. -->
+		<dependency>
+			<groupId>javax.xml.bind</groupId>
+			<artifactId>jaxb-api</artifactId>
+			<version>2.3.1</version>
+		</dependency>
+		<dependency>
+			<groupId>org.glassfish.jaxb</groupId>
+			<artifactId>jaxb-runtime</artifactId>
+			<version>2.3.6</version>
 		</dependency>
 
 	</dependencies>
