@@ -28,6 +28,9 @@ public interface KnowledgeBaseService {
 
 	List<ApprovalResponse> getApprovalsByVersion(Long versionId);
 
+	/** Reassigns the reviewer on the still-pending (PENDING) approval task for a version. */
+	ApprovalResponse reassignReviewer(Long versionId, ReassignReviewerRequest request);
+
 	ArticleDetailResponse createNewVersionViaForm(Long articleId, CreateArticleRequest request);
 
 	ArticleDetailResponse createNewVersionViaPdf(Long articleId, String title, String description, Long authorId,

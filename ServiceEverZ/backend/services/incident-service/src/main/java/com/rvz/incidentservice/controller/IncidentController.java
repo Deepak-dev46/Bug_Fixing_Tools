@@ -159,6 +159,25 @@ public class IncidentController {
     }
  
     
+    /**
+     * GET /api/incidents/{incidentId}/workflow
+     * Read-only view into the rule-based workflow engine that replaced jBPM:
+     * current stage (Reported/Categorized/Assigned/Investigating/Resolved/Closed)
+     * and whether/where it was escalated into a Problem record.
+     */
+    @GetMapping("/{incidentId}/workflow")
+    public ResponseEntity<ApiResponse<com.rvz.incidentservice.workflow.WorkflowInfoResponse>> getWorkflow(
+            @PathVariable Long incidentId) {
+        IncidentResponse incident = incidentService.getIncident(incidentId);
+        com.rvz.incidentservice.workflow.WorkflowInfoResponse info =
+                new com.rvz.incidentservice.workflow.WorkflowInfoResponse(
+                        incident.getIncidentId(),
+                        incident.getWorkflowStage(),
+                        Boolean.TRUE.equals(incident.getEscalatedToProblem()),
+                        incident.getLinkedProblemId());
+        return ResponseEntity.ok(ok("Workflow status fetched successfully", info));
+    }
+
     /** Health check */
     @GetMapping("/health")
     public ResponseEntity<ApiResponse<String>> health() {

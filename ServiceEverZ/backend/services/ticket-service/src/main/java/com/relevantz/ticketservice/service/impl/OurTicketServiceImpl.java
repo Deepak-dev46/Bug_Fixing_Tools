@@ -44,6 +44,8 @@ import com.relevantz.ticketservice.repository.TicketRepository;
 import com.relevantz.ticketservice.rules.TicketDecisionFacts;
 import com.relevantz.ticketservice.rules.TicketDecisionService;
 import com.relevantz.ticketservice.service.OurTicketService;
+import com.relevantz.ticketservice.workflow.TicketWorkflowEngine;
+import com.relevantz.ticketservice.workflow.WorkflowTransition;
 
 @Service
 @Transactional
@@ -68,12 +70,13 @@ public class OurTicketServiceImpl implements OurTicketService {
 	private final ServiceCatalogClient catalogClient;
     private final TicketAccessPeriodRepository accessPeriodRepo;
 	private final TicketDecisionService ticketDecisionService;
+	private final TicketWorkflowEngine workflowEngine;
 
 	public OurTicketServiceImpl(TicketRepository ticketRepo, TicketQueueRepository queueRepo,
 			TicketHistoryRepository historyRepo, TicketAttachmentRepository attachmentRepo,
 			MasterDataClient masterClient, RmoClient rmoClient, ApprovalClient approvalClient, MailClient mailClient,
 			UserServiceClient userServiceClient, ServiceCatalogClient catalogClient,TicketAccessPeriodRepository accessPeriodRepo,
-			TicketDecisionService ticketDecisionService) {
+			TicketDecisionService ticketDecisionService, TicketWorkflowEngine workflowEngine) {
 		this.ticketRepo = ticketRepo;
 		this.queueRepo = queueRepo;
 		this.historyRepo = historyRepo;
@@ -86,6 +89,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 		this.catalogClient = catalogClient;
 		this.accessPeriodRepo=accessPeriodRepo;
 		this.ticketDecisionService = ticketDecisionService;
+		this.workflowEngine = workflowEngine;
 	}
 
 	/*
@@ -759,12 +763,16 @@ public class OurTicketServiceImpl implements OurTicketService {
 		Ticket ticket = ticketRepo.findById(ticketId)
 	            .orElseThrow(() -> new RuntimeException("Ticket not found: " + ticketId));
 	 
-	    // ADD THIS GUARD
-	    if (ticket.getStatus() == TicketStatus.RESOLVED
-	            || ticket.getStatus() == TicketStatus.CLOSED
-	            || ticket.getStatus() == TicketStatus.PENDING_USER_ACK) {
-	        throw new RuntimeException("Ticket is already resolved or pending acknowledgement");
-	    }
+	    // ✅ jBPM-style workflow validation — replaces the old manual "already
+	    // resolved / closed / pending ack" guard above. The ticket-lifecycle.bpmn2
+	    // process graph only has a "Resolve (await acknowledgement)" flow out of
+	    // In Progress / On Hold, guarded by requireResolutionNotes (exactly the
+	    // "can't move to Resolved without a resolution note" rule), so an illegal
+	    // call from RESOLVED/CLOSED/PENDING_USER_ACK is now rejected by the graph
+	    // itself with a clear, auditable reason.
+	    WorkflowTransition matchedFlow = workflowEngine.transition(ticket, TicketStatus.PENDING_USER_ACK,
+	            Map.of("resolutionNotes", resolutionMessage != null ? resolutionMessage : ""));
+
 		ticket.setResolutionNotes(resolutionMessage);
 
 		ticket.setStatus(TicketStatus.PENDING_USER_ACK);
@@ -791,7 +799,8 @@ public class OurTicketServiceImpl implements OurTicketService {
 		String actorName = (supportPersonName != null && !supportPersonName.isBlank())
 				? supportPersonName
 				: (supportName != null ? supportName : "Support Personnel");
-		history(saved, "Resolved by support — awaiting user acknowledgement",
+		history(saved, "Resolved by support — awaiting user acknowledgement (workflow: "
+				+ matchedFlow.getSourceRef() + " -> " + matchedFlow.getTargetRef() + ")",
 				supportPersonId, actorName);
 
 		// Email the requester
@@ -855,11 +864,10 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 				.orElseThrow(() -> new RuntimeException("Ticket not found: " + ticketId));
 
-		if (ticket.getStatus() != TicketStatus.PENDING_USER_ACK) {
-
-			throw new RuntimeException("Ticket is not pending user acknowledgement");
-
-		}
+		// ✅ jBPM-style workflow validation — Pending User Acknowledgement -> Resolved
+		// is the only outgoing flow from that node, so this enforces "not pending
+		// acknowledgement" the same as before, via the process graph.
+		workflowEngine.transition(ticket, TicketStatus.RESOLVED, Map.of());
 
 		ticket.setStatus(TicketStatus.RESOLVED);
 		ticket.setAcknowledgeToken(null);
@@ -894,9 +902,10 @@ public class OurTicketServiceImpl implements OurTicketService {
 		Ticket ticket = ticketRepo.findByAcknowledgeToken(token)
 				.orElseThrow(() -> new RuntimeException("This acknowledgement link is invalid or has already been used."));
 
-		if (ticket.getStatus() != TicketStatus.PENDING_USER_ACK) {
-			throw new RuntimeException("This ticket has already been acknowledged.");
-		}
+		// ✅ jBPM-style workflow validation — same Pending User Acknowledgement ->
+		// Resolved flow as userAcknowledge(); rejects an already-acknowledged
+		// ticket with a clear, process-driven reason.
+		workflowEngine.transition(ticket, TicketStatus.RESOLVED, Map.of());
 
 		ticket.setStatus(TicketStatus.RESOLVED);
 		ticket.setAcknowledgeToken(null); // single-use — invalidate immediately

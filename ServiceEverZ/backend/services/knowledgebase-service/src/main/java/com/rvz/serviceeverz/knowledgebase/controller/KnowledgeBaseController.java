@@ -107,6 +107,13 @@ public class KnowledgeBaseController {
     public ResponseEntity<ApiResponse<List<ApprovalResponse>>> getApprovals(@PathVariable Long versionId) {
         return ResponseEntity.ok(ApiResponse.success(service.getApprovalsByVersion(versionId)));
     }
+
+    // ── Reviewer Reassignment (jBPM human task) ──────────────────────────────
+    @PutMapping("/versions/{versionId}/reassign")
+    public ResponseEntity<ApiResponse<ApprovalResponse>> reassignReviewer(
+            @PathVariable Long versionId, @Valid @RequestBody ReassignReviewerRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Reviewer reassigned", service.reassignReviewer(versionId, request)));
+    }
  
     // ── New Version from PUBLISHED ───────────────────────────────────────────
     @PostMapping("/articles/{articleId}/versions/form")
