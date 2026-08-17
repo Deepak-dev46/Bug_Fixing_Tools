@@ -65,6 +65,20 @@ public void setAttachments(List<AttachmentDto> v)   { this.attachments = v; }
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
+    // Workflow engine info (additive — safe for existing clients to ignore)
+    private String workflowStage;
+    private Boolean escalatedToProblem;
+    private Long linkedProblemId;
+
+    public String getWorkflowStage() { return workflowStage; }
+    public void setWorkflowStage(String workflowStage) { this.workflowStage = workflowStage; }
+
+    public Boolean getEscalatedToProblem() { return escalatedToProblem; }
+    public void setEscalatedToProblem(Boolean escalatedToProblem) { this.escalatedToProblem = escalatedToProblem; }
+
+    public Long getLinkedProblemId() { return linkedProblemId; }
+    public void setLinkedProblemId(Long linkedProblemId) { this.linkedProblemId = linkedProblemId; }
+
     public IncidentResponse() {}
 
     // ── Getters / Setters ─────────────────────────────────────────────────────

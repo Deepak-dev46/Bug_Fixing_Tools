@@ -22,6 +22,7 @@ import com.rvz.incidentservice.exception.ResourceNotFoundException;
 import com.rvz.incidentservice.repository.IncidentAttachmentRepository;
 import com.rvz.incidentservice.repository.IncidentRepository;
 import com.rvz.incidentservice.service.IncidentService;
+import com.rvz.incidentservice.workflow.IncidentWorkflowEngine;
 
 @Service
 public class IncidentServiceImpl implements IncidentService {
@@ -29,11 +30,14 @@ public class IncidentServiceImpl implements IncidentService {
     private final IncidentRepository incidentRepository;
     private final MasterDataClient   masterDataClient;
     private final IncidentAttachmentRepository attachmentRepository;
+    private final IncidentWorkflowEngine workflowEngine;
     public IncidentServiceImpl(IncidentRepository incidentRepository,
-                               MasterDataClient masterDataClient,IncidentAttachmentRepository attachmentRepository) {
+                               MasterDataClient masterDataClient,IncidentAttachmentRepository attachmentRepository,
+                               IncidentWorkflowEngine workflowEngine) {
         this.incidentRepository = incidentRepository;
         this.masterDataClient   = masterDataClient;
         this.attachmentRepository =attachmentRepository;
+        this.workflowEngine = workflowEngine;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -86,7 +90,20 @@ public class IncidentServiceImpl implements IncidentService {
         incident.setCreatedAt(LocalDateTime.now());
         incident.setUpdatedAt(LocalDateTime.now());
 
+        // Workflow engine: "Incident Reported" — start of the Intake & Triage flow.
+        // Runs before the first save so workflowStage is persisted in the same insert.
+        workflowEngine.onReported(incident);
+
         Incident saved = incidentRepository.save(incident);
+
+        // Sync stage (category/assignment may already be known at creation time)
+        // and evaluate the escalation gateway; persist again if it changed anything.
+        try {
+            workflowEngine.syncAndEvaluate(saved);
+            saved = incidentRepository.save(saved);
+        } catch (Exception ignored) {
+            // Never let the workflow engine block incident creation.
+        }
 
         // Enrich transient fields
         try {
@@ -277,6 +294,9 @@ public class IncidentServiceImpl implements IncidentService {
         r.setResolutionNotes(i.getResolutionNotes());
         r.setCreatedAt(i.getCreatedAt());
         r.setUpdatedAt(i.getUpdatedAt());
+        r.setWorkflowStage(i.getWorkflowStage());
+        r.setEscalatedToProblem(i.getEscalatedToProblem());
+        r.setLinkedProblemId(i.getLinkedProblemId());
  
         // Load attachments and base64-encode for frontend
         if (i.getIncidentId() != null) {
@@ -341,6 +361,12 @@ public IncidentResponse updateIncident(Long incidentId, UpdateIncidentRequest re
 
 
     incident.setUpdatedAt(LocalDateTime.now());
+
+    // Workflow engine: keep workflowStage in sync with whatever legacy status/
+    // assignment fields were just changed, and (re-)evaluate the recurring /
+    // high-impact escalation gateway. Wrapped so it can never block the update.
+    try { workflowEngine.syncAndEvaluate(incident); } catch (Exception ignored) {}
+
     Incident saved = incidentRepository.save(incident);
  
     try { enrichWithMasterData(saved, null, null); } catch (Exception ignored) {}

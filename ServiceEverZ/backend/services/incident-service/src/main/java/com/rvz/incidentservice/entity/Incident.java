@@ -93,6 +93,27 @@ public class Incident {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    // ── Workflow engine (jBPM replacement) ─────────────────────────────────────
+    // Additive columns only — nothing above this line changes, so no existing
+    // caller of the Incident entity/API is affected.
+    @Column(name = "workflow_stage")
+    private String workflowStage;      // REPORTED / CATEGORIZED / ASSIGNED / INVESTIGATING / RESOLVED / CLOSED
+
+    @Column(name = "escalated_to_problem")
+    private Boolean escalatedToProblem = false;
+
+    @Column(name = "linked_problem_id")
+    private Long linkedProblemId;
+
+    public String getWorkflowStage() { return workflowStage; }
+    public void setWorkflowStage(String workflowStage) { this.workflowStage = workflowStage; }
+
+    public Boolean getEscalatedToProblem() { return escalatedToProblem; }
+    public void setEscalatedToProblem(Boolean escalatedToProblem) { this.escalatedToProblem = escalatedToProblem; }
+
+    public Long getLinkedProblemId() { return linkedProblemId; }
+    public void setLinkedProblemId(Long linkedProblemId) { this.linkedProblemId = linkedProblemId; }
+
     // ── Transient helpers (populated at query time, not stored) ───────────────
     @Transient private String categoryName;
     @Transient private String subCategoryName;
