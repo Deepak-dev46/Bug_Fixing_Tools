@@ -30,6 +30,7 @@ import com.serviceeverz.userservice.client.EmailClient;
 import com.serviceeverz.userservice.client.RoleServiceClient;
 import com.serviceeverz.userservice.client.dto.TempPwRequest;
 import com.serviceeverz.userservice.config.DataSeeder;
+import com.serviceeverz.userservice.event.UserEventPublisher;
 import com.serviceeverz.userservice.location.entity.Location;
 import com.serviceeverz.userservice.location.repository.LocationRepository;
 import com.serviceeverz.userservice.organization.entity.DepartmentEntity;
@@ -68,6 +69,7 @@ public class UserServiceImpl implements IUserService {
     private final IPasswordHistoryService passwordHistoryService;
     private final IPasswordPolicyService passwordPolicyService;
     private final RoleServiceClient roleServiceClient;
+    private final UserEventPublisher userEventPublisher;
  
     public UserServiceImpl(
             UserRepository repo,
@@ -80,7 +82,8 @@ public class UserServiceImpl implements IUserService {
             PasswordValidationUtil passwordValidationUtil,
             IPasswordHistoryService passwordHistoryService,
             IPasswordPolicyService passwordPolicyService,
-            RoleServiceClient roleServiceClient
+            RoleServiceClient roleServiceClient,
+            UserEventPublisher userEventPublisher
     ) {
         this.repo = repo;
         this.encoder = encoder;
@@ -93,6 +96,7 @@ public class UserServiceImpl implements IUserService {
         this.passwordHistoryService = passwordHistoryService;
         this.passwordPolicyService = passwordPolicyService;
         this.roleServiceClient = roleServiceClient;
+        this.userEventPublisher = userEventPublisher;
     }
  
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -242,6 +246,10 @@ public class UserServiceImpl implements IUserService {
                         String.valueOf(saved.getEmployeeId())
                 )
         );
+
+        // Publish USER_CREATED so role-service can initialize access and
+        // email-service can send an asynchronous welcome notification.
+        userEventPublisher.publishUserCreated(saved);
  
         return UserResponse.fromUser(saved);
     }
@@ -354,6 +362,7 @@ public class UserServiceImpl implements IUserService {
                     User saved = repo.save(u);
                     emailClient.sendTempPassword(
                             new TempPwRequest(saved.getEmail(), tempPw, String.valueOf(saved.getEmployeeId())));
+                    userEventPublisher.publishUserCreated(saved);
                     created.add(UserResponse.fromUser(saved));
  
                 } catch (Exception e) {

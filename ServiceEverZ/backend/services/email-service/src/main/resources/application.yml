@@ -14,6 +14,22 @@ spring:
           auth: true
           starttls:
             enable: true
+  kafka:
+    bootstrap-servers: kafka:9092
+    consumer:
+      group-id: email-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.serviceeverz.emailservice.event
+        spring.json.value.default.type: com.serviceeverz.emailservice.event.UserCreatedEvent
+        spring.json.use.type.headers: false
+
+app:
+  kafka:
+    topic:
+      user-created: user.created
 
 eureka:
   client:
