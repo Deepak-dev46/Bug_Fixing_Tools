@@ -92,6 +92,11 @@ public class Problem {
 
 	private LocalDateTime updatedAt;
 
+	/** ID of the currently running (or last-run) jBPM "problemResolutionProcess" instance
+	 *  driving this problem's ITIL-stage lifecycle. In-memory engine — see
+	 *  WorkflowEngineService; mainly useful for logging/debugging. */
+	private Long processInstanceId;
+
 	@PrePersist
 	public void onCreate() {
 		this.createdAt = LocalDateTime.now();
@@ -285,5 +290,13 @@ public class Problem {
 
 	public void setUpdatedAt(LocalDateTime updatedAt) {
 		this.updatedAt = updatedAt;
+	}
+
+	public Long getProcessInstanceId() {
+		return processInstanceId;
+	}
+
+	public void setProcessInstanceId(Long processInstanceId) {
+		this.processInstanceId = processInstanceId;
 	}
 }

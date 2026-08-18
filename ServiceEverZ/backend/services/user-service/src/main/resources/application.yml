@@ -45,10 +45,10 @@ eureka:
  
 admin:
   default:
-    email: sneha.veerakumar@relevantz.com
+    email: mathavan.muthuraja@relevantz.com
     password: Admin@123
-    firstName: Sneha
-    lastName: Veerakumar
+    firstName: Mathavan
+    lastName: Raj
     employeeId: 1001
  
 mail:

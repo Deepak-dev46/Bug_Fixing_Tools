@@ -76,6 +76,11 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
+        <!--  Kafka — email automation events (ticket created/assigned/resolved/closed/etc.)  -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
         <!--  Testing  -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

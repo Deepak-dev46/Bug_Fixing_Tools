@@ -29,6 +29,27 @@ public class TicketSla {
     @Column(name = "breached")
     private Boolean breached;
 
+    // ── Timer/boundary-event replacement (jBPM) ─────────────────────────────
+    // Additive columns only — the scheduler below uses these to emulate the
+    // jBPM timer + boundary-event behaviour without any workflow engine.
+    @Column(name = "warning_notified_at")
+    private LocalDateTime warningNotifiedAt;
+
+    @Column(name = "escalated_at")
+    private LocalDateTime escalatedAt;
+
+    @Column(name = "escalation_level")
+    private Integer escalationLevel = 0;
+
+    public LocalDateTime getWarningNotifiedAt() { return warningNotifiedAt; }
+    public void setWarningNotifiedAt(LocalDateTime warningNotifiedAt) { this.warningNotifiedAt = warningNotifiedAt; }
+
+    public LocalDateTime getEscalatedAt() { return escalatedAt; }
+    public void setEscalatedAt(LocalDateTime escalatedAt) { this.escalatedAt = escalatedAt; }
+
+    public Integer getEscalationLevel() { return escalationLevel; }
+    public void setEscalationLevel(Integer escalationLevel) { this.escalationLevel = escalationLevel; }
+
     public TicketSla() {}
     public int getSlaId() { return slaId; }
     public void setSlaId(int slaId) { this.slaId = slaId; }
