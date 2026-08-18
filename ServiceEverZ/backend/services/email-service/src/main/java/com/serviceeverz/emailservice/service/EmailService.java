@@ -74,4 +74,32 @@ public class EmailService {
 			throw new RuntimeException(e);
 		}
 	}
+
+	public void sendWelcomeEmail(String to, String firstName, String lastName, String designationName) {
+		try {
+			MimeMessage msg = mailSender.createMimeMessage();
+			MimeMessageHelper helper = new MimeMessageHelper(msg, true, "UTF-8");
+			helper.setTo(to);
+			helper.setSubject("Welcome to ServiceEverZ 360!");
+
+			String fullName = ((firstName == null ? "" : firstName) + " "
+					+ (lastName == null ? "" : lastName)).trim();
+			String roleLine = (designationName == null || designationName.isBlank())
+					? ""
+					: "<p>Your designation: <b>" + designationName + "</b></p>";
+
+			helper.setText(
+					"<html><body>"
+							+ "<h3>Welcome to ServiceEverZ 360, " + (fullName.isBlank() ? "there" : fullName) + "!</h3>"
+							+ "<p>Your account has been created successfully.</p>"
+							+ roleLine
+							+ "<p>Check your inbox for a separate email with your temporary login password.</p>"
+							+ "</body></html>",
+					true
+			);
+			mailSender.send(msg);
+		} catch (Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
 }
