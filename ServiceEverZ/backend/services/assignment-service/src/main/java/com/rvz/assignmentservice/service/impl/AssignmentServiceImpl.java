@@ -16,20 +16,20 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.rvz.assignmentservice.client.MailClient;
 import com.rvz.assignmentservice.client.MasterDataClient;
 import com.rvz.assignmentservice.client.SlaClient;
 import com.rvz.assignmentservice.client.TicketClient;
 import com.rvz.assignmentservice.config.AssignmentConstants;
 import com.rvz.assignmentservice.config.AssignmentMapper;
 import com.rvz.assignmentservice.dto.request.AcknowledgeRequest;
-import com.rvz.assignmentservice.dto.request.EmailRequest;
 import com.rvz.assignmentservice.dto.request.TriggerAssignmentRequest;
 import com.rvz.assignmentservice.dto.response.AssignmentResponse;
 import com.rvz.assignmentservice.entity.SupportPersonnelCapacity;
 import com.rvz.assignmentservice.entity.TicketAssignment;
+import com.rvz.assignmentservice.event.EmailEventType;
 import com.rvz.assignmentservice.exception.AssignmentException;
 import com.rvz.assignmentservice.exception.ResourceNotFoundException;
+import com.rvz.assignmentservice.kafka.EmailEventProducer;
 import com.rvz.assignmentservice.repository.SupportPersonnelCapacityRepository;
 import com.rvz.assignmentservice.repository.TicketAssignmentRepository;
 import com.rvz.assignmentservice.rules.AssignmentDecisionService;
@@ -48,7 +48,7 @@ public class AssignmentServiceImpl implements AssignmentService {
     private final TicketAssignmentRepository          ticketRepo;
     private final SupportPersonnelCapacityRepository  capacityRepo;
     private final AssignmentMapper                    mapper;
-    private final MailClient                          mailClient;
+    private final EmailEventProducer                  emailEventProducer;
     private final MasterDataClient                    masterDataClient;
     private final TicketClient                        ticketClient;
     private final com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient;
@@ -69,7 +69,7 @@ public class AssignmentServiceImpl implements AssignmentService {
     public AssignmentServiceImpl(TicketAssignmentRepository ticketRepo,
                                   SupportPersonnelCapacityRepository capacityRepo,
                                   AssignmentMapper mapper,
-                                  MailClient mailClient,
+                                  EmailEventProducer emailEventProducer,
                                   MasterDataClient masterDataClient,
                                   TicketClient ticketClient,
                                   com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient,
@@ -79,7 +79,7 @@ public class AssignmentServiceImpl implements AssignmentService {
         this.ticketRepo            = ticketRepo;
         this.capacityRepo          = capacityRepo;
         this.mapper                = mapper;
-        this.mailClient            = mailClient;
+        this.emailEventProducer    = emailEventProducer;
         this.masterDataClient      = masterDataClient;
         this.ticketClient          = ticketClient;
         this.supportResourceClient = supportResourceClient;
@@ -343,7 +343,8 @@ public class AssignmentServiceImpl implements AssignmentService {
                 "Ticket Assigned — #" + request.getTicketId(),
                 "Ticket #" + request.getTicketId() + " has been assigned to you ("
                 + selected.getSupportPersonName() + ").\n"
-                + "Please acknowledge within 30 minutes via the Support Dashboard.");
+                + "Please acknowledge within 30 minutes via the Support Dashboard.",
+                EmailEventType.TICKET_ASSIGNED, request.getTicketId());
         }
  
         return mapper.toResponse(saved);
@@ -456,7 +457,8 @@ public class AssignmentServiceImpl implements AssignmentService {
                     "Ticket #" + assignment.getTicketId() + " — Assigned and In Progress",
                     "Your IT service ticket #" + assignment.getTicketId()
                     + " has been assigned to " + assignment.getSupportPersonName()
-                    + " and is now in progress.");
+                    + " and is now in progress.",
+                    EmailEventType.ASSIGNMENT_ACKNOWLEDGED, assignment.getTicketId());
             } catch (Exception e) {
                 log.warn("Email failed: {}", e.getMessage());
             }
@@ -531,7 +533,8 @@ public class AssignmentServiceImpl implements AssignmentService {
                 "Ticket Not Acknowledged — Escalation #" + ticketId,
                 previousName + " did not acknowledge ticket #" + ticketId
                 + " within 30 minutes. The ticket has been reassigned to "
-                + next.getSupportPersonName() + ".");
+                + next.getSupportPersonName() + ".",
+                EmailEventType.ASSIGNMENT_ESCALATED, ticketId);
         }
  
         String newEmail = resolveUserEmail(next.getSupportPersonId());
@@ -540,7 +543,8 @@ public class AssignmentServiceImpl implements AssignmentService {
                 "Ticket Reassigned to You — #" + ticketId,
                 "Ticket #" + ticketId + " has been reassigned to you ("
                 + next.getSupportPersonName() + "). "
-                + "Please acknowledge within 30 minutes via the Support Dashboard.");
+                + "Please acknowledge within 30 minutes via the Support Dashboard.",
+                EmailEventType.TICKET_REASSIGNED, ticketId);
         }
  
         return mapper.toResponse(assignment);
@@ -708,12 +712,21 @@ public class AssignmentServiceImpl implements AssignmentService {
         return statusMap;
     }
 
+    // Back-compat overload — publishes as GENERIC when the caller hasn't
+    // tagged a specific lifecycle event.
     private void sendEmail(String to, String subject, String body) {
+        sendEmail(to, subject, body, EmailEventType.GENERIC, null);
+    }
+
+    // Publishes to Kafka instead of calling mail-service synchronously over
+    // Feign. Never throws — a broker hiccup must not roll back the
+    // assignment transaction that triggered the email.
+    private void sendEmail(String to, String subject, String body, EmailEventType eventType, Long ticketId) {
         try {
-            mailClient.sendEmail(new EmailRequest(to, subject, body, false));
-            log.info("Email sent to {}", to);
+            emailEventProducer.publish(eventType, to, subject, body, false, ticketId, null);
+            log.info("Email event {} published to {}", eventType, to);
         } catch (Exception ex) {
-            log.warn("Email send failed to {}: {}", to, ex.getMessage());
+            log.warn("Email event {} publish failed to {}: {}", eventType, to, ex.getMessage());
         }
     }
  
