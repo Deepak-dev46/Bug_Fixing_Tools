@@ -8,5 +8,6 @@ import java.util.*;
 public interface KbApprovalRepository extends JpaRepository<KbApproval, Long> {
     List<KbApproval> findByArticleVersionId(Long versionId);
     Optional<KbApproval> findByArticleVersionIdAndStatus(Long versionId, ApprovalStatus status);
+    Optional<KbApproval> findByWorkItemId(Long workItemId);
 }
  

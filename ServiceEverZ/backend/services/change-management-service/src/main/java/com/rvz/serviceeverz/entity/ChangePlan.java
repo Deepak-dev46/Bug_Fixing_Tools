@@ -52,6 +52,12 @@ public class ChangePlan {
 	@Column(name = "updated_at")
 	private LocalDateTime updatedAt;
 
+	/** ID of the currently running (or last-run) jBPM "cabProcess" instance driving this
+	 *  plan's approval / freeze-check / implement / close lifecycle. In-memory engine, so
+	 *  this is mainly useful for logging/debugging — see WorkflowEngineService. */
+	@Column(name = "process_instance_id")
+	private Long processInstanceId;
+
 	@PrePersist
 	protected void onCreate() {
 		createdAt = LocalDateTime.now();
@@ -192,5 +198,13 @@ public class ChangePlan {
 
 	public void setUpdatedAt(LocalDateTime v) {
 		this.updatedAt = v;
+	}
+
+	public Long getProcessInstanceId() {
+		return processInstanceId;
+	}
+
+	public void setProcessInstanceId(Long v) {
+		this.processInstanceId = v;
 	}
 }

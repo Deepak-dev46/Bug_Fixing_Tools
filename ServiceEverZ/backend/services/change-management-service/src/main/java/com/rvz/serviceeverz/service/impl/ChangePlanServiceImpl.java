@@ -2,7 +2,9 @@ package com.rvz.serviceeverz.service.impl;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rvz.serviceeverz.dto.request.CreateChangePlanRequest;
 import com.rvz.serviceeverz.dto.request.ManagerDecisionRequest;
+import com.rvz.serviceeverz.dto.request.ManualOverrideDecisionRequest;
 import com.rvz.serviceeverz.dto.request.UpdateChangePlanRequest;
 import com.rvz.serviceeverz.dto.response.ChangeAuditLogResponse;
 import com.rvz.serviceeverz.dto.response.ChangePlanResponse;
@@ -25,7 +28,17 @@ import com.rvz.serviceeverz.repository.ChangeAuditLogRepository;
 import com.rvz.serviceeverz.repository.ChangePlanRepository;
 import com.rvz.serviceeverz.service.ChangePlanService;
 import com.rvz.serviceeverz.service.EmailComposerService;
+import com.rvz.serviceeverz.workflow.WorkflowEngineService;
 
+/**
+ * Use case #31 — Change Advisory Board (CAB) Process.
+ *
+ * The SP/manager-facing REST operations (submit, decision, freeze-conflict resolution,
+ * implement, close) each signal the jBPM "cabProcess" instance for this plan
+ * (see WorkflowEngineService) and then persist whatever ChangeStatus that transition maps
+ * to. The process — not a chain of manual if/else branches — now owns the state machine
+ * and the Freeze-Window Conflict Check decision node in particular.
+ */
 @Service
 public class ChangePlanServiceImpl implements ChangePlanService {
 
@@ -33,6 +46,7 @@ public class ChangePlanServiceImpl implements ChangePlanService {
     private final ChangeAuditLogRepository auditLogRepository;
     private final EmailComposerService emailComposerService;
     private final UserServiceClient userServiceClient;
+    private final WorkflowEngineService workflowEngineService;
 
     @Value("${notification.manager.user-id}")
     private Long notificationManagerUserId;
@@ -40,11 +54,13 @@ public class ChangePlanServiceImpl implements ChangePlanService {
     public ChangePlanServiceImpl(ChangePlanRepository changePlanRepository,
                                   ChangeAuditLogRepository auditLogRepository,
                                   EmailComposerService emailComposerService,
-                                  UserServiceClient userServiceClient) {
+                                  UserServiceClient userServiceClient,
+                                  WorkflowEngineService workflowEngineService) {
         this.changePlanRepository = changePlanRepository;
         this.auditLogRepository = auditLogRepository;
         this.emailComposerService = emailComposerService;
         this.userServiceClient = userServiceClient;
+        this.workflowEngineService = workflowEngineService;
     }
 
     @Override
@@ -117,17 +133,20 @@ public class ChangePlanServiceImpl implements ChangePlanService {
         plan.setStatus(ChangeStatus.PENDING_APPROVAL);
         plan.setSubmittedAt(LocalDateTime.now());
         ChangePlan saved = changePlanRepository.save(plan);
+
+        Map<String, Object> params = new HashMap<>();
+        params.put("changePlanId", saved.getId());
+        long processInstanceId = workflowEngineService.startProcess(
+            WorkflowEngineService.CAB_PROCESS_ID, correlationKey(saved.getId()), params);
+        saved.setProcessInstanceId(processInstanceId);
+        saved = changePlanRepository.save(saved);
+
         String note = "Submitted for approval" + (plan.getRevisionCount() > 0 ? " (Revision #" + plan.getRevisionCount() + ")" : "");
         addAuditLog(saved, prev, ChangeStatus.PENDING_APPROVAL, spId, "SP", note);
         notifyManagerOfSubmission(saved, spId);
         return toResponse(saved);
     }
 
-    /**
-     * Notifies the configured ITSM Manager (notification.manager.user-id) that a
-     * change plan is awaiting their approval. Notification failures are logged
-     * (via EmailComposerService) and must never block the submission itself.
-     */
     private void notifyManagerOfSubmission(ChangePlan plan, Long spId) {
         try {
             UserEmailResponse manager = userServiceClient.getUserById(notificationManagerUserId).getData();
@@ -160,17 +179,36 @@ public class ChangePlanServiceImpl implements ChangePlanService {
         }
 
         ChangeStatus prev = plan.getStatus();
-        plan.setStatus(req.getDecision());
+        String correlationKey = correlationKey(plan.getId());
+
+        // Signal the "ManagerReview" node. If APPROVED, the process automatically runs the
+        // FreezeConflictCheck decision node and lands either at "Implement" (no conflict) or
+        // parks at "ManualOverride" (conflict) before this call returns.
+        workflowEngineService.signal(correlationKey, "ManagerReview",
+            Map.of("decision", req.getDecision().name()));
+
+        ChangeStatus newStatus;
+        if (req.getDecision() == ChangeStatus.REJECTED) {
+            newStatus = ChangeStatus.REJECTED;
+        } else if (req.getDecision() == ChangeStatus.REVISION_REQUESTED) {
+            newStatus = ChangeStatus.REVISION_REQUESTED;
+        } else if (workflowEngineService.isWaitingAt(correlationKey, "ManualOverride")) {
+            newStatus = ChangeStatus.FREEZE_CONFLICT;
+        } else {
+            newStatus = ChangeStatus.APPROVED;
+        }
+
+        plan.setStatus(newStatus);
         plan.setManagerComment(req.getComment());
         plan.setDecisionAt(LocalDateTime.now());
         ChangePlan saved = changePlanRepository.save(plan);
-        addAuditLog(saved, prev, req.getDecision(), req.getManagerId(), "ITSM_MANAGER", req.getComment());
+        addAuditLog(saved, prev, newStatus, req.getManagerId(), "ITSM_MANAGER", req.getComment());
 
         UserEmailResponse spInfo = userServiceClient.getUserById(plan.getCreatedBySpId()).getData();
         String spEmail = spInfo != null ? spInfo.getEmail() : null;
         String spName = spInfo != null ? spInfo.getFullName() : null;
 
-        switch (req.getDecision()) {
+        switch (newStatus) {
             case APPROVED:
                 emailComposerService.sendApprovalNotificationToSp(spEmail, spName, saved);
                 List<UserEmailResponse> allUsers = userServiceClient.getAllUsers().getData();
@@ -186,9 +224,80 @@ public class ChangePlanServiceImpl implements ChangePlanService {
             case REVISION_REQUESTED:
                 emailComposerService.sendRevisionRequestedToSp(spEmail, spName, saved);
                 break;
+            case FREEZE_CONFLICT:
+                // Approved by the manager but blocked by an overlapping freeze window; a manual
+                // override decision is required before implementation can proceed. No broadcast
+                // email yet — the change is not actually approved-to-run until that's resolved.
+                break;
             default:
                 break;
         }
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public ChangePlanResponse resolveFreezeConflict(Long id, ManualOverrideDecisionRequest req) {
+        ChangePlan plan = findById(id);
+        if (plan.getStatus() != ChangeStatus.FREEZE_CONFLICT) {
+            throw new ChangeManagementException("Manual override only allowed on FREEZE_CONFLICT plans. Current: " + plan.getStatus());
+        }
+        String correlationKey = correlationKey(plan.getId());
+        boolean proceed = Boolean.TRUE.equals(req.getProceed());
+        workflowEngineService.signal(correlationKey, "ManualOverride", Map.of("overrideProceed", proceed));
+
+        ChangeStatus prev = plan.getStatus();
+        ChangeStatus newStatus = proceed ? ChangeStatus.APPROVED : ChangeStatus.CANCELLED;
+        plan.setStatus(newStatus);
+        plan.setManagerComment(req.getComment());
+        ChangePlan saved = changePlanRepository.save(plan);
+        addAuditLog(saved, prev, newStatus, req.getManagerId(), "ITSM_MANAGER",
+            (proceed ? "Manual override — proceeding despite freeze window conflict: " : "Manual override — cancelled due to freeze window conflict: ")
+                + (req.getComment() != null ? req.getComment() : ""));
+
+        UserEmailResponse spInfo = userServiceClient.getUserById(plan.getCreatedBySpId()).getData();
+        String spEmail = spInfo != null ? spInfo.getEmail() : null;
+        String spName = spInfo != null ? spInfo.getFullName() : null;
+        if (proceed) {
+            emailComposerService.sendApprovalNotificationToSp(spEmail, spName, saved);
+        } else {
+            emailComposerService.sendRejectionNotificationToSp(spEmail, spName, saved);
+        }
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public ChangePlanResponse markImplemented(Long id, Long actorId) {
+        ChangePlan plan = findById(id);
+        if (plan.getStatus() != ChangeStatus.APPROVED) {
+            throw new ChangeManagementException("Only APPROVED plans can be marked as implemented. Current: " + plan.getStatus());
+        }
+        String correlationKey = correlationKey(plan.getId());
+        workflowEngineService.signal(correlationKey, "Implement", Map.of());
+
+        ChangeStatus prev = plan.getStatus();
+        plan.setStatus(ChangeStatus.IMPLEMENTED);
+        ChangePlan saved = changePlanRepository.save(plan);
+        addAuditLog(saved, prev, ChangeStatus.IMPLEMENTED, actorId, "SP", "Implementation completed");
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional
+    public ChangePlanResponse closeChange(Long id, Long actorId, String comment) {
+        ChangePlan plan = findById(id);
+        if (plan.getStatus() != ChangeStatus.IMPLEMENTED) {
+            throw new ChangeManagementException("Only IMPLEMENTED plans can be closed. Current: " + plan.getStatus());
+        }
+        String correlationKey = correlationKey(plan.getId());
+        workflowEngineService.signal(correlationKey, "Close", Map.of());
+
+        ChangeStatus prev = plan.getStatus();
+        plan.setStatus(ChangeStatus.CLOSED);
+        ChangePlan saved = changePlanRepository.save(plan);
+        addAuditLog(saved, prev, ChangeStatus.CLOSED, actorId, "ITSM_MANAGER",
+            comment != null ? comment : "Change closed");
         return toResponse(saved);
     }
 
@@ -203,6 +312,10 @@ public class ChangePlanServiceImpl implements ChangePlanService {
 
     private ChangePlan findById(Long id) {
         return changePlanRepository.findById(id).orElseThrow(() -> new ChangeManagementException("Change plan not found: " + id));
+    }
+
+    private static String correlationKey(Long changePlanId) {
+        return "CHANGE-" + changePlanId;
     }
 
     private void addAuditLog(ChangePlan plan, ChangeStatus from, ChangeStatus to, Long userId, String role, String comment) {

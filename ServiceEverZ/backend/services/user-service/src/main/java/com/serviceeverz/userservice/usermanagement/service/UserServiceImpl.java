@@ -33,6 +33,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.serviceeverz.userservice.client.dto.TempPwRequest;
 import com.serviceeverz.userservice.config.DataSeeder;
+import com.serviceeverz.userservice.event.UserEventPublisher;
 import com.serviceeverz.userservice.location.entity.Location;
 import com.serviceeverz.userservice.location.repository.LocationRepository;
 import com.serviceeverz.userservice.organization.entity.DepartmentEntity;
@@ -73,6 +74,8 @@ public class UserServiceImpl implements IUserService {
     private final RoleServiceClient roleServiceClient;
     private final KeycloakAdminService keycloakAdminService;
     private static final Logger log = LoggerFactory.getLogger(UserServiceImpl.class);
+    private final UserEventPublisher userEventPublisher;
+
  
     public UserServiceImpl(
             UserRepository repo,
@@ -86,7 +89,10 @@ public class UserServiceImpl implements IUserService {
             IPasswordHistoryService passwordHistoryService,
             IPasswordPolicyService passwordPolicyService,
             RoleServiceClient roleServiceClient,
+
             KeycloakAdminService keycloakAdminService
+
+            UserEventPublisher userEventPublisher
     ) {
         this.repo = repo;
         this.encoder = encoder;
@@ -99,7 +105,11 @@ public class UserServiceImpl implements IUserService {
         this.passwordHistoryService = passwordHistoryService;
         this.passwordPolicyService = passwordPolicyService;
         this.roleServiceClient = roleServiceClient;
+
         this.keycloakAdminService = keycloakAdminService;
+
+        this.userEventPublisher = userEventPublisher;
+
     }
  
     // ── Helpers ──────────────────────────────────────────────────────────────
@@ -282,6 +292,10 @@ public class UserServiceImpl implements IUserService {
                         String.valueOf(saved.getEmployeeId())
                 )
         );
+
+        // Publish USER_CREATED so role-service can initialize access and
+        // email-service can send an asynchronous welcome notification.
+        userEventPublisher.publishUserCreated(saved);
  
         return UserResponse.fromUser(saved);
     }
@@ -408,6 +422,7 @@ public class UserServiceImpl implements IUserService {
 
                     emailClient.sendTempPassword(
                             new TempPwRequest(saved.getEmail(), tempPw, String.valueOf(saved.getEmployeeId())));
+                    userEventPublisher.publishUserCreated(saved);
                     created.add(UserResponse.fromUser(saved));
  
                 } catch (Exception e) {

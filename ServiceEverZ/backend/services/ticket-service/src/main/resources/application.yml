@@ -51,6 +51,9 @@ email:
     password: hvcyefchhtpnqwbx
     folder: INBOX
     ack-poll-interval-ms: 30000
+  events:
+    topic: serviceeverz.email.events
+    topic-partitions: 3
 
 # ── URLs to Team C's services (Feign fallback URLs if Eureka is down) ──
 their.user.service.url: http://api-gateway:8080
@@ -60,6 +63,10 @@ mail.service.base-url: http://api-gateway:8080/api/mail
 service.catalog.base-url: http://api-gateway:8080
 rmo.service.url: http://api-gateway:8080
 
+
+# ── Kafka — email automation workflow (ticket created/assigned/resolved/closed/etc.) ──
+kafka:
+  bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
 
 eureka:
   client:

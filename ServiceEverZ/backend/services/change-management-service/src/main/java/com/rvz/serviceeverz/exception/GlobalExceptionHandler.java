@@ -26,6 +26,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(new ApiResponse<>(false, "Validation failed", errors));
     }
 
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ApiResponse<String>> handleIllegalStateException(IllegalStateException ex) {
+        // Thrown by WorkflowEngineService when a jBPM process isn't parked where a REST call
+        // expects it to be (e.g. double-submitting a decision, or the process already finished).
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiResponse<>(false, ex.getMessage(), null));
+    }
+
     @ExceptionHandler(feign.FeignException.class)
     public ResponseEntity<ApiResponse<String>> handleFeignException(feign.FeignException ex) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiResponse<>(false, "External service call failed: " + ex.getMessage(), null));

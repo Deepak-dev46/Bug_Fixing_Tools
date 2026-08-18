@@ -16,13 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 import com.relevantz.ticketservice.client.ApprovalClient;
-import com.relevantz.ticketservice.client.MailClient;
+import com.relevantz.ticketservice.event.EmailEventType;
+import com.relevantz.ticketservice.kafka.EmailEventProducer;
 import com.relevantz.ticketservice.client.MasterDataClient;
 import com.relevantz.ticketservice.client.RmoClient;
 import com.relevantz.ticketservice.client.ServiceCatalogClient;
 import com.relevantz.ticketservice.client.UserServiceClient;
 import com.relevantz.ticketservice.dto.CreateTicketRequest;
-import com.relevantz.ticketservice.dto.EmailRequest;
 import com.relevantz.ticketservice.dto.InitiateApprovalRequest;
 import com.relevantz.ticketservice.dto.QueueResponse;
 import com.relevantz.ticketservice.dto.SubmitTicketRequest;
@@ -30,7 +30,6 @@ import com.relevantz.ticketservice.dto.TicketResponse;
 import com.relevantz.ticketservice.exception.ResourceNotFoundException;
 import com.relevantz.ticketservice.model.ApprovalLevel;
 import com.relevantz.ticketservice.model.ApprovalStatus;
-import com.relevantz.ticketservice.model.Priority;
 import com.relevantz.ticketservice.model.Ticket;
 import com.relevantz.ticketservice.model.TicketAttachments;
 import com.relevantz.ticketservice.model.TicketHistory;
@@ -42,6 +41,8 @@ import com.relevantz.ticketservice.repository.TicketAttachmentRepository;
 import com.relevantz.ticketservice.repository.TicketHistoryRepository;
 import com.relevantz.ticketservice.repository.TicketQueueRepository;
 import com.relevantz.ticketservice.repository.TicketRepository;
+import com.relevantz.ticketservice.rules.TicketDecisionFacts;
+import com.relevantz.ticketservice.rules.TicketDecisionService;
 import com.relevantz.ticketservice.service.OurTicketService;
 
 @Service
@@ -62,15 +63,17 @@ public class OurTicketServiceImpl implements OurTicketService {
 	private final MasterDataClient masterClient;
 	private final RmoClient rmoClient;
 	private final ApprovalClient approvalClient;
-	private final MailClient mailClient;
+	private final EmailEventProducer emailEventProducer;
 	private final UserServiceClient userServiceClient;
 	private final ServiceCatalogClient catalogClient;
     private final TicketAccessPeriodRepository accessPeriodRepo;
+	private final TicketDecisionService ticketDecisionService;
 
 	public OurTicketServiceImpl(TicketRepository ticketRepo, TicketQueueRepository queueRepo,
 			TicketHistoryRepository historyRepo, TicketAttachmentRepository attachmentRepo,
-			MasterDataClient masterClient, RmoClient rmoClient, ApprovalClient approvalClient, MailClient mailClient,
-			UserServiceClient userServiceClient, ServiceCatalogClient catalogClient,TicketAccessPeriodRepository accessPeriodRepo) {
+			MasterDataClient masterClient, RmoClient rmoClient, ApprovalClient approvalClient, EmailEventProducer emailEventProducer,
+			UserServiceClient userServiceClient, ServiceCatalogClient catalogClient,TicketAccessPeriodRepository accessPeriodRepo,
+			TicketDecisionService ticketDecisionService) {
 		this.ticketRepo = ticketRepo;
 		this.queueRepo = queueRepo;
 		this.historyRepo = historyRepo;
@@ -78,10 +81,11 @@ public class OurTicketServiceImpl implements OurTicketService {
 		this.masterClient = masterClient;
 		this.rmoClient = rmoClient;
 		this.approvalClient = approvalClient;
-		this.mailClient = mailClient;
+		this.emailEventProducer = emailEventProducer;
 		this.userServiceClient = userServiceClient;
 		this.catalogClient = catalogClient;
 		this.accessPeriodRepo=accessPeriodRepo;
+		this.ticketDecisionService = ticketDecisionService;
 	}
 
 	/*
@@ -122,7 +126,8 @@ public class OurTicketServiceImpl implements OurTicketService {
 		sendEmail(email, "Ticket Submitted — " + saved.getTicketNumber(),
 				"Dear " + saved.getRequesterName() + ",\n\n" + "Your ticket " + saved.getTicketNumber()
 						+ " has been submitted.\n" + "Subject: " + saved.getSubject() + "\n\n"
-						+ "Pending L1 approval.\n\nServiceEverZ Team");
+						+ "Pending L1 approval.\n\nServiceEverZ Team",
+				EmailEventType.TICKET_CREATED, saved.getTicketId(), saved.getTicketNumber());
 
 		history(saved, "Submitted — pending L1 approval");
 		return toResponse(saved);
@@ -147,7 +152,8 @@ public class OurTicketServiceImpl implements OurTicketService {
 		String email = resolveEmail(saved.getUserId());
 		sendEmail(email, "Draft Submitted — " + saved.getTicketNumber(),
 				"Dear " + saved.getRequesterName() + ",\n\nYour draft ticket " + saved.getTicketNumber()
-						+ " has been submitted — pending L1 approval.\n\nServiceEverZ Team");
+						+ " has been submitted — pending L1 approval.\n\nServiceEverZ Team",
+				EmailEventType.TICKET_DRAFT_SUBMITTED, saved.getTicketId(), saved.getTicketNumber());
 
 		history(saved, "Draft submitted — pending L1 approval");
 		return toResponse(saved);
@@ -250,16 +256,13 @@ public class OurTicketServiceImpl implements OurTicketService {
 		t.setAssetId(req.getAssetId());
 		t.setMode(TicketMode.PORTAL);
 
-		// boolean isOthers = req.getItem() != null && req.getItem().trim().equalsIgnoreCase("others");
-		// t.setRequiresResourceApproval(isOthers);
-		String itemLabel = req.getItem() != null ? req.getItem().trim().toLowerCase() : "";
-		boolean isOthers = itemLabel.equals("others") || itemLabel.startsWith("others") || itemLabel.contains("other");
-		t.setRequiresResourceApproval(isOthers);
-		log.info("Ticket item='{}', requiresResourceApproval={}", req.getItem(), isOthers);
+		TicketDecisionFacts decision = ticketDecisionService.evaluate(t.getPriority(), req.getItem());
+		t.setRequiresResourceApproval(decision.isRequiresResourceApproval());
+		log.info("Ticket item='{}', requiresResourceApproval={}", req.getItem(), decision.isRequiresResourceApproval());
 
 		LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 		t.setSlaStartTime(now);
-		t.setSlaDeadline(now.plusHours(slaHours(t.getPriority())));
+		t.setSlaDeadline(now.plusHours(decision.getSlaHours()));
 		t.setSlaBreached(false);
 		t.setAllowUserReply(false);
 
@@ -356,44 +359,47 @@ public class OurTicketServiceImpl implements OurTicketService {
 			}
 		}
 
-		TicketQueue l1 = new TicketQueue();
-		l1.setTicketId(ticket.getTicketId());
-		l1.setApprovalLevel(ApprovalLevel.L1);
-		l1.setStatus(ApprovalStatus.PENDING);
-		l1.setApproverName(l1Name);
-		if (l1Id != null) {
-			l1.setApproverId(l1Id);
-		}
-		queueRepo.save(l1);
+		// Which approval levels apply to this ticket is a rule-driven decision
+		// (L1/L2 always required; RESOURCE_OWNER added when the resource-approval
+		// rule fires for this item name) rather than hardcoded here. Evaluated in
+		// one pass so the RESOURCE_OWNER rule sees the correct requiresResourceApproval
+		// value from the same firing, not a stale one set after the fact.
+		TicketDecisionFacts decision = ticketDecisionService.evaluate(ticket.getPriority(), ticket.getItemName());
 
-		TicketQueue l2 = new TicketQueue();
-		l2.setTicketId(ticket.getTicketId());
-		l2.setApprovalLevel(ApprovalLevel.L2);
-		l2.setStatus(ApprovalStatus.PENDING);
-		l2.setApproverName(l2Name);
-		if (l2Id != null) {
-			l2.setApproverId(l2Id);
-		}
-		queueRepo.save(l2);
+		for (ApprovalLevel level : decision.getApprovalLevels()) {
+			TicketQueue q = new TicketQueue();
+			q.setTicketId(ticket.getTicketId());
+			q.setApprovalLevel(level);
+			q.setStatus(ApprovalStatus.PENDING);
 
-		if (Boolean.TRUE.equals(ticket.getRequiresResourceApproval())) {
-			String roName = "Resource Owner";
-			if (roId != null) {
-				String n = resolveUserName(roId);
-				if (n != null) {
-					roName = n;
-
+			switch (level) {
+			case L1 -> {
+				q.setApproverName(l1Name);
+				if (l1Id != null) {
+					q.setApproverId(l1Id);
 				}
 			}
-			TicketQueue ro = new TicketQueue();
-			ro.setTicketId(ticket.getTicketId());
-			ro.setApprovalLevel(ApprovalLevel.RESOURCE_OWNER);
-			ro.setStatus(ApprovalStatus.PENDING);
-			ro.setApproverName(roName);
-			if (roId != null) {
-				ro.setApproverId(roId);
+			case L2 -> {
+				q.setApproverName(l2Name);
+				if (l2Id != null) {
+					q.setApproverId(l2Id);
+				}
 			}
-			queueRepo.save(ro);
+			case RESOURCE_OWNER -> {
+				String roName = "Resource Owner";
+				if (roId != null) {
+					String n = resolveUserName(roId);
+					if (n != null) {
+						roName = n;
+					}
+				}
+				q.setApproverName(roName);
+				if (roId != null) {
+					q.setApproverId(roId);
+				}
+			}
+			}
+			queueRepo.save(q);
 		}
 	}
 
@@ -617,19 +623,35 @@ public class OurTicketServiceImpl implements OurTicketService {
 		return v instanceof String s && !s.isBlank() ? s : null;
 	}
 
+	// Back-compat overloads for call sites that don't (yet) tag a specific
+	// lifecycle event — published as GENERIC so nothing silently stops sending.
 	private void sendEmail(String to, String subject, String body) {
-		try {
-			mailClient.sendEmail(new EmailRequest(to, subject, body, false));
-		} catch (Exception ex) {
-			log.warn("Mail failed to {}: {}", to, ex.getMessage());
-		}
+		sendEmail(to, subject, body, EmailEventType.GENERIC, null, null);
 	}
 
 	private void sendHtmlEmail(String to, String subject, String htmlBody) {
+		sendHtmlEmail(to, subject, htmlBody, EmailEventType.GENERIC, null, null);
+	}
+
+	// Publishes to Kafka instead of calling mail-service synchronously over
+	// Feign — a broker hiccup must never roll back the ticket transaction that
+	// triggered the email, so failures here are only logged (same contract the
+	// old Feign-based sendEmail/sendHtmlEmail already had).
+	private void sendEmail(String to, String subject, String body, EmailEventType eventType, Long ticketId,
+			String ticketNumber) {
 		try {
-			mailClient.sendEmail(new EmailRequest(to, subject, htmlBody, true));
+			emailEventProducer.publish(eventType, to, subject, body, false, ticketId, ticketNumber);
 		} catch (Exception ex) {
-			log.warn("HTML mail failed to {}: {}", to, ex.getMessage());
+			log.warn("Failed to publish email event {} to {}: {}", eventType, to, ex.getMessage());
+		}
+	}
+
+	private void sendHtmlEmail(String to, String subject, String htmlBody, EmailEventType eventType, Long ticketId,
+			String ticketNumber) {
+		try {
+			emailEventProducer.publish(eventType, to, subject, htmlBody, true, ticketId, ticketNumber);
+		} catch (Exception ex) {
+			log.warn("Failed to publish HTML email event {} to {}: {}", eventType, to, ex.getMessage());
 		}
 	}
 
@@ -664,14 +686,6 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 	private String nvl(String value, String fallback) {
 		return (value != null && !value.isBlank()) ? value : fallback;
-	}
-
-	private int slaHours(Priority p) {
-		return switch (p) {
-		case HIGH -> 8;
-		case LOW -> 72;
-		default -> 24;
-		};
 	}
 
 	@Override
@@ -715,18 +729,15 @@ public class OurTicketServiceImpl implements OurTicketService {
 			ticket.setMobileNumber(mob);
 
 		// Recalculate requiresResourceApproval based on updated item
-		String itemName = ticket.getItemName() != null ? ticket.getItemName().trim().toLowerCase() : "";
-		ticket.setRequiresResourceApproval(
-				itemName.equals("others") || itemName.startsWith("other") || itemName.contains("others"));
+		TicketDecisionFacts decision = ticketDecisionService.evaluate(ticket.getPriority(), ticket.getItemName());
+		ticket.setRequiresResourceApproval(decision.isRequiresResourceApproval());
 
 		// Fix SLA fields if they are null from original save (prevent constraint
 		// errors)
 		if (ticket.getSlaStartTime() == null)
 			ticket.setSlaStartTime(LocalDateTime.now(ZoneOffset.UTC));
 		if (ticket.getSlaDeadline() == null) {
-			Priority p = ticket.getPriority();
-			int hrs = (p == Priority.HIGH) ? 8 : (p == Priority.LOW) ? 72 : 24;
-			ticket.setSlaDeadline(ticket.getSlaStartTime().plusHours(hrs));
+			ticket.setSlaDeadline(ticket.getSlaStartTime().plusHours(decision.getSlaHours()));
 		}
 		if (ticket.getSlaBreached() == null)
 			ticket.setSlaBreached(false);
@@ -840,7 +851,8 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 		sendHtmlEmail(requesterEmail,
 				"Your Ticket Has Been Resolved — " + saved.getTicketNumber(),
-				htmlBody);
+				htmlBody,
+				EmailEventType.TICKET_RESOLVED, saved.getTicketId(), saved.getTicketNumber());
 
 		log.info("Ticket {} resolved by supportPersonId={}. Status=PENDING_USER_ACK", ticketId, supportPersonId);
 
@@ -942,7 +954,9 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 							+ "You may now close the ticket from your Support Dashboard.\n\n"
 
-							+ "ServiceEverZ System");
+							+ "ServiceEverZ System",
+
+					EmailEventType.TICKET_ACKNOWLEDGED, saved.getTicketId(), saved.getTicketNumber());
 
 			log.info("Assignee {} notified of user acknowledgement for ticket {}", supportEmail, saved.getTicketId());
 

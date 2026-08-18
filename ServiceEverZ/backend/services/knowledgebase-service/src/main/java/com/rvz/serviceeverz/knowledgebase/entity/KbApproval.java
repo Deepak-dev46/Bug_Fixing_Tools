@@ -16,6 +16,13 @@ public class KbApproval {
     @Column(length = 1000) private String comments;
     private LocalDateTime decidedAt;
     @Column(nullable = false, updatable = false) private LocalDateTime createdAt;
+
+    // jBPM workflow audit trail (additive, nullable — safe for existing rows).
+    // See com.rvz.serviceeverz.knowledgebase.workflow.KbWorkflowProcessService.
+    private Long processInstanceId;
+    private Long workItemId;
+    /** Reviewer the still-open task is currently assigned to; changed via reassignment before a decision is made. */
+    private Long assignedReviewerId;
  
     @PrePersist public void prePersist() { createdAt = LocalDateTime.now(); }
  
@@ -27,4 +34,7 @@ public class KbApproval {
     public String getComments() { return comments; } public void setComments(String c) { this.comments = c; }
     public LocalDateTime getDecidedAt() { return decidedAt; } public void setDecidedAt(LocalDateTime t) { this.decidedAt = t; }
     public LocalDateTime getCreatedAt() { return createdAt; } public void setCreatedAt(LocalDateTime t) { this.createdAt = t; }
+    public Long getProcessInstanceId() { return processInstanceId; } public void setProcessInstanceId(Long p) { this.processInstanceId = p; }
+    public Long getWorkItemId() { return workItemId; } public void setWorkItemId(Long w) { this.workItemId = w; }
+    public Long getAssignedReviewerId() { return assignedReviewerId; } public void setAssignedReviewerId(Long r) { this.assignedReviewerId = r; }
 }

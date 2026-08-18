@@ -67,13 +67,15 @@ public class TicketService {
 	private int slaCritical;
  
 	private final AtomicLong ticketSeq = new AtomicLong(System.currentTimeMillis() % 10000);
+	private final com.relevantz.ticketservice.kafka.EmailEventProducer emailEventProducer;
  
 	public TicketService(TicketRepository ticketRepository, TicketCommentRepository commentRepository,
 			TicketHistoryRepository historyRepository, TicketAttachmentRepository attachmentRepository,
 			TicketQueueRepository queueRepository, TicketItemTimePeriodRepository timePeriodRepository,
 			com.relevantz.ticketservice.client.ApprovalClient approvalClient,
 			TicketRelationshipService relationshipService, TicketAccessPeriodRepository accessPeriodRepo,
-			CsatService csatService, UserServiceClient userServiceClient) {
+			CsatService csatService, UserServiceClient userServiceClient,
+			com.relevantz.ticketservice.kafka.EmailEventProducer emailEventProducer) {
 		this.ticketRepository = ticketRepository;
 		this.commentRepository = commentRepository;
 		this.historyRepository = historyRepository;
@@ -85,6 +87,7 @@ public class TicketService {
 		this.accessPeriodRepo = accessPeriodRepo;
 		this.csatService = csatService;
 		this.userServiceClient = userServiceClient;
+		this.emailEventProducer = emailEventProducer;
 	}
  
 	/*
@@ -302,6 +305,24 @@ public class TicketService {
 						"⚠ Failed to trigger CSAT survey for ticket " + saved.getTicketId() + ": " + e.getMessage());
 			}
 		}
+		if (next == TicketStatus.CLOSED) {
+			try {
+				String requesterEmail = resolveRequesterEmail(saved.getUserId());
+				String requesterName = (saved.getRequesterName() != null && !saved.getRequesterName().isBlank())
+						? saved.getRequesterName() : "Requester";
+				emailEventProducer.publish(com.relevantz.ticketservice.event.EmailEventType.TICKET_CLOSED,
+						requesterEmail,
+						"Ticket Closed — " + saved.getTicketNumber(),
+						"Dear " + requesterName + ",\n\nYour ticket " + saved.getTicketNumber()
+								+ " has been closed.\nSubject: " + saved.getSubject()
+								+ "\n\nIf the issue recurs, please raise a new ticket.\n\nServiceEverZ Team",
+						false, saved.getTicketId(), saved.getTicketNumber());
+			} catch (Exception e) {
+				System.err.println(
+						"⚠ Failed to publish TICKET_CLOSED email event for ticket " + saved.getTicketId() + ": "
+								+ e.getMessage());
+			}
+		}
 		return TicketResponse.from(saved, List.of(), List.of(), List.of(), List.of(), null);
 	}
  
@@ -356,6 +377,23 @@ public class TicketService {
 		Ticket saved = ticketRepository.save(t);
  
 		recordHistory(saved, TicketStatus.REOPENED, req.getReason(), req.getRequestedById(), req.getRequestedBy());
+ 
+		try {
+			String requesterEmail = resolveRequesterEmail(saved.getUserId());
+			String requesterName = (saved.getRequesterName() != null && !saved.getRequesterName().isBlank())
+					? saved.getRequesterName() : "Requester";
+			emailEventProducer.publish(com.relevantz.ticketservice.event.EmailEventType.TICKET_REOPENED,
+					requesterEmail,
+					"Ticket Reopened — " + saved.getTicketNumber(),
+					"Dear " + requesterName + ",\n\nYour ticket " + saved.getTicketNumber()
+							+ " has been reopened.\nReason: " + req.getReason()
+							+ "\n\nOur team will follow up shortly.\n\nServiceEverZ Team",
+					false, saved.getTicketId(), saved.getTicketNumber());
+		} catch (Exception e) {
+			System.err.println(
+					"⚠ Failed to publish TICKET_REOPENED email event for ticket " + saved.getTicketId() + ": "
+							+ e.getMessage());
+		}
  
 		return TicketResponse.from(saved, List.of(), List.of(), List.of(), List.of(), null);
 	}

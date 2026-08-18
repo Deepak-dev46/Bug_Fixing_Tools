@@ -10,6 +10,8 @@ public class ApprovalResponse {
 	private String comments;
 	private String decidedAt;
 	private String createdAt;
+	private Long assignedReviewerId;
+	private Long processInstanceId;
 
 	public Long getId() {
 		return id;
@@ -65,5 +67,21 @@ public class ApprovalResponse {
 
 	public void setCreatedAt(String t) {
 		this.createdAt = t;
+	}
+
+	public Long getAssignedReviewerId() {
+		return assignedReviewerId;
+	}
+
+	public void setAssignedReviewerId(Long r) {
+		this.assignedReviewerId = r;
+	}
+
+	public Long getProcessInstanceId() {
+		return processInstanceId;
+	}
+
+	public void setProcessInstanceId(Long p) {
+		this.processInstanceId = p;
 	}
 }

@@ -8,6 +8,7 @@ import com.rvz.serviceeverz.knowledgebase.exception.*;
 import com.rvz.serviceeverz.knowledgebase.repository.*;
 import com.rvz.serviceeverz.knowledgebase.service.FileStorageService;
 import com.rvz.serviceeverz.knowledgebase.service.KnowledgeBaseService;
+import com.rvz.serviceeverz.knowledgebase.workflow.KbWorkflowProcessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -29,10 +30,11 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 	private final KbCategoryRepository categoryRepo;
 	private final KbTagRepository tagRepo;
 	private final FileStorageService fileStorageService;
+	private final KbWorkflowProcessService workflowService;
 
 	public KnowledgeBaseServiceImpl(KbArticleRepository articleRepo, KbArticleVersionRepository versionRepo,
 			KbApprovalRepository approvalRepo, KbFeedbackRepository feedbackRepo, KbCategoryRepository categoryRepo,
-			KbTagRepository tagRepo, FileStorageService fileStorageService) {
+			KbTagRepository tagRepo, FileStorageService fileStorageService, KbWorkflowProcessService workflowService) {
 		this.articleRepo = articleRepo;
 		this.versionRepo = versionRepo;
 		this.approvalRepo = approvalRepo;
@@ -40,6 +42,7 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 		this.categoryRepo = categoryRepo;
 		this.tagRepo = tagRepo;
 		this.fileStorageService = fileStorageService;
+		this.workflowService = workflowService;
 	}
 
 	// ── Create ───────────────────────────────────────────────────────────────
@@ -171,10 +174,28 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 		KbApproval approval = new KbApproval();
 		approval.setArticleVersion(ver);
 		approval.setStatus(ApprovalStatus.PENDING);
-		approvalRepo.save(approval);
+		approval = approvalRepo.save(approval);
 		article.setStatus(ArticleStatus.UNDER_REVIEW);
 		articleRepo.save(article);
+		startWorkflow(ver, approval);
 		return toDetail(article, ver);
+	}
+
+	/**
+	 * Starts the jBPM "kb-approval-process" instance for a newly submitted version and
+	 * records its process/work-item ids on the KbApproval row for audit + reassignment.
+	 * Purely additive: never touches article/version status, and any jBPM failure is
+	 * swallowed by KbWorkflowProcessService itself so this never affects the existing
+	 * submit-for-approval flow.
+	 */
+	private void startWorkflow(KbArticleVersion ver, KbApproval approval) {
+		KbWorkflowProcessService.StartedTask task = workflowService.startApprovalProcess(ver.getId(), approval.getId(),
+				null);
+		if (task.getProcessInstanceId() != null) {
+			approval.setProcessInstanceId(task.getProcessInstanceId());
+			approval.setWorkItemId(task.getWorkItemId());
+			approvalRepo.save(approval);
+		}
 	}
 
 	@Override
@@ -189,6 +210,10 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 		approval.setApproverId(req.getApproverId());
 		approval.setComments(req.getComments());
 		approval.setDecidedAt(LocalDateTime.now());
+		// Drive the jBPM process instance for this approval to its matching end event
+		// (Published / Rejected / Sent Back For Revision). Never throws — see
+		// KbWorkflowProcessService for the failure-safe behavior.
+		workflowService.completeApprovalTask(approval.getWorkItemId(), req.getStatus().name());
 		KbArticle article = ver.getArticle();
 		switch (req.getStatus()) {
 		case APPROVED -> {
@@ -246,6 +271,20 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 	public List<ApprovalResponse> getApprovalsByVersion(Long versionId) {
 		return approvalRepo.findByArticleVersionId(versionId).stream().map(this::toApproval)
 				.collect(Collectors.toList());
+	}
+
+	@Override
+	@Transactional
+	public ApprovalResponse reassignReviewer(Long versionId, ReassignReviewerRequest req) {
+		KbArticleVersion ver = findVersionOrThrow(versionId);
+		if (ver.getState() != VersionStatus.IN_REVIEW)
+			throw new BadRequestException("Version not IN_REVIEW. State: " + ver.getState());
+		KbApproval approval = approvalRepo.findByArticleVersionIdAndStatus(versionId, ApprovalStatus.PENDING)
+				.orElseThrow(() -> new ResourceNotFoundException("No pending approval task for version: " + versionId));
+		approval.setAssignedReviewerId(req.getNewReviewerId());
+		approval = approvalRepo.save(approval);
+		workflowService.reassignReviewer(approval.getWorkItemId(), req.getNewReviewerId());
+		return toApproval(approval);
 	}
 
 	// ── New Version from PUBLISHED ────────────────────────────────────────────
@@ -321,10 +360,11 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 		KbApproval approval = new KbApproval();
 		approval.setArticleVersion(ver);
 		approval.setStatus(ApprovalStatus.PENDING);
-		approvalRepo.save(approval);
+		approval = approvalRepo.save(approval);
 
 		article.setStatus(ArticleStatus.UNDER_REVIEW);
 		articleRepo.save(article);
+		startWorkflow(ver, approval);
 	}
 
 	// ── Read ──────────────────────────────────────────────────────────────────
@@ -775,6 +815,8 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
 		r.setComments(a.getComments());
 		r.setDecidedAt(fmt(a.getDecidedAt()));
 		r.setCreatedAt(fmt(a.getCreatedAt()));
+		r.setAssignedReviewerId(a.getAssignedReviewerId());
+		r.setProcessInstanceId(a.getProcessInstanceId());
 		return r;
 	}
 
