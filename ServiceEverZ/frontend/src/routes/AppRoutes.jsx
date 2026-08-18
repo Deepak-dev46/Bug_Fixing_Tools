@@ -1,16 +1,16 @@
 // FILE: src/routes/AppRoutes.jsx
- 
+
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Box, CircularProgress } from '@mui/material';
- 
+
 import ProtectedRoute from './ProtectedRoute';
 import RootLayout from '../components/layout/RootLayout';
- 
+
 // Authentication
 import LoginPage from '../pages/auth/LoginPage';
 // import ForceChangePasswordPage from '../pages/auth/ForceChangePasswordPage';
- 
+
 // DO NOT use these for Keycloak - all superseded by Keycloak's own hosted
 // flows: "Forgot password?" now appears directly on the Keycloak login page
 // (enabled via realm "resetPasswordAllowed": true + smtpServer config in
@@ -21,12 +21,12 @@ import LoginPage from '../pages/auth/LoginPage';
 // import VerifyResetOtpPage from '../pages/auth/VerifyResetOtpPage';
 // import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 // import OtpVerifyPage from '../pages/auth/OtpVerifyPage';
- 
- 
+
+
 // ---------------------------------------------------------
 // Existing imports
 // ---------------------------------------------------------
- 
+
 import SlaManagementPage from '../pages/admin/SlaManagementPage';
 import AssetManagementPage from '../pages/asset/AssetManagementPage';
 import DashboardPage from '../pages/admin/DashboardPage';
@@ -34,144 +34,144 @@ import UserManagementPage from '../pages/admin/UserManagementPage';
 import ManualAssignPage from '../pages/itsm/ManualAssignPage';
 import SupportResourceAvailabilityPage from '../pages/itsm/SupportResourceAvailabilityPage';
 import SupportPersonLogin from '../pages/admin/SupportPersonLogin';
- 
+
 const UserProfilePage = lazy(
   () => import('../pages/users/UserProfilePage')
 );
- 
+
 const ChangePasswordPage = lazy(
   () => import('../pages/users/ChangePasswordPage')
 );
- 
+
 import RoleManagementPage from '../pages/admin/RoleManagementPage';
 import PasswordPolicyPage from '../pages/admin/PasswordPolicyPage';
- 
+
 import UserLayout from '../components/layout/UserLayout';
 import UserDashboardPage from '../pages/enduser/UserDashboardPage';
- 
+
 import ITSMLayout from '../components/layout/ITSMLayout';
- 
+
 import SupportAcknowledgePage from '../pages/support/SupportAcknowledgePage';
- 
+
 import ApprovalQueuePage from '../pages/approvals/ApprovalQueuePage';
- 
+
 import SupportLayout from '../components/layout/SupportLayout';
 import ApprovalLayout from '../components/layout/ApprovalLayout';
- 
+
 import ResourceOwnerDashboardPage from '../pages/resource-owner/ResourceOwnerDashboardPage';
- 
+
 import OurCreateTicketPage from '../pages/enduser/OurCreateTicketPage';
 import ServiceCatalogBrowsePage from '../pages/service-catalog/Sprint2/ServiceCatalogBrowsePage';
- 
+
 import MyTicketPage from '../pages/enduser/MyTicketsPage';
 import TicketDetailPage from '../pages/enduser/TicketDetailPage';
- 
+
 import OurServiceCatalogPage from '../pages/enduser/OurServiceCatalogPage';
- 
+
 import ITSMTicketListPage from '../pages/itsm/ITSMTicketListPage';
 import ITSMTicketDetailPage from '../pages/itsm/ITSMTicketDetailPage';
- 
+
 import SupportTicketListPage from '../pages/support/SupportTicketListPage';
 import SupportTicketDetailPage from '../pages/support/SupportTicketDetailPage';
- 
+
 import SupportDashboard from '../pages/support/SupportDashboard';
- 
+
 import CreateRequestPage from '../pages/service-catalog/Sprint2/CreateRequestPage';
 import ServiceCatalogManagePage from '../pages/service-catalog/Sprint2/ServiceCatalogManagePage';
- 
+
 import FeedbackFormPage from '../pages/feedback/FeedbackFormPage';
 import CsatDashboardPage from '../pages/itsm/CsatDashboardPage';
- 
+
 import CreateIncidentPage from '../pages/common/CreateIncidentPage';
 import IncidentDetailPage from '../pages/enduser/IncidentDetailsPage';
- 
+
 import SupportIncidentListPage from '../pages/support/SupportIncidentListPage';
 import SupportIncidentDetailPage from '../pages/support/SupportIncidentDetailPage';
- 
+
 import AssetMappingPage from '../pages/asset-mappings/AssetMappingPage';
 import CreateMappingPage from '../pages/asset-mappings/CreateMappingPage';
- 
+
 import ITSMManagerAssetPage from '../pages/itsm/ITSMManagerAssetPage';
 import SupportPersonnelPage from '../pages/support/SupportPersonnelPage';
- 
+
 import EndUserPage from '../pages/enduser/EndUserPage';
 import ITSMManagerPage from '../pages/itsm/ITSMManagerPage';
- 
+
 import ITSMManagerProblemPage from '../pages/problems/ITSMManagerProblemPage';
 import KEDBPage from '../pages/problems/KEDBPage';
 import ProblemFormPage from '../pages/problems/ProblemFormPage';
 import ProblemListPage from '../pages/problems/ProblemListPage';
 import TrendingProblemsPage from '../pages/problems/TrendingProblemsPage';
 import ProblemDetailPanel from '../components/problem/ProblemDetailPanel';
- 
+
 import AssetFormPage from '../components/asset/AssetForm';
 import BulkImportPage from '../pages/assets/BulkImportPage';
- 
+
 import DraftsPage from '../pages/enduser/DraftsPage';
- 
+
 import DuplicateFlagsPage from '../pages/support/DuplicateFlagsPage';
 import DuplicateReviewPage from '../pages/support/DuplicateReviewPage';
- 
+
 import BackupSchedulePage from '../pages/support/BackupSchedulePage';
- 
+
 import ChangeFormPage from '../pages/changes/ChangeFormPage';
 import ChangeListPage from '../pages/changes/ChangeListPage';
 import ChangeDetailPanel from '../components/change/ChangeDetailPanel';
- 
+
 import RetentionPolicyPage from '../pages/itsm/RetentionPolicyPage';
 import ITSMManagerChangePage from '../pages/itsm/ITSMManagerChangePage';
- 
+
 import EditProjectPage from '../pages/rmo/projects/EditProjectPage';
 import CreateTicketWrapper from '../pages/enduser/CreateTicketWrapper';
- 
+
 import TicketMonitorPage from '../pages/itsm/TicketMonitorPage';
 import ITSMManagerDashboardPage from '../pages/itsm/ITSMManagerDashboardPage';
- 
+
 import FeatureControlPage from '../pages/admin/FeatureControlPage';
 import FeedbackTemplateManager from '../pages/itsm/FeedbackTemplateManager';
- 
- 
+
+
 // ---------------------------------------------------------
 // RMO lazy imports
 // ---------------------------------------------------------
- 
+
 const RMOLayout = lazy(
   () => import('../pages/rmo/RMOLayout')
 );
- 
+
 const RMODashboardPage = lazy(
   () => import('../pages/rmo/dashboard/RMODashboardPage')
 );
- 
+
 const ProjectsPage = lazy(
   () => import('../pages/rmo/projects/ProjectsPage')
 );
- 
+
 const CreateProjectPage = lazy(
   () => import('../pages/rmo/projects/CreateProjectPage')
 );
- 
+
 const ResourceAssignmentPage = lazy(
   () => import('../pages/rmo/resources/ResourceAssignmentPage')
 );
- 
+
 const ReportsPage = lazy(
   () => import('../pages/reports/ReportsPage')
 );
- 
+
 const ReportPage = lazy(
   () => import('../pages/report/ReportPage')
 );
- 
+
 const ProjectStatusReportPage = lazy(
   () => import('../pages/rmo/reports/ProjectStatusReportPage')
 );
- 
- 
+
+
 // ---------------------------------------------------------
 // Loading fallback
 // ---------------------------------------------------------
- 
+
 const PageFallback = () => (
   <Box
     sx={{
@@ -184,60 +184,61 @@ const PageFallback = () => (
     <CircularProgress sx={{ color: '#97247E' }} />
   </Box>
 );
- 
- 
+
+
 // ---------------------------------------------------------
 // App Routes
 // ---------------------------------------------------------
- 
+
 const AppRoutes = () => (
   <Routes>
- 
+
     {/* =====================================================
         PUBLIC ROUTES
        ===================================================== */}
- 
+
     {/* Application login page.
         Clicking Sign In redirects to Keycloak. */}
     <Route
       path="/login"
       element={<LoginPage />}
     />
- 
+
     {/* IMPORTANT:
         Keycloak handles username/password + MFA/OTP.
         Therefore this route is NOT required. */}
- 
+
     {/* 
     <Route
       path="/verify-otp"
       element={<OtpVerifyPage />}
     />
     */}
- 
+
     <Route
       path="/feedback"
       element={<FeedbackFormPage />}
     />
- 
+
     {/* /forgot-password, /verify-reset-otp, /reset-password removed -
         Keycloak's hosted login page now has its own "Forgot password?"
         link (realm "resetPasswordAllowed": true) that drives the whole
         reset flow via Keycloak's built-in email, so these custom routes
         and their pages are no longer used. */}
- 
+
     {/* Keep this ONLY if your application still has
         a separate password-change flow. */}
     {/* <Route
       path="/force-change-password"
       element={<ForceChangePasswordPage />}
     /> */}
- 
- 
+    {/* AUTH CALLBACK — role-free landing page after Keycloak login */}
+
+
     {/* =====================================================
         ADMIN
        ===================================================== */}
- 
+
     <Route
       path="/"
       element={
@@ -250,42 +251,42 @@ const AppRoutes = () => (
         index
         element={<Navigate to="/dashboard" replace />}
       />
- 
+
       <Route
         path="dashboard"
         element={<DashboardPage />}
       />
- 
+
       <Route
         path="users"
         element={<UserManagementPage />}
       />
- 
+
       <Route
         path="roles"
         element={<RoleManagementPage />}
       />
- 
+
       <Route
         path="password-policy"
         element={<PasswordPolicyPage />}
       />
- 
+
       <Route
         path="service-catalog"
         element={<ServiceCatalogBrowsePage />}
       />
- 
+
       <Route
         path="service-catalog/create/request"
         element={<CreateRequestPage />}
       />
- 
+
       <Route
         path="feature-control"
         element={<FeatureControlPage />}
       />
- 
+
       <Route
         path="report"
         element={
@@ -295,12 +296,12 @@ const AppRoutes = () => (
         }
       />
     </Route>
- 
- 
+
+
     {/* =====================================================
         RMO
        ===================================================== */}
- 
+
     <Route
       path="/rmo"
       element={
@@ -320,7 +321,7 @@ const AppRoutes = () => (
           />
         }
       />
- 
+
       <Route
         path="dashboard"
         element={
@@ -329,7 +330,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="projects"
         element={
@@ -338,7 +339,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="projects/create"
         element={
@@ -347,12 +348,12 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="projects/:id/edit"
         element={<EditProjectPage />}
       />
- 
+
       <Route
         path="resources"
         element={
@@ -361,22 +362,22 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="service-catalog"
         element={<ServiceCatalogBrowsePage />}
       />
- 
+
       <Route
         path="service-catalog/create/request"
         element={<OurCreateTicketPage />}
       />
- 
+
       <Route
         path="service-catalog/create/incident"
         element={<CreateIncidentPage />}
       />
- 
+
       <Route
         path="reports/project-status"
         element={
@@ -386,12 +387,12 @@ const AppRoutes = () => (
         }
       />
     </Route>
- 
-{/*  
+
+    {/*  
     =====================================================
         END USER
        ================================ */}
- <Route
+    <Route
       path="/user"
       element={
         <ProtectedRoute requiredRole="END_USER">
@@ -410,22 +411,22 @@ const AppRoutes = () => (
           />
         }
       />
- 
+
       <Route
         path="dashboard"
         element={<UserDashboardPage />}
       />
- 
+
       <Route
         path="tickets"
         element={<MyTicketPage />}
       />
- 
+
       <Route
         path="drafts"
         element={<DraftsPage />}
       />
- 
+
       <Route
         path="edit-draft"
         element={
@@ -437,17 +438,17 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="tickets/:id"
         element={<TicketDetailPage />}
       />
- 
+
       <Route
         path="incidents/:id"
         element={<IncidentDetailPage />}
       />
- 
+
       <Route
         path="profile"
         element={
@@ -456,7 +457,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="change-password"
         element={
@@ -465,12 +466,12 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="service-catalog"
         element={<ServiceCatalogBrowsePage />}
       />
- 
+
       <Route
         path="knowledgebase"
         element={
@@ -479,7 +480,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- <Route
+      <Route
         path="service-catalog/create/request"
         element={
           <Suspense fallback={<PageFallback />}>
@@ -489,7 +490,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="service-catalog/create/incident"
         element={
@@ -501,12 +502,12 @@ const AppRoutes = () => (
         }
       />
     </Route>
- 
- 
+
+
     {/* =====================================================
         SUPPORT
        ===================================================== */}
- 
+
     <Route
       path="/support"
       element={
@@ -526,57 +527,57 @@ const AppRoutes = () => (
           />
         }
       />
- 
+
       <Route
         path="dashboard"
         element={<SupportDashboard />}
       />
- 
+
       <Route
         path="tickets"
         element={<SupportTicketListPage />}
       />
- 
+
       <Route
         path="acknowledge"
         element={<SupportAcknowledgePage />}
       />
- 
+
       <Route
         path="tickets/:id"
         element={<SupportTicketDetailPage />}
       />
- 
+
       <Route
         path="incidents"
         element={<SupportIncidentListPage />}
       />
- 
+
       <Route
         path="incidents/:id"
         element={<SupportIncidentDetailPage />}
       />
- 
+
       <Route
         path="create-ticket"
         element={<OurServiceCatalogPage />}
       />
- 
+
       <Route
         path="service-catalog"
         element={<ServiceCatalogBrowsePage />}
       />
- 
+
       <Route
         path="service-catalog/create/request"
         element={<OurCreateTicketPage />}
       />
- 
+
       <Route
         path="service-catalog/create/incident"
         element={<CreateIncidentPage />}
       />
- 
+
       <Route
         path="asset-service"
         element={
@@ -585,7 +586,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="asset-service/bulk-import"
         element={
@@ -594,7 +595,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="asset"
         element={
@@ -603,7 +604,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="asset-mappings"
         element={
@@ -612,7 +613,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="asset-mappings/create"
         element={
@@ -621,7 +622,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="knowledgebase"
         element={
@@ -630,7 +631,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="KEDB"
         element={
@@ -639,7 +640,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="tickets/duplicates"
         element={
@@ -648,7 +649,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="review/duplicates"
         element={
@@ -657,7 +658,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="backupschedule"
         element={
@@ -666,7 +667,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="changeplan/create"
         element={
@@ -675,7 +676,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="changeplan"
         element={
@@ -684,7 +685,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="problem-records"
         element={
@@ -693,7 +694,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="problem-records/trending"
         element={
@@ -702,7 +703,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="problem-records/create"
         element={
@@ -711,7 +712,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="problem-records/:id"
         element={
@@ -721,12 +722,12 @@ const AppRoutes = () => (
         }
       />
     </Route>
- 
- 
+
+
     {/* =====================================================
         ITSM MANAGER
        ===================================================== */}
- 
+
     <Route
       path="/itsm"
       element={
@@ -746,91 +747,91 @@ const AppRoutes = () => (
           />
         }
       />
- 
+
       <Route
         path="overview"
         element={<ITSMManagerDashboardPage />}
       />
- 
+
       <Route
         path="dashboard"
         element={<CsatDashboardPage />}
       />
- 
+
       <Route
         path="tickets"
         element={<ITSMTicketListPage />}
       />
- 
+
       <Route
         path="Mytickets"
         element={<MyTicketPage />}
       />
- 
+
       <Route
         path="tickets/:id"
         element={<ITSMTicketDetailPage />}
       />
- 
+
       <Route
         path="manage/service-catalog"
         element={<ServiceCatalogManagePage />}
       />
- 
+
       <Route
         path="service-catalog"
         element={<ServiceCatalogBrowsePage />}
       />
- 
+
       <Route
         path="service-catalog/create/request"
         element={<OurCreateTicketPage />}
       />
- 
+
       <Route
         path="service-catalog/create/incident"
         element={<CreateIncidentPage />}
       />
- 
+
       <Route
         path="audit"
         element={<SupportPersonLogin />}
       />
- 
+
       <Route
         path="assign"
         element={
           <ManualAssignPage defaultTab="tickets" />
         }
       />
- 
+
       <Route
         path="resource-availability"
         element={<SupportResourceAvailabilityPage />}
       />
- 
+
       <Route
         path="assign-incidents"
         element={
           <ManualAssignPage defaultTab="incidents" />
         }
       />
- 
+
       <Route
         path="monitor"
         element={<TicketMonitorPage />}
       />
- 
+
       <Route
         path="sla"
         element={<SlaManagementPage />}
       />
- 
+
       <Route
         path="feedback-templates"
         element={<FeedbackTemplateManager />}
       />
- 
+
       <Route
         path="asset-approval"
         element={
@@ -839,7 +840,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="retention"
         element={
@@ -848,7 +849,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="changemanagement"
         element={
@@ -857,7 +858,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="problem-management"
         element={
@@ -866,7 +867,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="problem-management/trending"
         element={
@@ -875,7 +876,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="knowledgebase"
         element={
@@ -884,7 +885,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
+
       <Route
         path="reports"
         element={
@@ -894,13 +895,13 @@ const AppRoutes = () => (
         }
       />
     </Route>
- 
- 
+
+
     {/* =====================================================
         APPROVALS
        ===================================================== */}
- 
-     
+
+
     <Route
       path="/approvals"
       element={
@@ -925,24 +926,24 @@ const AppRoutes = () => (
           />
         }
       />
- 
+
       <Route
         path="queue"
         element={<ApprovalQueuePage />}
       />
- 
+
       <Route
         path="history"
         element={
           <ApprovalQueuePage defaultTab="HISTORY" />
         }
       />
- 
+
       <Route
         path="service-catalog"
         element={<ServiceCatalogBrowsePage />}
       />
- 
+
       <Route
         path="service-catalog/create/request"
         element={
@@ -951,7 +952,7 @@ const AppRoutes = () => (
           />
         }
       />
- 
+
       <Route
         path="service-catalog/create/incident"
         element={
@@ -961,10 +962,10 @@ const AppRoutes = () => (
         }
       />
     </Route>
- 
- 
+
+
     {/* Old URLs → new approval queue */}
- 
+
     <Route
       path="/l1"
       element={
@@ -974,7 +975,7 @@ const AppRoutes = () => (
         />
       }
     />
- 
+
     <Route
       path="/l1/*"
       element={
@@ -984,7 +985,7 @@ const AppRoutes = () => (
         />
       }
     />
- 
+
     <Route
       path="/l2"
       element={
@@ -994,7 +995,7 @@ const AppRoutes = () => (
         />
       }
     />
- 
+
     <Route
       path="/l2/*"
       element={
@@ -1004,12 +1005,12 @@ const AppRoutes = () => (
         />
       }
     />
- 
- 
+
+
     {/* =====================================================
         RESOURCE OWNER
        ===================================================== */}
- 
+
     <Route
       path="/resource-owner"
       element={
@@ -1031,12 +1032,12 @@ const AppRoutes = () => (
           />
         }
       />
- 
+
       <Route
         path="dashboard"
         element={<ResourceOwnerDashboardPage />}
       />
- 
+
       <Route
         path="history"
         element={
@@ -1046,12 +1047,12 @@ const AppRoutes = () => (
         }
       />
     </Route>
- 
- 
+
+
     {/* =====================================================
         MISC
        ===================================================== */}
- 
+
     <Route
       path="/unauthorized"
       element={
@@ -1069,7 +1070,7 @@ const AppRoutes = () => (
           <Box sx={{ fontSize: '3rem' }}>
             🔒
           </Box>
- 
+
           <Box
             sx={{
               fontWeight: 700,
@@ -1079,7 +1080,7 @@ const AppRoutes = () => (
           >
             Access Denied
           </Box>
- 
+
           <Box
             sx={{
               color: '#6B7280',
@@ -1091,10 +1092,10 @@ const AppRoutes = () => (
         </Box>
       }
     />
- 
- 
+
+
     {/* Unknown URL */}
- 
+
     <Route
       path="*"
       element={
@@ -1104,10 +1105,9 @@ const AppRoutes = () => (
         />
       }
     />
- 
+
   </Routes>
 );
- 
+
 export default AppRoutes;
- 
- 
+
