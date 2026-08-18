@@ -117,6 +117,19 @@
 			<version>2.3.6</version>
 		</dependency>
 
+		<!-- ✅ FIX: jbpm-bpmn2 7.74.1.Final transitively pulls in mvel2 2.4.x, whose
+		     AbstractParser static initializer still references the JDK-removed
+		     java.lang.Compiler class. On JDK 9+ (including our JDK 17 runtime) that
+		     throws NoClassDefFoundError -> ExceptionInInitializerError, which is what
+		     was crashing WorkflowEngineService.init() at startup. mvel2 2.5.0.Final+
+		     removed that reference, so declaring it explicitly here overrides the
+		     older transitive version (Maven's "nearest declaration wins" rule). -->
+		<dependency>
+			<groupId>org.mvel</groupId>
+			<artifactId>mvel2</artifactId>
+			<version>2.5.2.Final</version>
+		</dependency>
+
 	</dependencies>
 
 	<build>
