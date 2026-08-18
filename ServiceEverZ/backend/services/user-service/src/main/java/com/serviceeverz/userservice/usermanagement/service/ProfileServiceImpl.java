@@ -123,36 +123,36 @@ public ProfileResponse getMyProfile() {
         userRepository.save(user);
     }
  
-    @Override
-    @Transactional
-    public void changeFirstLoginPassword(ChangePasswordRequest request) {
-        User user = getAuthenticatedUser();
-        List<User> users=userRepository.findAll();
+    // @Override
+    // @Transactional
+    // public void changeFirstLoginPassword(ChangePasswordRequest request) {
+    //     User user = getAuthenticatedUser();
+    //     List<User> users=userRepository.findAll();
         
         
-        System.out.println(user.isFirstLogin()+" this is the data");
+    //     System.out.println(user.isFirstLogin()+" this is the data");
  
-        if (!user.isFirstLogin()) {
-            throw new RuntimeException("First login password change is not required");
-        }
+    //     if (!user.isFirstLogin()) {
+    //         throw new RuntimeException("First login password change is not required");
+    //     }
  
-        if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
-            throw new RuntimeException("Current password is incorrect");
-        }
+    //     if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
+    //         throw new RuntimeException("Current password is incorrect");
+    //     }
  
-        passwordValidationUtil.validate(request.getNewPassword());
-        passwordHistoryService.validatePasswordReuse(user.getId(), request.getNewPassword(), user.getPasswordHash());
-        passwordHistoryService.savePassword(user.getId(), user.getPasswordHash());
+    //     passwordValidationUtil.validate(request.getNewPassword());
+    //     passwordHistoryService.validatePasswordReuse(user.getId(), request.getNewPassword(), user.getPasswordHash());
+    //     passwordHistoryService.savePassword(user.getId(), user.getPasswordHash());
  
-        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
-        user.setPasswordChangedAt(LocalDateTime.now());
-        user.setFailedAttempts(0);
-        user.setAccountLocked(false);
-        user.setLockTime(null);
-        user.setFirstLogin(false);
+    //     user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+    //     user.setPasswordChangedAt(LocalDateTime.now());
+    //     user.setFailedAttempts(0);
+    //     user.setAccountLocked(false);
+    //     user.setLockTime(null);
+    //     user.setFirstLogin(false);
  
-        userRepository.save(user);
-    }
+    //     userRepository.save(user);
+    // }
  
     private User getAuthenticatedUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();

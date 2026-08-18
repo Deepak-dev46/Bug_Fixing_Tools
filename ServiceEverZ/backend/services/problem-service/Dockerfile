@@ -6,9 +6,9 @@ WORKDIR /build
 COPY pom.xml .
 COPY settings.xml /root/settings.xml
 COPY src ./src
- 
+
 RUN --mount=type=cache,target=/root/.m2 mvn clean package -DskipTests -s /root/settings.xml
- 
+
 # Runtime stage
 FROM eclipse-temurin:21-jre-jammy
  

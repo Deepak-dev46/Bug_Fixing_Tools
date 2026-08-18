@@ -43,9 +43,14 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/v1/internal/**").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
-                .requestMatchers("/api/v1/admin/**").permitAll() // ✅ ADD — allow admin endpoints
-                .requestMatchers("/api/v1/admin/sla/**").permitAll()
-                .requestMatchers("/api/v1/report/**").permitAll()
+                // 🔒 REMOVED: "/api/v1/admin/**", "/api/v1/admin/sla/**" and
+                // "/api/v1/report/**" were all permitAll() — that left every
+                // admin endpoint (user management, org, password policy,
+                // role features, SLA config) reachable with no login at all,
+                // which defeats the whole point of routing logins through
+                // Keycloak. They now require the X-User-* headers api-gateway
+                // sets from a validated Keycloak token, same as every other
+                // endpoint here.
                 .anyRequest().authenticated()
             )
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

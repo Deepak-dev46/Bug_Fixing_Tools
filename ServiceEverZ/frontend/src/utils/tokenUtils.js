@@ -83,7 +83,15 @@ export const tokenUtils = {
 
     // Try JWT validation
     try {
-      const payload = JSON.parse(atob(token.split(".")[1]));
+      // JWT payload segments are base64URL (uses - and _ instead of + and /,
+      // and strips padding). Keycloak tokens routinely contain these chars -
+      // plain atob() throws on them, which was silently swallowed below and
+      // fell through to an EXPIRY_KEY that's never actually set (see
+      // AuthContext.applyKeycloakSession -> setToken call), causing users to
+      // get bounced back to /login right after a successful Keycloak login.
+      let base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      while (base64.length % 4) base64 += "=";
+      const payload = JSON.parse(atob(base64));
       if (payload.exp) {
         return payload.exp * 1000 > Date.now();
       }

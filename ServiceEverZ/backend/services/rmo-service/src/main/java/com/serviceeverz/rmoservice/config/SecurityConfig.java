@@ -30,8 +30,12 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/actuator/health").permitAll()
-                .requestMatchers("/api/v1/internal/**").permitAll()  // ✅ added .permitAll()
-                .requestMatchers("/api/**").permitAll()
+                .requestMatchers("/api/v1/internal/**").permitAll()
+                // ✅ REMOVED: "/api/**".permitAll() — that left every RMO
+                // endpoint (projects, assignments, reports) reachable with no
+                // authentication at all. Everything except the two
+                // exemptions above now requires the X-User-* headers the
+                // gateway sets from a validated Keycloak token.
                 .anyRequest().authenticated()
             )
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

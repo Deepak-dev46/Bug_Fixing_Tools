@@ -50,11 +50,11 @@ public class ProfileController {
         return ResponseEntity.ok("Password changed successfully");
     }
  
-    @PostMapping("/change-first-password")
-    public ResponseEntity<String> changeFirstPassword(@Valid @RequestBody ChangePasswordRequest request) {
-        profileService.changeFirstLoginPassword(request);
-        return ResponseEntity.ok("First login password changed successfully");
-    }
+    // @PostMapping("/change-first-password")
+    // public ResponseEntity<String> changeFirstPassword(@Valid @RequestBody ChangePasswordRequest request) {
+    //     profileService.changeFirstLoginPassword(request);
+    //     return ResponseEntity.ok("First login password changed successfully");
+    // }
  
     @GetMapping("/password-policy")
     public ResponseEntity<PasswordPolicyResponse> getPasswordPolicy() {

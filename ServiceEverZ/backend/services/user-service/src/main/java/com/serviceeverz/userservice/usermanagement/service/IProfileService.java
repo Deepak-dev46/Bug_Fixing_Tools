@@ -12,7 +12,7 @@ public interface IProfileService {
  
     void changeMyPassword(ChangePasswordRequest request);
  
-    void changeFirstLoginPassword(ChangePasswordRequest request);
+    // void changeFirstLoginPassword(ChangePasswordRequest request);
 
 	ProfileResponse uploadProfilePhoto(MultipartFile file);
 	ProfileResponse getMyProfile();
