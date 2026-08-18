@@ -106,6 +106,20 @@
 			<artifactId>jaxb-runtime</artifactId>
 			<version>2.3.6</version>
 		</dependency>
+		<!-- jbpm-bpmn2 7.74.1.Final transitively drags in mvel2 2.4.15.Final. That
+		     MVEL build still references the JDK class java.lang.Compiler, which was
+		     removed in JDK 9+ (we're on Java 17), causing:
+		     java.lang.NoClassDefFoundError: java/lang/Compiler
+		       at org.mvel2.compiler.AbstractParser.setupParser(...)
+		     Declaring mvel2 directly here forces Maven's "nearest wins" dependency
+		     mediation to pick this version over the older transitive one, without
+		     needing an <exclusion> on jbpm-bpmn2. 2.5.0.Final+ removed the
+		     java.lang.Compiler reference; 2.5.2.Final is the latest stable release. -->
+		<dependency>
+			<groupId>org.mvel</groupId>
+			<artifactId>mvel2</artifactId>
+			<version>2.5.2.Final</version>
+		</dependency>
 	</dependencies>
 	<dependencyManagement>
 		<dependencies>
