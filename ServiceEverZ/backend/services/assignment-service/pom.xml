@@ -18,6 +18,7 @@
         <java.version>17</java.version>
         <spring-cloud.version>2023.0.3</spring-cloud.version>
         <drools.version>9.44.0.Final</drools.version>
+        <timefold.version>1.13.0</timefold.version>
     </properties>
     <dependencies>
         <dependency>
@@ -89,6 +90,14 @@
             <groupId>org.kie</groupId>
             <artifactId>kie-api</artifactId>
             <version>${drools.version}</version>
+        </dependency>
+        <!-- TimeFold Solver — used for #6 auto-assign (workload balance), -->
+        <!-- #7 batch/flood assignment (joint optimization), and -->
+        <!-- #8 SLA-aware prioritization (urgency constraint). -->
+        <dependency>
+            <groupId>ai.timefold.solver</groupId>
+            <artifactId>timefold-solver-spring-boot-starter</artifactId>
+            <version>${timefold.version}</version>
         </dependency>
     </dependencies>
     <build>

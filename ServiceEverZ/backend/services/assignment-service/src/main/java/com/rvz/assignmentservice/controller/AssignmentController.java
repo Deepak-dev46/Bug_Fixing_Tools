@@ -56,6 +56,26 @@ public class AssignmentController {
         return ResponseEntity.ok(response);
     }
 
+    // ─────────────────────────────────────────────────────────────────────────
+    // POST /api/assignments/trigger-batch
+    // Use case #7 — handle a flood of tickets. Accepts a list of tickets
+    // (e.g. collected during an outage/spike) and jointly optimizes technician
+    // assignment across all of them in a single TimeFold solve, instead of
+    // calling /trigger once per ticket. Body: a JSON array of the same shape
+    // /trigger accepts.
+    // ─────────────────────────────────────────────────────────────────────────
+    @PostMapping("/trigger-batch")
+    public ResponseEntity<ApiResponse<List<AssignmentResponse>>> triggerBatch(
+            @Valid @RequestBody List<TriggerAssignmentRequest> requests) {
+        List<AssignmentResponse> data = assignmentService.triggerBatchAssignment(requests);
+        ApiResponse<List<AssignmentResponse>> response = new ApiResponse<>();
+        response.setSuccess(true);
+        response.setMessage(data.size() + " ticket(s) assigned successfully");
+        response.setData(data);
+        response.setTimestamp(LocalDateTime.now());
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/workload-summary")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getWorkloadSummary(
             @RequestParam(required = false) String type) {

@@ -1,7 +1,9 @@
  
 package com.rvz.assignmentservice.service.impl;
  
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rvz.assignmentservice.client.MasterDataClient;
+import com.rvz.assignmentservice.client.SlaClient;
 import com.rvz.assignmentservice.client.TicketClient;
 import com.rvz.assignmentservice.config.AssignmentConstants;
 import com.rvz.assignmentservice.config.AssignmentMapper;
@@ -32,6 +35,9 @@ import com.rvz.assignmentservice.repository.TicketAssignmentRepository;
 import com.rvz.assignmentservice.rules.AssignmentDecisionService;
 import com.rvz.assignmentservice.rules.AssignmentStatusFacts;
 import com.rvz.assignmentservice.service.AssignmentService;
+import com.rvz.assignmentservice.solver.PlanningTicket;
+import com.rvz.assignmentservice.solver.Technician;
+import com.rvz.assignmentservice.solver.TechnicianSelectionService;
  
 @Service
 @Transactional
@@ -47,9 +53,18 @@ public class AssignmentServiceImpl implements AssignmentService {
     private final TicketClient                        ticketClient;
     private final com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient;
     private final AssignmentDecisionService decisionService;
+    private final TechnicianSelectionService technicianSelectionService;
+    private final SlaClient slaClient;
  
     @Value("${itsm.manager.user.id:0}")
     private Long itsmManagerUserId;
+
+    // Use case #8 fallback SLA windows (minutes), applied only when a ticket
+    // has no responseTimeHours set. Mirrors the priority buckets already
+    // used elsewhere in this service (HIGH/MEDIUM/LOW).
+    private static final long SLA_DEFAULT_HIGH_MINUTES   = 60;
+    private static final long SLA_DEFAULT_MEDIUM_MINUTES = 240;
+    private static final long SLA_DEFAULT_LOW_MINUTES    = 480;
  
     public AssignmentServiceImpl(TicketAssignmentRepository ticketRepo,
                                   SupportPersonnelCapacityRepository capacityRepo,
@@ -58,7 +73,9 @@ public class AssignmentServiceImpl implements AssignmentService {
                                   MasterDataClient masterDataClient,
                                   TicketClient ticketClient,
                                   com.rvz.assignmentservice.client.SupportResourceClient supportResourceClient,
-                                  AssignmentDecisionService decisionService) {
+                                  AssignmentDecisionService decisionService,
+                                  TechnicianSelectionService technicianSelectionService,
+                                  SlaClient slaClient) {
         this.ticketRepo            = ticketRepo;
         this.capacityRepo          = capacityRepo;
         this.mapper                = mapper;
@@ -67,6 +84,8 @@ public class AssignmentServiceImpl implements AssignmentService {
         this.ticketClient          = ticketClient;
         this.supportResourceClient = supportResourceClient;
         this.decisionService       = decisionService;
+        this.technicianSelectionService = technicianSelectionService;
+        this.slaClient              = slaClient;
     }
  
     // ── Round-Robin selection ────────────────────────────────────────────────
@@ -100,6 +119,99 @@ public class AssignmentServiceImpl implements AssignmentService {
                                 LocalDateTime.MIN))
                 )
                 .orElseThrow(() -> new AssignmentException("No eligible support personnel found"));
+    }
+
+    // ── TimeFold technician selection (#6 auto-assign, #7 batch, #8 SLA) ────
+    // Replaces selectNextPerson() on the auto-assignment and reassignment-
+    // timeout paths above. selectNextPerson() itself is left untouched and
+    // still used nowhere else in this file, kept only as a reference for the
+    // plain "least active tickets" rule it implements — TimeFold's
+    // balanceWorkload constraint is behavior-equivalent for a single ticket
+    // and strictly better once more than one ticket is being solved jointly.
+
+    /** Same active-ticket count query selectNextPerson() uses, exposed for reuse. */
+    private Map<Long, Long> computeActiveTicketCounts() {
+        return ticketRepo.findAll().stream()
+                .filter(a -> AssignmentConstants.STATUS_ASSIGNED.equals(a.getStatus())
+                          || AssignmentConstants.STATUS_OPEN.equals(a.getStatus()))
+                .collect(Collectors.groupingBy(TicketAssignment::getSupportPersonId, Collectors.counting()));
+    }
+
+    /** Builds the TimeFold technician fact list from eligible active personnel. */
+    private List<Technician> buildTechnicianFacts(List<SupportPersonnelCapacity> eligible, Long excludePersonId) {
+        Map<Long, Long> countMap = computeActiveTicketCounts();
+        List<Technician> technicians = new ArrayList<>();
+        for (SupportPersonnelCapacity p : eligible) {
+            if (excludePersonId != null && p.getSupportPersonId().equals(excludePersonId)) {
+                continue;
+            }
+            int workload = countMap.getOrDefault(p.getSupportPersonId(), 0L).intValue();
+            technicians.add(new Technician(p.getSupportPersonId(), p.getSupportPersonName(), workload));
+        }
+        return technicians;
+    }
+
+    /** Looks up an eligible SupportPersonnelCapacity by id after the solver picks a Technician. */
+    private SupportPersonnelCapacity findEligibleById(List<SupportPersonnelCapacity> eligible, Long supportPersonId) {
+        return eligible.stream()
+                .filter(p -> p.getSupportPersonId().equals(supportPersonId))
+                .findFirst()
+                .orElseThrow(() -> new AssignmentException(
+                        "Solver selected supportPersonId=" + supportPersonId + " not found among eligible personnel"));
+    }
+
+    // ── Use case #8: SLA-aware prioritization ────────────────────────────────
+
+    /**
+     * Sizes the SLA window in minutes from responseTimeHours (hours → minutes);
+     * falls back to priority defaults only when responseTimeHours is missing.
+     */
+    private long resolveSlaMinutes(Double responseTimeHours, String priority) {
+        if (responseTimeHours != null && responseTimeHours > 0) {
+            return Math.round(responseTimeHours * 60);
+        }
+        String p = priority != null ? priority.toUpperCase() : "MEDIUM";
+        return switch (p) {
+            case "HIGH" -> SLA_DEFAULT_HIGH_MINUTES;
+            case "LOW"  -> SLA_DEFAULT_LOW_MINUTES;
+            default     -> SLA_DEFAULT_MEDIUM_MINUTES;
+        };
+    }
+
+    /**
+     * Ensures a ticket's SLA clock is running (starting it if absent — never
+     * resetting one already in progress), then returns minutes remaining to
+     * dueAt as urgency input for the solver. Non-fatal: on any sla-service
+     * failure, returns a neutral value so auto-assignment is never blocked by
+     * a downstream outage.
+     */
+    @SuppressWarnings("unchecked")
+    private double ensureSlaStartedAndGetMinutesRemaining(Long ticketId, Double responseTimeHours, String priority) {
+        try {
+            Map<String, Object> dueAtSource;
+            try {
+                Map<String, Object> existing = slaClient.getSla(ticketId);
+                dueAtSource = (Map<String, Object>) existing.get("data");
+            } catch (Exception notStartedYet) {
+                Map<String, Object> body = new HashMap<>();
+                body.put("ticketId", ticketId);
+                body.put("slaMinutes", resolveSlaMinutes(responseTimeHours, priority));
+                Map<String, Object> started = slaClient.startSla(body);
+                dueAtSource = (Map<String, Object>) started.get("data");
+                log.info("SLA started for ticketId={} slaMinutes={}", ticketId,
+                        resolveSlaMinutes(responseTimeHours, priority));
+            }
+
+            Object dueAtRaw = dueAtSource != null ? dueAtSource.get("dueAt") : null;
+            if (dueAtRaw == null) {
+                return Double.MAX_VALUE; // no signal — treat as not urgent
+            }
+            LocalDateTime dueAt = LocalDateTime.parse(dueAtRaw.toString());
+            return Duration.between(LocalDateTime.now(), dueAt).toMinutes();
+        } catch (Exception e) {
+            log.warn("[SLA] Could not resolve SLA minutes remaining for ticketId={}: {}", ticketId, e.getMessage());
+            return Double.MAX_VALUE; // sla-service unavailable — don't let urgency block assignment
+        }
     }
  
     // ── triggerAssignment ────────────────────────────────────────────────────
@@ -140,12 +252,41 @@ public class AssignmentServiceImpl implements AssignmentService {
                     "No available support personnel for auto-assignment (all are On Leave or inactive)");
             }
 
-            selected = selectNextPerson(eligible, null);
-            log.info("Auto round-robin (excluding {} on-leave): ticketId={} → personId={} ({})",
-                    onLeaveIds.size(), request.getTicketId(),
+            // #6 Auto-assign best technician / #8 SLA-aware prioritization —
+            // TimeFold picks the technician instead of plain round-robin.
+            // Old round-robin call (kept for reference — TimeFold's balanceWorkload
+            // constraint is behavior-equivalent for a single ticket):
+            // selected = selectNextPerson(eligible, null);
+            double slaMinutesRemaining = ensureSlaStartedAndGetMinutesRemaining(
+                    request.getTicketId(), request.getResponseTimeHours(), request.getPriority());
+            List<Technician> technicians = buildTechnicianFacts(eligible, null);
+            PlanningTicket planningTicket = new PlanningTicket(
+                    request.getTicketId(), request.getPriority(), slaMinutesRemaining);
+            Technician chosen = technicianSelectionService
+                    .selectBestTechnicians(List.of(planningTicket), technicians)
+                    .get(request.getTicketId());
+            selected = findEligibleById(eligible, chosen.getSupportPersonId());
+
+            log.info("Auto-assign via TimeFold (excluding {} on-leave, slaMinutesRemaining={}): ticketId={} → personId={} ({})",
+                    onLeaveIds.size(), slaMinutesRemaining, request.getTicketId(),
                     selected.getSupportPersonId(), selected.getSupportPersonName());
         }
  
+        return persistAssignment(request, selected, isManual);
+    }
+
+    /**
+     * Persists a resolved technician-to-ticket assignment: saves the
+     * TicketAssignment row, evaluates the status/ack/push-update Drools
+     * facts, pushes the assignee to ticket-service when required, and emails
+     * the agent. Extracted unchanged from triggerAssignment() so the single-
+     * ticket path (manual or TimeFold-auto) and the #7 batch path
+     * (triggerBatchAssignment) share the exact same persistence behavior —
+     * no logic here differs from what triggerAssignment always did inline.
+     */
+    private AssignmentResponse persistAssignment(TriggerAssignmentRequest request,
+                                                  SupportPersonnelCapacity selected,
+                                                  boolean isManual) {
 //        TicketAssignment assignment = ticketRepo.findByTicketId(request.getTicketId())
 //                .orElse(new TicketAssignment());
 // 
@@ -207,6 +348,76 @@ public class AssignmentServiceImpl implements AssignmentService {
         }
  
         return mapper.toResponse(saved);
+    }
+
+    // ── triggerBatchAssignment (#7 — handle a flood of tickets) ─────────────
+    // Called with many tickets at once (e.g. from a queue/buffer built during
+    // a spike). Manual requests (supportPersonId set) go through the same
+    // single-ticket path as triggerAssignment — batching only changes how the
+    // *auto* subset is solved: jointly, in one TimeFold solve, instead of one
+    // ticket at a time. That joint solve is what makes it a true batch solve
+    // rather than sequential single-ticket solves.
+    @Override
+    public List<AssignmentResponse> triggerBatchAssignment(List<TriggerAssignmentRequest> requests) {
+        if (requests == null || requests.isEmpty()) {
+            return List.of();
+        }
+        log.info("Triggering batch assignment for {} tickets", requests.size());
+
+        List<SupportPersonnelCapacity> active = capacityRepo.findByActiveTrue();
+        if (active.isEmpty()) {
+            throw new AssignmentException("No active support personnel available");
+        }
+
+        List<Long> onLeaveIds = fetchOnLeaveUserIds();
+        List<SupportPersonnelCapacity> eligible = active.stream()
+                .filter(p -> decisionService.isEligibleForAutoAssignment(
+                        p.getSupportPersonId(), onLeaveIds.contains(p.getSupportPersonId())))
+                .collect(Collectors.toList());
+
+        List<AssignmentResponse> responses = new ArrayList<>();
+        List<TriggerAssignmentRequest> autoRequests = new ArrayList<>();
+        List<PlanningTicket> planningTickets = new ArrayList<>();
+
+        for (TriggerAssignmentRequest request : requests) {
+            boolean isManual = request.getSupportPersonId() != null;
+            if (isManual) {
+                SupportPersonnelCapacity selected = active.stream()
+                        .filter(p -> p.getSupportPersonId().equals(request.getSupportPersonId()))
+                        .findFirst()
+                        .orElseThrow(() -> new AssignmentException(
+                                "Support person " + request.getSupportPersonId() + " not found or inactive"));
+                responses.add(persistAssignment(request, selected, true));
+                continue;
+            }
+
+            if (eligible.isEmpty()) {
+                throw new AssignmentException(
+                    "No available support personnel for auto-assignment (all are On Leave or inactive)");
+            }
+            double slaMinutesRemaining = ensureSlaStartedAndGetMinutesRemaining(
+                    request.getTicketId(), request.getResponseTimeHours(), request.getPriority());
+            planningTickets.add(new PlanningTicket(request.getTicketId(), request.getPriority(), slaMinutesRemaining));
+            autoRequests.add(request);
+        }
+
+        if (!autoRequests.isEmpty()) {
+            // One joint solve across every auto ticket in the batch, weighed
+            // against the same technician pool — this is the actual "handle a
+            // sudden flood" behavior: workload balance and SLA urgency are
+            // resolved together instead of ticket-by-ticket.
+            List<Technician> technicians = buildTechnicianFacts(eligible, null);
+            Map<Long, Technician> assignments =
+                    technicianSelectionService.selectBestTechnicians(planningTickets, technicians);
+
+            for (TriggerAssignmentRequest request : autoRequests) {
+                Technician chosen = assignments.get(request.getTicketId());
+                SupportPersonnelCapacity selected = findEligibleById(eligible, chosen.getSupportPersonId());
+                responses.add(persistAssignment(request, selected, false));
+            }
+        }
+
+        return responses;
     }
  
     // ── acknowledgeTicket ────────────────────────────────────────────────────
@@ -281,7 +492,18 @@ public class AssignmentServiceImpl implements AssignmentService {
         Long currentPersonId = assignment.getSupportPersonId();
         String previousName  = assignment.getSupportPersonName();
  
-        SupportPersonnelCapacity next = selectNextPerson(active, currentPersonId);
+        // TimeFold reassignment — same solver as the auto-assign path, with the
+        // timed-out technician excluded from the candidate pool.
+        // Old round-robin call (kept for reference):
+        // SupportPersonnelCapacity next = selectNextPerson(active, currentPersonId);
+        double slaMinutesRemaining = ensureSlaStartedAndGetMinutesRemaining(
+                ticketId, assignment.getResponseTimeHours(), assignment.getPriority());
+        List<Technician> technicians = buildTechnicianFacts(active, currentPersonId);
+        PlanningTicket planningTicket = new PlanningTicket(ticketId, assignment.getPriority(), slaMinutesRemaining);
+        Technician chosenTechnician = technicianSelectionService
+                .selectBestTechnicians(List.of(planningTicket), technicians)
+                .get(ticketId);
+        SupportPersonnelCapacity next = findEligibleById(active, chosenTechnician.getSupportPersonId());
  
         assignment.setSupportPersonId(next.getSupportPersonId());
         assignment.setSupportPersonName(next.getSupportPersonName());

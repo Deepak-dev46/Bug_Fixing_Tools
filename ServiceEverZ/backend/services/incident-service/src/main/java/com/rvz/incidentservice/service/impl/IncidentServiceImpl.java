@@ -2,7 +2,6 @@ package com.rvz.incidentservice.service.impl;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
@@ -11,9 +10,13 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.rvz.incidentservice.client.AssignmentClient;
 import com.rvz.incidentservice.client.MasterDataClient;
+import com.rvz.incidentservice.dto.ApiResponse;
 import com.rvz.incidentservice.dto.request.CreateIncidentRequest;
+import com.rvz.incidentservice.dto.request.TriggerAssignmentRequest;
 import com.rvz.incidentservice.dto.request.UpdateIncidentRequest;
+import com.rvz.incidentservice.dto.response.AssignmentResponse;
 import com.rvz.incidentservice.dto.response.IncidentResponse;
 import com.rvz.incidentservice.entity.Incident;
 import com.rvz.incidentservice.entity.IncidentAttachment;
@@ -22,22 +25,22 @@ import com.rvz.incidentservice.exception.ResourceNotFoundException;
 import com.rvz.incidentservice.repository.IncidentAttachmentRepository;
 import com.rvz.incidentservice.repository.IncidentRepository;
 import com.rvz.incidentservice.service.IncidentService;
-import com.rvz.incidentservice.workflow.IncidentWorkflowEngine;
 
 @Service
 public class IncidentServiceImpl implements IncidentService {
 
     private final IncidentRepository incidentRepository;
     private final MasterDataClient   masterDataClient;
+    private final AssignmentClient   assignmentClient;
     private final IncidentAttachmentRepository attachmentRepository;
-    private final IncidentWorkflowEngine workflowEngine;
     public IncidentServiceImpl(IncidentRepository incidentRepository,
-                               MasterDataClient masterDataClient,IncidentAttachmentRepository attachmentRepository,
-                               IncidentWorkflowEngine workflowEngine) {
+                               MasterDataClient masterDataClient,
+                               AssignmentClient assignmentClient,
+                               IncidentAttachmentRepository attachmentRepository) {
         this.incidentRepository = incidentRepository;
         this.masterDataClient   = masterDataClient;
+        this.assignmentClient   = assignmentClient;
         this.attachmentRepository =attachmentRepository;
-        this.workflowEngine = workflowEngine;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -76,33 +79,26 @@ public class IncidentServiceImpl implements IncidentService {
         incident.setOfficeLocation(request.getOfficeLocation());
         incident.setAttachmentPath(request.getAttachmentPath());
 
-        // Direct assignment — find support personnel with lowest load.
-        // Wrapped in a broad try-catch so a master-service failure
-        // NEVER prevents the incident from being saved.
-        try {
-            assignToSupportPersonnel(incident);
-        } catch (Exception e) {
-            // Non-fatal: incident saves with assignedTo = null
-            // ITSM manager can assign manually later
-        }
-
         // Audit
         incident.setCreatedAt(LocalDateTime.now());
         incident.setUpdatedAt(LocalDateTime.now());
 
-        // Workflow engine: "Incident Reported" — start of the Intake & Triage flow.
-        // Runs before the first save so workflowStage is persisted in the same insert.
-        workflowEngine.onReported(incident);
-
+        // First save — needed to get the DB-generated incidentId before we can
+        // call assignment-service (it's keyed by ticketId, which doesn't exist
+        // until this row is persisted; the old master-data-service call never
+        // needed the id, so this ordering issue didn't exist before).
         Incident saved = incidentRepository.save(incident);
 
-        // Sync stage (category/assignment may already be known at creation time)
-        // and evaluate the escalation gateway; persist again if it changed anything.
+        // Auto-assign via assignment-service (TimeFold). Wrapped in a broad
+        // try-catch so an assignment-service failure NEVER prevents the
+        // incident from being saved.
         try {
-            workflowEngine.syncAndEvaluate(saved);
+            assignToSupportPersonnel(saved);
+            saved.setUpdatedAt(LocalDateTime.now());
             saved = incidentRepository.save(saved);
-        } catch (Exception ignored) {
-            // Never let the workflow engine block incident creation.
+        } catch (Exception e) {
+            // Non-fatal: incident stays with assignedTo = null
+            // ITSM manager can assign manually later
         }
 
         // Enrich transient fields
@@ -155,67 +151,36 @@ public class IncidentServiceImpl implements IncidentService {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-     * Auto-assign incident to the active support person with the lightest load.
+     * Auto-assign incident via assignment-service's TimeFold-backed /trigger
+     * endpoint — same solver that balances workload and weighs SLA urgency
+     * for tickets, now doing it for incidents too, against the same
+     * technician pool. No master-data-service call here: assignment-service
+     * keeps its own active-support-personnel table (SupportPersonnelCapacity)
+     * and doesn't depend on master-data-service either.
      *
-     * Uses the EXISTING master-service endpoint:
-     *   GET /api/master/users?status=ACTIVE
-     * Then filters locally for designation == "SUPPORT".
+     * ticketType="INCIDENT" keeps incident assignments in their own bucket
+     * inside assignment-service (it looks up/saves by ticketId+ticketType,
+     * so an incident id colliding with a ticket id is never a problem).
      *
-     * This avoids needing the new /api/master/users/support endpoint
-     * and works with the current master-service as-is.
+     * Non-fatal by design, same as before: any failure (assignment-service
+     * down, no eligible technicians, etc.) leaves assignedTo = null and the
+     * incident still saves — caller already wraps this in try/catch.
      */
-    @SuppressWarnings("unchecked")
     private void assignToSupportPersonnel(Incident incident) {
-        // getUsers() returns ApiResponse<List<UserResponse>> unwrapped by Feign
-        // The MasterDataClient.getUsers() returns Map<String,Object> which is
-        // the raw response — we need to pull the "data" list from it.
-        Object raw = masterDataClient.getUsers("ACTIVE");
+        TriggerAssignmentRequest request = new TriggerAssignmentRequest();
+        request.setTicketId(incident.getIncidentId());
+        request.setTicketType("INCIDENT");
+        request.setPriority(incident.getPriority());
+        // supportPersonId and assignedByName stay null — this is the auto/TimeFold path.
 
-        List<Map<String, Object>> allUsers = Collections.emptyList();
-        if (raw instanceof Map) {
-            Object data = ((Map<?, ?>) raw).get("data");
-            if (data instanceof List) {
-                allUsers = (List<Map<String, Object>>) data;
-            }
-        } else if (raw instanceof List) {
-            allUsers = (List<Map<String, Object>>) raw;
+        ApiResponse<AssignmentResponse> response = assignmentClient.triggerAssignment(request);
+        if (response == null || !response.isSuccess() || response.getData() == null) {
+            return;
         }
 
-        // Filter to SUPPORT designation only
-        List<Map<String, Object>> supportUsers = allUsers.stream()
-                .filter(u -> "SUPPORT".equalsIgnoreCase(
-                        String.valueOf(u.getOrDefault("designation", ""))))
-                .collect(Collectors.toList());
-
-        if (supportUsers.isEmpty()) return;
-
-        // Count open incidents per person
-        Map<Long, Long> loadMap = incidentRepository.findAll().stream()
-                .filter(i -> !"RESOLVED".equalsIgnoreCase(i.getStatus())
-                          && !"CLOSED".equalsIgnoreCase(i.getStatus())
-                          && i.getAssignedTo() != null)
-                .collect(Collectors.groupingBy(Incident::getAssignedTo,
-                        Collectors.counting()));
-
-        // Pick least loaded
-        Map<String, Object> chosen = supportUsers.stream()
-                .min((a, b) -> {
-                    Long idA = toLong(a.get("id"));
-                    Long idB = toLong(b.get("id"));
-                    long loadA = loadMap.getOrDefault(idA, 0L);
-                    long loadB = loadMap.getOrDefault(idB, 0L);
-                    return Long.compare(loadA, loadB);
-                })
-                .orElse(null);
-
-        if (chosen != null) {
-            incident.setAssignedTo(toLong(chosen.get("id")));
-            // Try fullName first, fall back to firstName
-            String name = String.valueOf(
-                    chosen.getOrDefault("fullName",
-                    chosen.getOrDefault("firstName", "Support")));
-            incident.setAssignedToName(name);
-        }
+        AssignmentResponse data = response.getData();
+        incident.setAssignedTo(data.getSupportPersonId());
+        incident.setAssignedToName(data.getSupportPersonName());
     }
 
     /** Enrich transient category/subcategory names from master-service */
@@ -294,9 +259,6 @@ public class IncidentServiceImpl implements IncidentService {
         r.setResolutionNotes(i.getResolutionNotes());
         r.setCreatedAt(i.getCreatedAt());
         r.setUpdatedAt(i.getUpdatedAt());
-        r.setWorkflowStage(i.getWorkflowStage());
-        r.setEscalatedToProblem(i.getEscalatedToProblem());
-        r.setLinkedProblemId(i.getLinkedProblemId());
  
         // Load attachments and base64-encode for frontend
         if (i.getIncidentId() != null) {
@@ -361,12 +323,6 @@ public IncidentResponse updateIncident(Long incidentId, UpdateIncidentRequest re
 
 
     incident.setUpdatedAt(LocalDateTime.now());
-
-    // Workflow engine: keep workflowStage in sync with whatever legacy status/
-    // assignment fields were just changed, and (re-)evaluate the recurring /
-    // high-impact escalation gateway. Wrapped so it can never block the update.
-    try { workflowEngine.syncAndEvaluate(incident); } catch (Exception ignored) {}
-
     Incident saved = incidentRepository.save(incident);
  
     try { enrichWithMasterData(saved, null, null); } catch (Exception ignored) {}
