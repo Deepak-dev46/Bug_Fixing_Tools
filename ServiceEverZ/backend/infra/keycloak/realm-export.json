@@ -10,6 +10,25 @@
   "accessCodeLifespan": 300,
   "accessCodeLifespanLogin": 1800,
   "accessCodeLifespanUserAction": 300,
+
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+
+  "passwordPolicy": "length(8) and digits(1) and lowerCase(1) and upperCase(1) and specialChars(1) and notUsername and passwordHistory(5)",
+
+  "smtpServer": {
+    "host": "smtp.office365.com",
+    "port": "587",
+    "from": "no-reply@serviceeverz.com",
+    "fromDisplayName": "ServiceEverZ",
+    "auth": "true",
+    "starttls": "true",
+    "user": "changeme-smtp-user",
+    "password": "changeme-smtp-password"
+  },
   "roles": {
     "realm": [
       {
@@ -50,6 +69,7 @@
     {
       "clientId": "serviceeverz-frontend",
       "publicClient": true,
+      "fullScopeAllowed":true,
       "protocol": "openid-connect",
       "enabled": true,
       "standardFlowEnabled": true,
@@ -239,3 +259,5 @@
     }
   ]
 }
+
+ 

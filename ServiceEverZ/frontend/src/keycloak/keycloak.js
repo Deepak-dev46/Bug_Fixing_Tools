@@ -38,6 +38,27 @@ export function initKeycloak(options) {
   }
   return initPromise;
 }
- 
+
+// ---------------------------------------------------------------------------
+// Change password
+// ---------------------------------------------------------------------------
+//
+// Redirects the already-logged-in user straight into Keycloak's
+// UPDATE_PASSWORD required-action form (kc_action=UPDATE_PASSWORD) instead
+// of our own custom "change password" API/form. Keycloak validates the new
+// password against the realm's live passwordPolicy (length, complexity,
+// passwordHistory(N) reuse-block - see infra/keycloak/realm-export.json /
+// KeycloakAdminService.updateRealmSecuritySettings()) and stores the
+// credential itself, so our DB never needs to know the new password.
+//
+// On success Keycloak redirects back to redirectUri with a fresh token.
+export function changePassword(redirectUri = window.location.origin + '/') {
+  return keycloak.login({
+    action: 'UPDATE_PASSWORD',
+    redirectUri,
+  });
+}
+
 export default keycloak;
+ 
  

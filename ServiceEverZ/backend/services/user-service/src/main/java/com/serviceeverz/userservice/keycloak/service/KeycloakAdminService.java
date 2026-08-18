@@ -116,7 +116,7 @@ public class KeycloakAdminService {
     // ── Role sync (DB role names → Keycloak realm roles) ────────────────────
 
     /** Looks up the Keycloak internal user id for an email. Returns null if not found. */
-    private String getUserIdByEmail(String email) {
+    public String getUserIdByEmail(String email) {
         String adminToken = fetchAdminAccessToken();
         String url = props.getServerUrl() + "/admin/realms/" + props.getRealm()
                 + "/users?username=" + email + "&exact=true";
@@ -268,4 +268,156 @@ public class KeycloakAdminService {
             return new KeycloakSyncResult(user.getEmail(), KeycloakSyncResult.Status.FAILED, ex.getMessage());
         }
     }
+
+    // ── Update ────────────────────────────────────────────────────────────
+
+    /**
+     * Pushes name/email changes made in our UI onto the matching Keycloak
+     * user. Username stays as the original email on purpose - Keycloak
+     * usernames aren't easily changeable post-creation and our email is
+     * already the login identifier, so we only update email/firstName/
+     * lastName here. Safe no-op if the user isn't in Keycloak (logs + returns).
+     */
+    public void updateUser(String previousEmail, String newEmail, String firstName, String lastName) {
+        try {
+            String userId = getUserIdByEmail(previousEmail);
+            if (userId == null) {
+                log.warn("Cannot update Keycloak user - {} not found in Keycloak", previousEmail);
+                return;
+            }
+
+            String adminToken = fetchAdminAccessToken();
+            String url = props.getServerUrl() + "/admin/realms/" + props.getRealm() + "/users/" + userId;
+
+            Map<String, Object> body = new java.util.HashMap<>();
+            if (newEmail != null && !newEmail.isBlank()) {
+                body.put("email", newEmail);
+                body.put("username", newEmail);
+            }
+            if (firstName != null && !firstName.isBlank()) body.put("firstName", firstName);
+            if (lastName != null && !lastName.isBlank()) body.put("lastName", lastName);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(adminToken);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            restTemplate.exchange(url, HttpMethod.PUT, new HttpEntity<>(body, headers), Void.class);
+            log.info("Updated Keycloak user {} -> {}", previousEmail, newEmail != null ? newEmail : previousEmail);
+
+        } catch (RestClientException ex) {
+            log.error("Failed to update Keycloak user for {}: {}", previousEmail, ex.getMessage());
+        }
+    }
+
+    // ── Enable / disable (maps to our ACTIVE / DISABLED status) ────────────
+
+    /**
+     * Enables or disables the Keycloak account so a DISABLED user in our DB
+     * is also blocked from authenticating at the Keycloak layer, not just
+     * hidden in our UI. Safe no-op if the user isn't in Keycloak.
+     */
+    public void setUserEnabled(String email, boolean enabled) {
+        try {
+            String userId = getUserIdByEmail(email);
+            if (userId == null) {
+                log.warn("Cannot {} Keycloak user - {} not found in Keycloak",
+                        enabled ? "enable" : "disable", email);
+                return;
+            }
+
+            String adminToken = fetchAdminAccessToken();
+            String url = props.getServerUrl() + "/admin/realms/" + props.getRealm() + "/users/" + userId;
+
+            Map<String, Object> body = Map.of("enabled", enabled);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(adminToken);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            restTemplate.exchange(url, HttpMethod.PUT, new HttpEntity<>(body, headers), Void.class);
+            log.info("{} Keycloak user {}", enabled ? "Enabled" : "Disabled", email);
+
+        } catch (RestClientException ex) {
+            log.error("Failed to {} Keycloak user {}: {}", enabled ? "enable" : "disable", email, ex.getMessage());
+        }
+    }
+
+    // ── Delete ────────────────────────────────────────────────────────────
+
+    /** Deletes the Keycloak user matching this email. Safe no-op if not found. */
+    public void deleteUser(String email) {
+        try {
+            String userId = getUserIdByEmail(email);
+            if (userId == null) {
+                log.warn("Cannot delete Keycloak user - {} not found in Keycloak", email);
+                return;
+            }
+
+            String adminToken = fetchAdminAccessToken();
+            String url = props.getServerUrl() + "/admin/realms/" + props.getRealm() + "/users/" + userId;
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(adminToken);
+
+            restTemplate.exchange(url, HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
+            log.info("Deleted Keycloak user {}", email);
+
+        } catch (RestClientException ex) {
+            log.error("Failed to delete Keycloak user {}: {}", email, ex.getMessage());
+        }
+    }
+
+    // ── Password policy / brute-force sync (admin-configured policy → realm) ─
+
+    /**
+     * Pushes our admin-configured PasswordPolicy (minLength, complexity rules,
+     * history count) and lockout settings (maxFailedAttempts,
+     * lockoutDurationMinutes) onto the Keycloak realm, so Keycloak enforces
+     * exactly what the admin set in our UI instead of a second, separate
+     * config living only in Keycloak.
+     *
+     * passwordPolicy is a single "and"-joined string Keycloak parses, e.g.:
+     *   length(8) and digits(1) and lowerCase(1) and upperCase(1)
+     *   and specialChars(1) and notUsername and passwordHistory(5)
+     */
+    public void updateRealmSecuritySettings(int minLength, boolean requireUpper, boolean requireLower,
+                                             boolean requireDigit, boolean requireSpecial,
+                                             int passwordHistoryCount, int maxFailedAttempts,
+                                             int lockoutDurationMinutes) {
+        try {
+            StringBuilder policy = new StringBuilder();
+            policy.append("length(").append(minLength).append(")");
+            if (requireDigit) policy.append(" and digits(1)");
+            if (requireLower) policy.append(" and lowerCase(1)");
+            if (requireUpper) policy.append(" and upperCase(1)");
+            if (requireSpecial) policy.append(" and specialChars(1)");
+            policy.append(" and notUsername");
+            if (passwordHistoryCount > 0) {
+                policy.append(" and passwordHistory(").append(passwordHistoryCount).append(")");
+            }
+
+            int waitIncrementSeconds = Math.max(60, lockoutDurationMinutes * 60);
+
+            String adminToken = fetchAdminAccessToken();
+            String url = props.getServerUrl() + "/admin/realms/" + props.getRealm();
+
+            Map<String, Object> body = new java.util.HashMap<>();
+            body.put("passwordPolicy", policy.toString());
+            body.put("bruteForceProtected", true);
+            body.put("failureFactor", maxFailedAttempts);
+            body.put("waitIncrementSeconds", waitIncrementSeconds);
+            body.put("maxFailureWaitSeconds", waitIncrementSeconds);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setBearerAuth(adminToken);
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            restTemplate.exchange(url, HttpMethod.PUT, new HttpEntity<>(body, headers), Void.class);
+            log.info("Synced password policy to Keycloak realm: {}", policy);
+
+        } catch (RestClientException ex) {
+            log.error("Failed to sync password policy to Keycloak realm: {}", ex.getMessage());
+        }
+    }
 }
+ 

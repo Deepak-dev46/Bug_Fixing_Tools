@@ -9,12 +9,17 @@ import RootLayout from '../components/layout/RootLayout';
  
 // Authentication
 import LoginPage from '../pages/auth/LoginPage';
-import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
-import VerifyResetOtpPage from '../pages/auth/VerifyResetOtpPage';
-import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 // import ForceChangePasswordPage from '../pages/auth/ForceChangePasswordPage';
  
-// DO NOT use this for Keycloak MFA
+// DO NOT use these for Keycloak - all superseded by Keycloak's own hosted
+// flows: "Forgot password?" now appears directly on the Keycloak login page
+// (enabled via realm "resetPasswordAllowed": true + smtpServer config in
+// infra/keycloak/realm-export.json) and sends Keycloak's own built-in email,
+// so ForgotPasswordPage / VerifyResetOtpPage / ResetPasswordPage /
+// OtpVerifyPage and their routes below are no longer needed.
+// import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
+// import VerifyResetOtpPage from '../pages/auth/VerifyResetOtpPage';
+// import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
 // import OtpVerifyPage from '../pages/auth/OtpVerifyPage';
  
  
@@ -215,20 +220,11 @@ const AppRoutes = () => (
       element={<FeedbackFormPage />}
     />
  
-    <Route
-      path="/forgot-password"
-      element={<ForgotPasswordPage />}
-    />
- 
-    <Route
-      path="/verify-reset-otp"
-      element={<VerifyResetOtpPage />}
-    />
- 
-    <Route
-      path="/reset-password"
-      element={<ResetPasswordPage />}
-    />
+    {/* /forgot-password, /verify-reset-otp, /reset-password removed -
+        Keycloak's hosted login page now has its own "Forgot password?"
+        link (realm "resetPasswordAllowed": true) that drives the whole
+        reset flow via Keycloak's built-in email, so these custom routes
+        and their pages are no longer used. */}
  
     {/* Keep this ONLY if your application still has
         a separate password-change flow. */}
@@ -483,8 +479,7 @@ const AppRoutes = () => (
           </Suspense>
         }
       />
- 
-      <Route
+ <Route
         path="service-catalog/create/request"
         element={
           <Suspense fallback={<PageFallback />}>
@@ -1114,4 +1109,5 @@ const AppRoutes = () => (
 );
  
 export default AppRoutes;
+ 
  

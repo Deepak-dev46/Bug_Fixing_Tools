@@ -146,9 +146,30 @@ public class UserServiceImpl implements IUserService {
     }
  
     private String generateTempPassword() {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < 10; i++) {
-            sb.append(TEMP_PASSWORD_CHARS.charAt(secureRandom.nextInt(TEMP_PASSWORD_CHARS.length())));
+        // Keycloak realm password policy requires: length(8), digits(1), lowerCase(1),
+        // upperCase(1), specialChars(1). A pure-random pick from a mixed charset can
+        // (and did) produce a password missing one of these classes, causing Keycloak
+        // to reject credential creation with invalidPasswordMinDigitsMessage and the
+        // user never getting created in Keycloak. Guarantee one char from each class.
+        String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        String lower = "abcdefghjkmnpqrstuvwxyz";
+        String digits = "23456789";
+        String special = "@#$!";
+
+        List<Character> chars = new ArrayList<>();
+        chars.add(upper.charAt(secureRandom.nextInt(upper.length())));
+        chars.add(lower.charAt(secureRandom.nextInt(lower.length())));
+        chars.add(digits.charAt(secureRandom.nextInt(digits.length())));
+        chars.add(special.charAt(secureRandom.nextInt(special.length())));
+
+        for (int i = chars.size(); i < 10; i++) {
+            chars.add(TEMP_PASSWORD_CHARS.charAt(secureRandom.nextInt(TEMP_PASSWORD_CHARS.length())));
+        }
+        Collections.shuffle(chars, secureRandom);
+
+        StringBuilder sb = new StringBuilder(chars.size());
+        for (char c : chars) {
+            sb.append(c);
         }
         return sb.toString();
     }
@@ -371,6 +392,20 @@ public class UserServiceImpl implements IUserService {
                     u.setCreatedBy(adminId == null ? 0L : adminId);
  
                     User saved = repo.save(u);
+
+                    // ── Keycloak sync ─────────────────────────────────────
+                    // Soft-fail: bulk import still succeeds into our DB even
+                    // if Keycloak is unreachable for one row; re-run
+                    // POST /api/v1/internal/keycloak/migrate-users afterwards
+                    // to catch stragglers (same as single-user create).
+                    try {
+                        keycloakAdminService.createUser(saved, tempPw);
+                        List<String> roles = roleServiceClient.getRolesForUser(saved.getId());
+                        keycloakAdminService.assignRealmRoles(saved.getEmail(), roles);
+                    } catch (Exception ex) {
+                        log.error("Keycloak sync failed for bulk-imported user {}: {}", saved.getEmail(), ex.getMessage());
+                    }
+
                     emailClient.sendTempPassword(
                             new TempPwRequest(saved.getEmail(), tempPw, String.valueOf(saved.getEmployeeId())));
                     created.add(UserResponse.fromUser(saved));
@@ -471,10 +506,12 @@ public class UserServiceImpl implements IUserService {
         User u = repo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
  
+        String previousEmail = u.getEmail();
+ 
         if (req.getFirstName() != null && !req.getFirstName().isBlank())
             u.setFirstName(req.getFirstName().trim());
  
-        if (req.getLastName() != null && !req.getLastName().isBlank())
+       if (req.getLastName() != null && !req.getLastName().isBlank())
             u.setLastName(req.getLastName().trim());
  
         if (req.getEmail() != null && !req.getEmail().isBlank()) {
@@ -526,7 +563,18 @@ public class UserServiceImpl implements IUserService {
  
         if (req.getStatus() != null) u.setStatus(req.getStatus());
  
-        return UserResponse.fromUser(repo.save(u));
+        User saved = repo.save(u);
+ 
+        // ── Keycloak sync ────────────────────────────────
+        // Soft-fail: DB is source of truth for the profile; Keycloak just
+        // needs to end up matching it.
+        try {
+            keycloakAdminService.updateUser(previousEmail, saved.getEmail(), saved.getFirstName(), saved.getLastName());
+        } catch (Exception ex) {
+            log.error("Keycloak sync failed for updated user {}: {}", saved.getEmail(), ex.getMessage());
+        }
+ 
+        return UserResponse.fromUser(saved);
     }
  
     @Override
@@ -618,6 +666,15 @@ public class UserServiceImpl implements IUserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
         u.setStatus(UserStatus.DISABLED);
         repo.save(u);
+ 
+        // ── Keycloak sync ────────────────────────────────
+        // Disabling in our DB alone still leaves the user able to log in
+        // through Keycloak - the account must be disabled there too.
+        try {
+            keycloakAdminService.setUserEnabled(u.getEmail(), false);
+        } catch (Exception ex) {
+            log.error("Keycloak sync failed disabling user {}: {}", u.getEmail(), ex.getMessage());
+        }
     }
  
     @Override
@@ -674,7 +731,18 @@ public class UserServiceImpl implements IUserService {
     public String deleteUserById(Long id) {
         User u = repo.findById(id).orElse(null);
         if (u == null) return "No User Found";
+        String email = u.getEmail();
         repo.delete(u);
+ 
+        // ── Keycloak sync ────────────────────────────────
+        // Remove the account from Keycloak too, otherwise the deleted user
+        // can still authenticate and hold a valid session there.
+        try {
+            keycloakAdminService.deleteUser(email);
+        } catch (Exception ex) {
+            log.error("Keycloak sync failed deleting user {}: {}", email, ex.getMessage());
+        }
+ 
         return "User Deleted!";
     }
 
@@ -684,6 +752,15 @@ public class UserServiceImpl implements IUserService {
         if (u == null) return "No User Found";
         u.setStatus(UserStatus.ACTIVE);
         repo.save(u);
+ 
+        // ── Keycloak sync ────────────────────────────────
+        try {
+            keycloakAdminService.setUserEnabled(email, true);
+        } catch (Exception ex) {
+            log.error("Keycloak sync failed re-enabling user {}: {}", email, ex.getMessage());
+        }
+ 
 		return "Status:ACTIVE";
 	}
 }
+ 

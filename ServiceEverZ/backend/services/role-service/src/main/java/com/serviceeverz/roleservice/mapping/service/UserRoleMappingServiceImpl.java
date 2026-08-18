@@ -123,7 +123,9 @@
 
 
 package com.serviceeverz.roleservice.mapping.service;
-
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+ 
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -176,67 +178,104 @@ public class UserRoleMappingServiceImpl implements IUserRoleMappingService {
     }
 
     @Override
-    public void assignRole(MapRoleRequest req, Long assignedById) {
-        boolean active;
-        try {
-            active = userClient.isUserActive(req.getUserId());
-        } catch (Exception e) {
-            throw new BusinessRuleException("Could not verify user status for userId: " + req.getUserId());
-        }
-        if (!active)
-            throw new BusinessRuleException("User not found or inactive: " + req.getUserId());
-
-        Role role = roleRepository.findById(req.getRoleId())
-                .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + req.getRoleId()));
-
-        if (mappingRepository.existsByUserIdAndRoleIdAndActiveTrue(req.getUserId(), role.getId()))
-            throw new DuplicateResourceException("Role already assigned to this user");
-
-        mappingRepository.save(new UserRoleMapping(req.getUserId(), role, assignedById));
-
-        // ── NEW: if SUPPORT_PERSONNEL role assigned, auto-create capacity entry ──
-        notifyAssignmentServiceIfSupportPersonnel(req.getUserId(), role.getName());
-
-        // Push the updated role list onto the user's Keycloak account. Without
-        // this, a newly-created user can log in and reset their temp password
-        // fine, but gets Access Denied afterwards because Keycloak never
-        // learns about the role assigned here.
-        syncKeycloakRoles(req.getUserId());
+public void assignRole(MapRoleRequest req, Long assignedById) {
+    boolean active;
+    try {
+        active = userClient.isUserActive(req.getUserId());
+    } catch (Exception e) {
+        throw new BusinessRuleException(
+                "Could not verify user status for userId: " + req.getUserId()
+        );
     }
+ 
+    if (!active) {
+        throw new BusinessRuleException(
+                "User not found or inactive: " + req.getUserId()
+        );
+    }
+ 
+    Role role = roleRepository.findById(req.getRoleId())
+            .orElseThrow(() ->
+                    new ResourceNotFoundException(
+                            "Role not found: " + req.getRoleId()
+                    )
+            );
+ 
+    if (mappingRepository.existsByUserIdAndRoleIdAndActiveTrue(
+            req.getUserId(), role.getId())) {
+ 
+        throw new DuplicateResourceException(
+                "Role already assigned to this user"
+        );
+    }
+ 
+    mappingRepository.save(
+            new UserRoleMapping(
+                    req.getUserId(),
+                    role,
+                    assignedById
+            )
+    );
+ 
+    notifyAssignmentServiceIfSupportPersonnel(
+            req.getUserId(),
+            role.getName()
+    );
+ 
+    syncKeycloakRolesAfterCommit(req.getUserId());
+}
+ 
 
     @Override
     public void revokeRole(Long userId, Long roleId) {
         UserRoleMapping mapping = mappingRepository.findByUserIdAndRole_IdAndActiveTrue(userId, roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Active role mapping not found"));
         mappingRepository.deleteByUserId(userId);
-        syncKeycloakRoles(userId);
+        syncKeycloakRolesAfterCommit(userId);
     }
 
     // Best-effort — a Keycloak/network hiccup shouldn't fail the role
     // assignment itself, since role-service's own DB is the source of truth.
-   private void syncKeycloakRoles(Long userId) {
+  private void syncKeycloakRolesAfterCommit(Long userId) {
+ 
+    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+        syncKeycloakRoles(userId);
+        return;
+    }
+ 
+    TransactionSynchronizationManager.registerSynchronization(
+            new TransactionSynchronization() {
+ 
+                @Override
+                public void afterCommit() {
+                    syncKeycloakRoles(userId);
+                }
+            }
+    );
+}
+ 
+private void syncKeycloakRoles(Long userId) {
     try {
+ 
         Map<String, Object> result =
                 userClient.syncKeycloakRoles(userId);
  
         log.info(
-            "Keycloak role sync successful for userId={}: {}",
-            userId,
-            result
+                "Keycloak role sync successful AFTER DB COMMIT for userId={}: {}",
+                userId,
+                result
         );
  
     } catch (Exception ex) {
-        log.error(
-            "KEYCLOAK ROLE SYNC FAILED for userId={}",
-            userId,
-            ex
-        );
  
-        throw new BusinessRuleException(
-            "Role assigned in DB but failed to synchronize with Keycloak"
+        log.error(
+                "KEYCLOAK ROLE SYNC FAILED for userId={}",
+                userId,
+                ex
         );
     }
 }
+ 
  
 
     @Override

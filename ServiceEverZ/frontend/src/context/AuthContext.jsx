@@ -40,6 +40,34 @@ export const AuthProvider = ({ children }) => {
   const applyKeycloakSession = useCallback(async (kc) => {
     const userData = buildUserFromKeycloakToken(kc);
  
+    // -------------------------------------------------------
+    // Store Keycloak token FIRST.
+    //
+    // userAxios's request interceptor reads the bearer token from
+    // localStorage (tokenUtils.getToken()) on every call - it does not
+    // know about `kc` directly. The role-features lookup below fires
+    // userAxios requests, so if we saved the token AFTER that lookup,
+    // those very first requests went out with no Authorization header
+    // at all, api-gateway's oauth2ResourceServer rejected them with
+    // 401 (WWW-Authenticate: Bearer), and the app read that as "not
+    // authorized" and bounced the user to /unauthorized right after a
+    // successful Keycloak login. Saving the token before any API call
+    // that depends on it fixes the race.
+    // -------------------------------------------------------
+ 
+    const expiresIn = kc.tokenParsed?.exp
+      ? Math.max(
+          0,
+          kc.tokenParsed.exp -
+            Math.floor(Date.now() / 1000)
+        )
+      : undefined;
+ 
+    tokenUtils.setToken(
+      kc.token,
+      expiresIn
+    );
+ 
     let allowedFeatures = null;
  
     // ADMIN can access everything
@@ -89,23 +117,6 @@ export const AuthProvider = ({ children }) => {
       passwordExpiringSoon: false,
       daysUntilPasswordExpiry: null,
     };
- 
-    // -------------------------------------------------------
-    // Store Keycloak token
-    // -------------------------------------------------------
- 
-    const expiresIn = kc.tokenParsed?.exp
-      ? Math.max(
-          0,
-          kc.tokenParsed.exp -
-            Math.floor(Date.now() / 1000)
-        )
-      : undefined;
- 
-    tokenUtils.setToken(
-      kc.token,
-      expiresIn
-    );
  
     tokenUtils.setUser(normalisedUser);
  
@@ -533,4 +544,5 @@ export const useAuth = () => {
  
   return context;
 };
+ 
  

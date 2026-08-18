@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
  
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -132,9 +134,30 @@ public class KeycloakSyncController {
     }
  
     private String generateTempPassword() {
-        StringBuilder sb = new StringBuilder(12);
-        for (int i = 0; i < 12; i++) {
-            sb.append(TEMP_PW_CHARS.charAt(random.nextInt(TEMP_PW_CHARS.length())));
+        // Same fix as UserServiceImpl#generateTempPassword: guarantee at least one
+        // char from each class Keycloak's password policy requires (digits(1),
+        // lowerCase(1), upperCase(1), specialChars(1)) instead of pure random pick,
+        // which was producing digit-less passwords -> invalidPasswordMinDigitsMessage
+        // -> Keycloak user creation silently failing -> LOGIN_ERROR user_not_found.
+        String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        String lower = "abcdefghjkmnpqrstuvwxyz";
+        String digits = "23456789";
+        String special = "@#$!";
+
+        List<Character> chars = new ArrayList<>();
+        chars.add(upper.charAt(random.nextInt(upper.length())));
+        chars.add(lower.charAt(random.nextInt(lower.length())));
+        chars.add(digits.charAt(random.nextInt(digits.length())));
+        chars.add(special.charAt(random.nextInt(special.length())));
+
+        for (int i = chars.size(); i < 12; i++) {
+            chars.add(TEMP_PW_CHARS.charAt(random.nextInt(TEMP_PW_CHARS.length())));
+        }
+        Collections.shuffle(chars, random);
+
+        StringBuilder sb = new StringBuilder(chars.size());
+        for (char c : chars) {
+            sb.append(c);
         }
         return sb.toString();
     }
