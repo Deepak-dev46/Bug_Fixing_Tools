@@ -1,8 +1,8 @@
 package com.rvz.approvalservice.scheduler;
  
-import com.rvz.approvalservice.client.MailClient;
 import com.rvz.approvalservice.config.ApprovalConstants;
-import com.rvz.approvalservice.dto.request.EmailRequest;
+import com.rvz.approvalservice.event.EmailEventType;
+import com.rvz.approvalservice.kafka.EmailEventProducer;
 import com.rvz.approvalservice.entity.TicketApproval;
 import com.rvz.approvalservice.repository.TicketApprovalRepository;
 import org.slf4j.Logger;
@@ -21,12 +21,12 @@ public class ApprovalReminderScheduler {
     private static final DateTimeFormatter FMT = DateTimeFormatter.ofPattern("dd-MMM-yyyy HH:mm");
  
     private final TicketApprovalRepository approvalRepository;
-    private final MailClient mailClient;
+    private final EmailEventProducer emailEventProducer;
  
     public ApprovalReminderScheduler(TicketApprovalRepository approvalRepository,
-                                     MailClient mailClient) {
+                                     EmailEventProducer emailEventProducer) {
         this.approvalRepository = approvalRepository;
-        this.mailClient = mailClient;
+        this.emailEventProducer = emailEventProducer;
     }
  
     @Scheduled(cron = "0 0 * * * *")  // every hour
@@ -51,18 +51,19 @@ public class ApprovalReminderScheduler {
     }
  
     private void sendRemindersForApproval(TicketApproval approval) {
+        Long ticketId = approval.getTicketId();
         String ticketRef = approval.getTicketNumber() != null ? approval.getTicketNumber() : "Ticket #" + approval.getTicketId();
         String subject   = approval.getTicketSubject() != null ? approval.getTicketSubject() : "(No Subject)";
         String since     = approval.getUpdatedAt() != null ? approval.getUpdatedAt().format(FMT) : approval.getCreatedAt().format(FMT);
  
         if (ApprovalConstants.PENDING.equals(approval.getL1Status()) && approval.getL1ApproverEmail() != null) {
-            sendReminderEmail(approval.getL1ApproverEmail(), approval.getL1ApproverName(), ticketRef, subject, since, "L1 Approver");
+            sendReminderEmail(approval.getL1ApproverEmail(), approval.getL1ApproverName(), ticketRef, subject, since, "L1 Approver", ticketId);
         }
  
         if (ApprovalConstants.APPROVED.equals(approval.getL1Status())
                 && ApprovalConstants.PENDING.equals(approval.getL2Status())
                 && approval.getL2ApproverEmail() != null) {
-            sendReminderEmail(approval.getL2ApproverEmail(), approval.getL2ApproverName(), ticketRef, subject, since, "L2 Approver");
+            sendReminderEmail(approval.getL2ApproverEmail(), approval.getL2ApproverName(), ticketRef, subject, since, "L2 Approver", ticketId);
         }
  
         if (ApprovalConstants.APPROVED.equals(approval.getL1Status())
@@ -70,12 +71,12 @@ public class ApprovalReminderScheduler {
                 && Boolean.TRUE.equals(approval.getRequiresResourceApproval())
                 && ApprovalConstants.PENDING.equals(approval.getResourceOwnerStatus())
                 && approval.getResourceOwnerEmail() != null) {
-            sendReminderEmail(approval.getResourceOwnerEmail(), approval.getResourceOwnerName(), ticketRef, subject, since, "Resource Owner");
+            sendReminderEmail(approval.getResourceOwnerEmail(), approval.getResourceOwnerName(), ticketRef, subject, since, "Resource Owner", ticketId);
         }
     }
  
     private void sendReminderEmail(String toEmail, String toName, String ticketRef,
-                                   String ticketSubject, String pendingSince, String role) {
+                                   String ticketSubject, String pendingSince, String role, Long ticketId) {
         String body = "<html><body style='font-family:Arial,sans-serif;color:#333'>"
                 + "<p>Dear " + (toName != null ? toName : "Approver") + ",</p>"
                 + "<p>This is a reminder that the following ticket is awaiting your approval as <strong>"
@@ -92,7 +93,8 @@ public class ApprovalReminderScheduler {
                 + "<p style='color:#888;font-size:12px'>This is an automated reminder. Do not reply to this email.</p>"
                 + "</body></html>";
  
-        mailClient.sendEmail(new EmailRequest(toEmail, "[Action Required] Approval Pending for " + ticketRef, body, true));
-        log.info("[ApprovalReminder] Reminder sent to {} ({}) for {}", toEmail, role, ticketRef);
+        emailEventProducer.publish(EmailEventType.APPROVAL_REMINDER, toEmail,
+                "[Action Required] Approval Pending for " + ticketRef, body, true, ticketId, ticketRef);
+        log.info("[ApprovalReminder] Reminder event published to {} ({}) for {}", toEmail, role, ticketRef);
     }
 }

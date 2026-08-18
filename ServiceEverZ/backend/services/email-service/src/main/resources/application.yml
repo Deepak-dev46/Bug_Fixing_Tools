@@ -15,6 +15,23 @@ spring:
           starttls:
             enable: true
 
+# ── Kafka — consumes the email-automation events published by ticket-service,
+# approval-service and assignment-service (ticket created/assigned/resolved/
+# closed/reopened, L1/L2/resource-owner approved/rejected, reminders, etc.) ──
+kafka:
+  bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+
+email:
+  events:
+    topic: serviceeverz.email.events
+    topic-partitions: 3
+    consumer-group: email-service-group
+    concurrency: 3
+    dlt-suffix: .DLT
+    retry:
+      max-attempts: 3
+      backoff-ms: 2000
+
 eureka:
   client:
     service-url:

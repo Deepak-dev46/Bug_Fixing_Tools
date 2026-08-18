@@ -8,7 +8,6 @@ import com.rvz.assignmentservice.entity.SupportPersonnelCapacity;
 import com.rvz.assignmentservice.entity.TicketAssignment;
 import com.rvz.assignmentservice.exception.AssignmentException;
 import com.rvz.assignmentservice.exception.ResourceNotFoundException;
-import com.rvz.assignmentservice.process.AssignmentProcessService;
 import com.rvz.assignmentservice.repository.SupportPersonnelCapacityRepository;
 import com.rvz.assignmentservice.repository.TicketAssignmentRepository;
 import com.rvz.assignmentservice.service.impl.AssignmentServiceImpl;
@@ -35,7 +34,6 @@ class AssignmentServiceImplTest {
     @Mock private SupportPersonnelCapacityRepository capacityRepository;
     @Mock private AssignmentMapper assignmentMapper;
     @Mock private RestTemplate restTemplate;
-    @Mock private AssignmentProcessService assignmentProcessService;
     @InjectMocks private AssignmentServiceImpl assignmentService;
 
     private SupportPersonnelCapacity p1;
