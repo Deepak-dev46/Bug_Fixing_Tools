@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rvz.approvalservice.client.AssignmentClient;
-import com.rvz.approvalservice.client.MailClient;
 import com.rvz.approvalservice.client.MasterDataClient;
 import com.rvz.approvalservice.client.SlaClient;
 import com.rvz.approvalservice.client.TicketClient;
@@ -20,14 +19,15 @@ import com.rvz.approvalservice.config.ApprovalConstants;
 import com.rvz.approvalservice.config.ApprovalMapper;
 import com.rvz.approvalservice.dto.request.ApprovalActionRequest;
 import com.rvz.approvalservice.dto.request.AssignmentTriggerRequest;
-import com.rvz.approvalservice.dto.request.EmailRequest;
 import com.rvz.approvalservice.dto.request.InitiateApprovalRequest;
 import com.rvz.approvalservice.dto.response.ApprovalResponse;
 import com.rvz.approvalservice.entity.TicketApproval;
 import com.rvz.approvalservice.entity.TicketHistory;
 import com.rvz.approvalservice.entity.TicketStatus;
+import com.rvz.approvalservice.event.EmailEventType;
 import com.rvz.approvalservice.exception.ApprovalException;
 import com.rvz.approvalservice.exception.ResourceNotFoundException;
+import com.rvz.approvalservice.kafka.EmailEventProducer;
 import com.rvz.approvalservice.repository.TicketApprovalRepository;
 import com.rvz.approvalservice.repository.TicketHistoryRepository;
 import com.rvz.approvalservice.rules.ApprovalDecisionService;
@@ -52,7 +52,7 @@ public class ApprovalServiceImpl implements ApprovalService {
 
 	private final TicketApprovalRepository approvalRepository;
 	private final ApprovalMapper approvalMapper;
-	private final MailClient mailClient;
+	private final EmailEventProducer emailEventProducer;
 	private final MasterDataClient masterDataClient;
 	private final TicketClient ticketClient;
 	private final AssignmentClient assignmentClient;
@@ -61,12 +61,12 @@ public class ApprovalServiceImpl implements ApprovalService {
 	private final ApprovalDecisionService decisionService;
 
 	public ApprovalServiceImpl(TicketApprovalRepository approvalRepository, ApprovalMapper approvalMapper,
-			MailClient mailClient, MasterDataClient masterDataClient, TicketClient ticketClient,
+			EmailEventProducer emailEventProducer, MasterDataClient masterDataClient, TicketClient ticketClient,
 			AssignmentClient assignmentClient, SlaClient slaClient, TicketHistoryRepository historyRepository,
 			ApprovalDecisionService decisionService) {
 		this.approvalRepository = approvalRepository;
 		this.approvalMapper = approvalMapper;
-		this.mailClient = mailClient;
+		this.emailEventProducer = emailEventProducer;
 		this.masterDataClient = masterDataClient;
 		this.ticketClient = ticketClient;
 		this.assignmentClient = assignmentClient;
@@ -252,7 +252,8 @@ public class ApprovalServiceImpl implements ApprovalService {
 		            "Additional Information Needed — Ticket #" + approval.getTicketId(),
 		            "Dear Requester,\n\nThe L1 approver has reviewed your ticket #" + approval.getTicketId()
 		                    + " and requires additional information:\n\n" + remarks
-		                    + "\n\nPlease update your ticket with the requested details.\n\nRegards,\nServiceEverz");
+		                    + "\n\nPlease update your ticket with the requested details.\n\nRegards,\nServiceEverz",
+		            EmailEventType.L1_NEED_INFO, approval.getTicketId());
 		    approval.setRemarks("NEED_INFO: " + remarks);
 //		    try {
 //		        ticketClient.setAllowUserReply(approval.getTicketId(), java.util.Map.of("allowUserReply", true));
@@ -304,14 +305,17 @@ public class ApprovalServiceImpl implements ApprovalService {
 				approval.setResourceOwnerStatus(ApprovalConstants.L1_REJECTED);
 			}
 			sendEmailSafe(requesterEmail, "Ticket #" + approval.getTicketId() + " - Rejected at L1 Review",
-					buildRejectionEmailBody("L1", approval.getL1ApproverName(), approval.getTicketId(), remarks));
+					buildRejectionEmailBody("L1", approval.getL1ApproverName(), approval.getTicketId(), remarks),
+					EmailEventType.L1_REJECTED, approval.getTicketId());
 			log.info("L1 REJECTED ticketId={}", approval.getTicketId());
 		} else {
 			sendEmailSafe(approval.getL2ApproverEmail(),
 					"Action Required: L2 Approval - Ticket #" + approval.getTicketId(), buildL2RequestEmailBody(
-							approval.getL2ApproverName(), approval.getTicketId(), approval.getL1ApproverName()));
+							approval.getL2ApproverName(), approval.getTicketId(), approval.getL1ApproverName()),
+					EmailEventType.L2_APPROVAL_REQUESTED, approval.getTicketId());
 			sendEmailSafe(requesterEmail, "Ticket #" + approval.getTicketId() + " - L1 Approved, Awaiting L2",
-					buildProgressEmailBody(approval.getTicketId(), "L1", approval.getL1ApproverName(), "L2 Review"));
+					buildProgressEmailBody(approval.getTicketId(), "L1", approval.getL1ApproverName(), "L2 Review"),
+					EmailEventType.L1_APPROVED, approval.getTicketId());
 			log.info("L1 APPROVED ticketId={} | L2 notified at '{}'", approval.getTicketId(),
 					approval.getL2ApproverEmail());
 		}
@@ -323,7 +327,8 @@ public class ApprovalServiceImpl implements ApprovalService {
 		            "Additional Information Needed — Ticket #" + approval.getTicketId(),
 		            "Dear Requester,\n\nThe L2 approver has reviewed your ticket #" + approval.getTicketId()
 		                    + " and requires additional information:\n\n" + remarks
-		                    + "\n\nPlease update your ticket with the requested details.\n\nRegards,\nServiceEverz");
+		                    + "\n\nPlease update your ticket with the requested details.\n\nRegards,\nServiceEverz",
+		            EmailEventType.L2_NEED_INFO, approval.getTicketId());
 		    approval.setRemarks("NEED_INFO: " + remarks);
 //		    try {
 //		        ticketClient.setAllowUserReply(approval.getTicketId(), java.util.Map.of("allowUserReply", true));
@@ -377,24 +382,28 @@ public class ApprovalServiceImpl implements ApprovalService {
 				approval.setResourceOwnerStatus(ApprovalConstants.REJECTED);
 			}
 			sendEmailSafe(requesterEmail, "Ticket #" + approval.getTicketId() + " - Rejected at L2 Review",
-					buildRejectionEmailBody("L2", approval.getL2ApproverName(), approval.getTicketId(), remarks));
+					buildRejectionEmailBody("L2", approval.getL2ApproverName(), approval.getTicketId(), remarks),
+					EmailEventType.L2_REJECTED, approval.getTicketId());
 			log.info("L2 REJECTED ticketId={}", approval.getTicketId());
 		} else if (Boolean.TRUE.equals(approval.getRequiresResourceApproval())) {
 			sendEmailSafe(approval.getResourceOwnerEmail(),
 					"Action Required: Resource Owner Approval - Ticket #" + approval.getTicketId(),
 					buildResourceOwnerRequestEmailBody(approval.getResourceOwnerName(), approval.getTicketId(),
-							approval.getL1ApproverName(), approval.getL2ApproverName()));
+							approval.getL1ApproverName(), approval.getL2ApproverName()),
+					EmailEventType.RESOURCE_OWNER_APPROVAL_REQUESTED, approval.getTicketId());
 			sendEmailSafe(requesterEmail,
 					"Ticket #" + approval.getTicketId() + " - L2 Approved, Awaiting Resource Owner",
 					buildProgressEmailBody(approval.getTicketId(), "L2", approval.getL2ApproverName(),
-							"Resource Owner Review"));
+							"Resource Owner Review"),
+					EmailEventType.L2_APPROVED, approval.getTicketId());
 			log.info("L2 APPROVED (resource needed) ticketId={} | RO notified at '{}'", approval.getTicketId(),
 					approval.getResourceOwnerEmail());
 		} else {
 			approval.setOverallStatus(ApprovalConstants.APPROVED);
 			triggerAssignmentAndSla(approval.getTicketId());
 			sendEmailSafe(requesterEmail, "Ticket #" + approval.getTicketId() + " - Fully Approved",
-					buildFullyApprovedEmailBody(approval.getTicketId(), approval.getL2ApproverName()));
+					buildFullyApprovedEmailBody(approval.getTicketId(), approval.getL2ApproverName()),
+					EmailEventType.TICKET_FULLY_APPROVED, approval.getTicketId());
 			log.info("L2 APPROVED (no resource needed) ticketId={} | assignment triggered", approval.getTicketId());
 		}
 	}
@@ -422,7 +431,8 @@ public class ApprovalServiceImpl implements ApprovalService {
 		            "Additional Information Needed — Ticket #" + approval.getTicketId(),
 		            "Dear Requester,\n\nThe Resource Owner has reviewed your ticket #" + approval.getTicketId()
 		                    + " and requires additional information:\n\n" + remarks
-		                    + "\n\nPlease update your ticket with the requested details.\n\nRegards,\nServiceEverz");
+		                    + "\n\nPlease update your ticket with the requested details.\n\nRegards,\nServiceEverz",
+		            EmailEventType.RESOURCE_OWNER_NEED_INFO, approval.getTicketId());
 		    approval.setRemarks("NEED_INFO: " + remarks);
 //		    try {
 //		        ticketClient.setAllowUserReply(approval.getTicketId(), java.util.Map.of("allowUserReply", true));
@@ -462,14 +472,16 @@ public class ApprovalServiceImpl implements ApprovalService {
 			String roApproverName = (approval.getResourceOwnerName() != null
 					&& !approval.getResourceOwnerName().isBlank()) ? approval.getResourceOwnerName() : "Resource Owner";
 			sendEmailSafe(requesterEmail, "Ticket #" + approval.getTicketId() + " - Fully Approved",
-					buildFullyApprovedEmailBody(approval.getTicketId(), roApproverName));
+					buildFullyApprovedEmailBody(approval.getTicketId(), roApproverName),
+					EmailEventType.TICKET_FULLY_APPROVED, approval.getTicketId());
 			// History row is now written by writeHistory() in processApproval() above
 			log.info("RESOURCE OWNER APPROVED ticketId={} | assignment triggered", approval.getTicketId());
 		} else {
 			String roRejectorName = (approval.getResourceOwnerName() != null
 					&& !approval.getResourceOwnerName().isBlank()) ? approval.getResourceOwnerName() : "Resource Owner";
 			sendEmailSafe(requesterEmail, "Ticket #" + approval.getTicketId() + " - Rejected by Resource Owner",
-					buildRejectionEmailBody("Resource Owner", roRejectorName, approval.getTicketId(), remarks));
+					buildRejectionEmailBody("Resource Owner", roRejectorName, approval.getTicketId(), remarks),
+					EmailEventType.RESOURCE_OWNER_REJECTED, approval.getTicketId());
 			log.info("RESOURCE OWNER REJECTED ticketId={}", approval.getTicketId());
 		}
 	}
@@ -679,7 +691,7 @@ public class ApprovalServiceImpl implements ApprovalService {
 				+ "Please log in to ServiceEverz and take action on this ticket.\n\n" + "Regards,\n"
 				+ "ServiceEverz System";
 		sendEmailSafe(approval.getL1ApproverEmail(), "Action Required: L1 Approval - Ticket #" + approval.getTicketId(),
-				body);
+				body, EmailEventType.L1_APPROVAL_REQUESTED, approval.getTicketId());
 	}
 
 	private String buildL2RequestEmailBody(String l2Name, Long ticketId, String l1Name) {
@@ -725,16 +737,25 @@ public class ApprovalServiceImpl implements ApprovalService {
 	// ═══════════════════════════════════════════════════════════════════════
 	// UTILITY
 	// ═══════════════════════════════════════════════════════════════════════
+	// Back-compat overload — publishes as GENERIC when the caller hasn't
+	// tagged a specific lifecycle event.
 	private void sendEmailSafe(String to, String subject, String body) {
+		sendEmailSafe(to, subject, body, EmailEventType.GENERIC, null);
+	}
+
+	// Publishes to Kafka instead of calling mail-service synchronously over
+	// Feign. Never throws — a broker hiccup must not roll back the approval
+	// transaction that triggered the email.
+	private void sendEmailSafe(String to, String subject, String body, EmailEventType eventType, Long ticketId) {
 		if (isBlank(to)) {
-			log.warn("Skipping email — recipient is blank. Subject: {}", subject);
+			log.warn("Skipping email event {} — recipient is blank. Subject: {}", eventType, subject);
 			return;
 		}
 		try {
-			mailClient.sendEmail(new EmailRequest(to, subject, body, false));
-			log.info("Email dispatched | to='{}' subject='{}'", to, subject);
+			emailEventProducer.publish(eventType, to, subject, body, false, ticketId, null);
+			log.info("Email event {} published | to='{}' subject='{}'", eventType, to, subject);
 		} catch (Exception ex) {
-			log.warn("Email dispatch failed | to='{}' reason: {}", to, ex.getMessage());
+			log.warn("Email event {} publish failed | to='{}' reason: {}", eventType, to, ex.getMessage());
 		}
 	}
 

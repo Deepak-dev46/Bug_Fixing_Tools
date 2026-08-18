@@ -5,12 +5,39 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import com.serviceeverz.emailservice.event.EmailEvent;
+
 @Service
 public class EmailService {
 	private final JavaMailSender mailSender;
 
 	public EmailService(JavaMailSender mailSender) {
 		this.mailSender = mailSender;
+	}
+
+	/**
+	 * Generic send used by the Kafka email-automation consumer for every
+	 * ticket-lifecycle / approval-workflow event (ticket created, assigned,
+	 * resolved, closed, L1/L2/resource-owner approved, reminders, etc.).
+	 * Subject/body are built by the publishing service; this method just
+	 * delivers them.
+	 */
+	public void sendEventEmail(EmailEvent event) {
+		try {
+			MimeMessage msg = mailSender.createMimeMessage();
+			MimeMessageHelper helper = new MimeMessageHelper(msg, true, "UTF-8");
+
+			helper.setTo(event.getTo());
+			helper.setSubject(event.getSubject() != null ? event.getSubject() : "ServiceEverZ Notification");
+			helper.setText(event.getBody() != null ? event.getBody() : "", event.isHtmlBody());
+
+			mailSender.send(msg);
+		} catch (Exception e) {
+			// Rethrow (unchecked) so the Kafka error handler can retry / route
+			// to the dead-letter topic instead of the email being lost silently.
+			throw new RuntimeException("Failed to send email event " + event.getEventType() + " to " + event.getTo(),
+					e);
+		}
 	}
 
 	public void sendOtp(String to, String otp) {

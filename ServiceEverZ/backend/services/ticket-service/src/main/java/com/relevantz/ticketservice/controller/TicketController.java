@@ -31,8 +31,6 @@ import com.relevantz.ticketservice.dto.SlaResponse;
 import com.relevantz.ticketservice.dto.SubmitTicketRequest;
 import com.relevantz.ticketservice.dto.TicketResponse;
 import com.relevantz.ticketservice.dto.UpdateTicketStatusRequest;
-import com.relevantz.ticketservice.dto.WorkflowStateResponse;
-import com.relevantz.ticketservice.exception.ResourceNotFoundException;
 import com.relevantz.ticketservice.model.Ticket;
 import com.relevantz.ticketservice.model.TicketStatus;
 import com.relevantz.ticketservice.repository.TicketRepository;
@@ -40,10 +38,6 @@ import com.relevantz.ticketservice.service.OurTicketService;
 import com.relevantz.ticketservice.service.SimilarTicketService;
 import com.relevantz.ticketservice.service.TicketPdfService;
 import com.relevantz.ticketservice.service.TicketService;
-import com.relevantz.ticketservice.workflow.BpmnProcessDefinition;
-import com.relevantz.ticketservice.workflow.JbpmEngineBridge;
-import com.relevantz.ticketservice.workflow.TicketWorkflowEngine;
-import com.relevantz.ticketservice.workflow.WorkflowTransition;
 
 import jakarta.validation.Valid;
  
@@ -57,24 +51,18 @@ public class TicketController {
     private final SimilarTicketService similarTicketService;
     private final TicketPdfService ticketPdfService;
     private final com.relevantz.ticketservice.service.SupportResourceService supportResourceService;
-    private final TicketWorkflowEngine workflowEngine;
-    private final JbpmEngineBridge jbpmEngineBridge;
 
     public TicketController(TicketService service, OurTicketService ourService,
                             TicketRepository ticketRepository,
                             SimilarTicketService similarTicketService,
                             TicketPdfService ticketPdfService,
-                            com.relevantz.ticketservice.service.SupportResourceService supportResourceService,
-                            TicketWorkflowEngine workflowEngine,
-                            JbpmEngineBridge jbpmEngineBridge) {
+                            com.relevantz.ticketservice.service.SupportResourceService supportResourceService) {
         this.service = service;
         this.ourService = ourService;
         this.ticketRepository = ticketRepository;
         this.similarTicketService = similarTicketService;
         this.ticketPdfService = ticketPdfService;
         this.supportResourceService = supportResourceService;
-        this.workflowEngine = workflowEngine;
-        this.jbpmEngineBridge = jbpmEngineBridge;
     }
  
     // =========================================================
@@ -289,59 +277,6 @@ public class TicketController {
     @GetMapping("/{id}/sla")
     public ResponseEntity<SlaResponse> getSla(@PathVariable Long id) {
         return ResponseEntity.ok(service.getTicketSla(id));
-    }
-
-    // =========================================================
-    // TICKET LIFECYCLE WORKFLOW (BPMN2) — GET /api/tickets/{id}/workflow
-    // Read-only view of where the ticket sits in ticket-lifecycle.bpmn2 and
-    // which moves are legal from here, so the frontend can render the same
-    // visual, auditable flow the backend now enforces.
-    // =========================================================
-    @GetMapping("/{id}/workflow")
-    public ResponseEntity<ApiResponse<WorkflowStateResponse>> getWorkflowState(@PathVariable Long id) {
-        Ticket ticket = ticketRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket not found: " + id));
-
-        BpmnProcessDefinition definition = workflowEngine.getDefinition();
-        TicketStatus current = ticket.getStatus();
-
-        WorkflowStateResponse resp = new WorkflowStateResponse();
-        resp.setProcessId(definition.getProcessId());
-        resp.setProcessName(definition.getProcessName());
-        resp.setCurrentStatus(current);
-        var currentNode = definition.getNodeForStatus(current);
-        resp.setCurrentNodeName(currentNode != null ? currentNode.getName() : current.name());
-        resp.setTerminal(currentNode != null && currentNode.isTerminal());
-
-        List<WorkflowStateResponse.AvailableMove> moves = new java.util.ArrayList<>();
-        for (WorkflowTransition t : workflowEngine.availableTransitions(current)) {
-            var targetNode = definition.getNodeById(t.getTargetRef());
-            moves.add(new WorkflowStateResponse.AvailableMove(
-                    t.getId(),
-                    t.getName(),
-                    targetNode != null ? targetNode.getStatus() : null,
-                    targetNode != null ? targetNode.getName() : t.getTargetRef(),
-                    t.getGuardName() != null));
-        }
-        resp.setAvailableMoves(moves);
-
-        return ResponseEntity.ok(ok("Workflow state fetched", resp));
-    }
-
-    // =========================================================
-    // Real jBPM engine status — GET /api/tickets/workflow/jbpm-engine-status
-    // Confirms the actual org.jbpm process engine (jbpm-flow/jbpm-bpmn2,
-    // 7.74.1.Final) built and executed ticket-lifecycle-jbpm.bpmn2
-    // successfully, coexisting on the same classpath as the project's
-    // existing Drools 9.44.0.Final rules engine.
-    // =========================================================
-    @GetMapping("/workflow/jbpm-engine-status")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getJbpmEngineStatus() {
-        Map<String, Object> status = new java.util.LinkedHashMap<>();
-        status.put("jbpmEngineOperational", jbpmEngineBridge.isOperational());
-        status.put("detail", jbpmEngineBridge.getStatusDetail());
-        status.put("droolsRulesEngineUntouched", true);
-        return ResponseEntity.ok(ok("jBPM engine status fetched", status));
     }
  
     @PostMapping("/{id}/reopen")

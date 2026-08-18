@@ -38,8 +38,6 @@ import com.relevantz.ticketservice.repository.TicketHistoryRepository;
 import com.relevantz.ticketservice.repository.TicketItemTimePeriodRepository;
 import com.relevantz.ticketservice.repository.TicketQueueRepository;
 import com.relevantz.ticketservice.repository.TicketRepository;
-import com.relevantz.ticketservice.workflow.TicketWorkflowEngine;
-import com.relevantz.ticketservice.workflow.WorkflowTransition;
  
 @Service
 @Transactional
@@ -58,7 +56,6 @@ public class TicketService {
 	private final TicketAccessPeriodRepository accessPeriodRepo;
 	private final CsatService csatService;
 	private final UserServiceClient userServiceClient;
-	private final TicketWorkflowEngine workflowEngine;
  
 	@Value("${sla.hours.LOW:72}")
 	private int slaLow;
@@ -70,13 +67,15 @@ public class TicketService {
 	private int slaCritical;
  
 	private final AtomicLong ticketSeq = new AtomicLong(System.currentTimeMillis() % 10000);
+	private final com.relevantz.ticketservice.kafka.EmailEventProducer emailEventProducer;
  
 	public TicketService(TicketRepository ticketRepository, TicketCommentRepository commentRepository,
 			TicketHistoryRepository historyRepository, TicketAttachmentRepository attachmentRepository,
 			TicketQueueRepository queueRepository, TicketItemTimePeriodRepository timePeriodRepository,
 			com.relevantz.ticketservice.client.ApprovalClient approvalClient,
 			TicketRelationshipService relationshipService, TicketAccessPeriodRepository accessPeriodRepo,
-			CsatService csatService, UserServiceClient userServiceClient, TicketWorkflowEngine workflowEngine) {
+			CsatService csatService, UserServiceClient userServiceClient,
+			com.relevantz.ticketservice.kafka.EmailEventProducer emailEventProducer) {
 		this.ticketRepository = ticketRepository;
 		this.commentRepository = commentRepository;
 		this.historyRepository = historyRepository;
@@ -88,7 +87,7 @@ public class TicketService {
 		this.accessPeriodRepo = accessPeriodRepo;
 		this.csatService = csatService;
 		this.userServiceClient = userServiceClient;
-		this.workflowEngine = workflowEngine;
+		this.emailEventProducer = emailEventProducer;
 	}
  
 	/*
@@ -252,16 +251,6 @@ public class TicketService {
 		}
  
 		TicketStatus next = req.getStatus();
-
-		// ✅ jBPM-style workflow validation: replaces the old scattered
-		// enum/if-else status-check logic. The move OPEN->...->RESOLVED etc.
-		// is only allowed if the ticket-lifecycle.bpmn2 process graph has a
-		// matching sequence flow, and that flow's guard condition (e.g.
-		// "resolution notes required") must pass.
-		WorkflowTransition matchedFlow = workflowEngine.transition(ticket, next, Map.of(
-				"resolutionNotes", req.getResolutionNotes() != null ? req.getResolutionNotes() : "",
-				"reason", req.getReason() != null ? req.getReason() : ""));
-
 		ticket.setStatus(next);
  
 		LocalDateTime now = LocalDateTime.now();
@@ -300,9 +289,7 @@ public class TicketService {
  
 		Ticket saved = ticketRepository.save(ticket);
  
-		recordHistory(saved, next,
-				"Status changed to " + next + " (workflow: " + matchedFlow.getSourceRef() + " -> " + matchedFlow.getTargetRef() + ")",
-				req.getChangedById(), req.getChangedBy());
+		recordHistory(saved, next, "Status changed to " + next, req.getChangedById(), req.getChangedBy());
 		if (next == TicketStatus.RESOLVED || next == TicketStatus.CLOSED) {
 			relationshipService.propagateDependencyResolution(saved.getTicketId());
 			relationshipService.autoCloseParentIfAllChildrenResolved(saved.getTicketId());
@@ -316,6 +303,24 @@ public class TicketService {
 				// Never let a CSAT/email failure roll back the status update itself
 				System.err.println(
 						"⚠ Failed to trigger CSAT survey for ticket " + saved.getTicketId() + ": " + e.getMessage());
+			}
+		}
+		if (next == TicketStatus.CLOSED) {
+			try {
+				String requesterEmail = resolveRequesterEmail(saved.getUserId());
+				String requesterName = (saved.getRequesterName() != null && !saved.getRequesterName().isBlank())
+						? saved.getRequesterName() : "Requester";
+				emailEventProducer.publish(com.relevantz.ticketservice.event.EmailEventType.TICKET_CLOSED,
+						requesterEmail,
+						"Ticket Closed — " + saved.getTicketNumber(),
+						"Dear " + requesterName + ",\n\nYour ticket " + saved.getTicketNumber()
+								+ " has been closed.\nSubject: " + saved.getSubject()
+								+ "\n\nIf the issue recurs, please raise a new ticket.\n\nServiceEverZ Team",
+						false, saved.getTicketId(), saved.getTicketNumber());
+			} catch (Exception e) {
+				System.err.println(
+						"⚠ Failed to publish TICKET_CLOSED email event for ticket " + saved.getTicketId() + ": "
+								+ e.getMessage());
 			}
 		}
 		return TicketResponse.from(saved, List.of(), List.of(), List.of(), List.of(), null);
@@ -353,11 +358,14 @@ public class TicketService {
  
 		Ticket t = findTicketOrThrow(id);
  
-		// ✅ jBPM-style workflow validation — the ticket-lifecycle.bpmn2 diagram
-		// only has a "Reopen" flow out of the Resolved node, and CLOSED is a
-		// terminal (end) node with no outgoing flows at all, so both of the old
-		// manual guards above are now enforced by the process graph itself.
-		workflowEngine.transition(t, TicketStatus.REOPENED, Map.of("reason", req.getReason() != null ? req.getReason() : ""));
+		// Guard: CLOSED tickets are final and can never be reopened
+		if (t.getStatus() == TicketStatus.CLOSED) {
+			throw new BadRequestException("Ticket is CLOSED and cannot be reopened.");
+		}
+ 
+		if (t.getStatus() != TicketStatus.RESOLVED) {
+			throw new BadRequestException("Only resolved tickets can reopen");
+		}
  
 		t.setStatus(TicketStatus.REOPENED);
  
@@ -369,6 +377,23 @@ public class TicketService {
 		Ticket saved = ticketRepository.save(t);
  
 		recordHistory(saved, TicketStatus.REOPENED, req.getReason(), req.getRequestedById(), req.getRequestedBy());
+ 
+		try {
+			String requesterEmail = resolveRequesterEmail(saved.getUserId());
+			String requesterName = (saved.getRequesterName() != null && !saved.getRequesterName().isBlank())
+					? saved.getRequesterName() : "Requester";
+			emailEventProducer.publish(com.relevantz.ticketservice.event.EmailEventType.TICKET_REOPENED,
+					requesterEmail,
+					"Ticket Reopened — " + saved.getTicketNumber(),
+					"Dear " + requesterName + ",\n\nYour ticket " + saved.getTicketNumber()
+							+ " has been reopened.\nReason: " + req.getReason()
+							+ "\n\nOur team will follow up shortly.\n\nServiceEverZ Team",
+					false, saved.getTicketId(), saved.getTicketNumber());
+		} catch (Exception e) {
+			System.err.println(
+					"⚠ Failed to publish TICKET_REOPENED email event for ticket " + saved.getTicketId() + ": "
+							+ e.getMessage());
+		}
  
 		return TicketResponse.from(saved, List.of(), List.of(), List.of(), List.of(), null);
 	}
@@ -382,15 +407,6 @@ public class TicketService {
  		Ticket ticket = findTicketOrThrow(id);
  		String agentLabel = (name != null && !name.isBlank()) ? name : "Agent";
  		TicketStatus currentStatus = ticket.getStatus();
- 
- 		// ✅ jBPM-style workflow validation — "Assign" is a two-hop move through
- 		// the process graph: New -> Assigned (guarded: requires an assignee) ->
- 		// In Progress. The ASSIGNED node is never actually persisted to
- 		// ticket.status (matching the existing, intentional design — only its
- 		// history row is), so both edges are checked explicitly against the
- 		// diagram rather than via the single-hop transition() helper.
- 		workflowEngine.assertEdge(TicketStatus.OPEN, TicketStatus.ASSIGNED, ticket, Map.of("assigneeId", assigneeId));
- 		workflowEngine.assertEdge(TicketStatus.ASSIGNED, TicketStatus.IN_PROGRESS, ticket, Map.of());
  
  		if (isManual) {
  			// MANUAL ASSIGN: ITSM Manager picked someone directly.
@@ -502,10 +518,6 @@ public class TicketService {
 				? req.getReason().trim()
 				: "No reason provided";
  
-		// ✅ jBPM-style workflow validation — In Progress -> On Hold requires the
-		// "requireHoldReason" guard on that BPMN flow to pass.
-		workflowEngine.transition(t, TicketStatus.ON_HOLD, Map.of("reason", reason));
- 
 		t.setSlaPaused(true);
 		t.setSlaPauseTime(LocalDateTime.now());
 		t.setHoldReason(reason);
@@ -541,9 +553,6 @@ public class TicketService {
 		}
  
 		String previousHoldReason = t.getHoldReason();
- 
-		// ✅ jBPM-style workflow validation — On Hold -> In Progress ("Resume SLA").
-		workflowEngine.transition(t, TicketStatus.IN_PROGRESS, Map.of());
  
 		t.setSlaPaused(false);
 		t.setSlaResumeTime(now);
@@ -632,10 +641,9 @@ public class TicketService {
  
 		Ticket ticket = findTicketOrThrow(id);
  
-		// ✅ jBPM-style workflow validation — the process graph only has a
-		// "Cancel" flow out of the New/Open node, so this replaces the old
-		// manual "only OPEN can be cancelled" check.
-		workflowEngine.transition(ticket, TicketStatus.CANCELLED, Map.of("reason", req.getReason() != null ? req.getReason() : ""));
+		if (ticket.getStatus() != TicketStatus.OPEN) {
+			throw new BadRequestException("Only tickets with status OPEN can be cancelled");
+		}
  
 		ticket.setStatus(TicketStatus.CANCELLED);
 		ticket.setResolutionNotes(req.getReason());

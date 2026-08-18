@@ -1,0 +1,66 @@
+version: "3.8"
+
+# Additive compose file — adds a local Kafka broker for the email-automation
+# workflow (ticket created/assigned/resolved/closed, L1/L2/resource-owner
+# approved, reminders, etc.) without touching however mysql/eureka-service/
+# api-gateway/the four Spring Boot services are already being run.
+#
+# Usage (merge with your existing compose file(s), or run alongside):
+#   docker compose -f docker-compose.yml -f docker-compose.kafka.yml up -d
+#
+# All four services already default kafka.bootstrap-servers to "kafka:9092"
+# (overridable via the KAFKA_BOOTSTRAP_SERVERS env var), so as long as this
+# file's "kafka" service is on the same Docker network as ticket-service,
+# approval-service, assignment-service and email-service, no further wiring
+# is needed.
+
+services:
+  kafka:
+    image: confluentinc/confluent-local:7.6.0   # KRaft mode — no Zookeeper needed
+    container_name: kafka
+    hostname: kafka
+    ports:
+      - "9092:9092"        # note: advertised listener is "kafka:9092" (for the
+                            # other containers) so host tools connecting via
+                            # localhost:9092 may need an /etc/hosts entry
+                            # mapping "kafka" to 127.0.0.1, or just use kafka-ui.
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    networks:
+      - default
+
+  # Optional — browse topics/messages/consumer groups at http://localhost:8090
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    depends_on:
+      - kafka
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: serviceeverz
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    networks:
+      - default
+
+networks:
+  default:
+    name: serviceeverz-network
+    external: false   # set to false (and remove this line) if you don't already
+                      # have a shared network created by your main compose file

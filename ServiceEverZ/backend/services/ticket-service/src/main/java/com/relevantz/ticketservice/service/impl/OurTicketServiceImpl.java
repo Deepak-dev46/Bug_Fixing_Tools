@@ -16,13 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
 
 import com.relevantz.ticketservice.client.ApprovalClient;
-import com.relevantz.ticketservice.client.MailClient;
+import com.relevantz.ticketservice.event.EmailEventType;
+import com.relevantz.ticketservice.kafka.EmailEventProducer;
 import com.relevantz.ticketservice.client.MasterDataClient;
 import com.relevantz.ticketservice.client.RmoClient;
 import com.relevantz.ticketservice.client.ServiceCatalogClient;
 import com.relevantz.ticketservice.client.UserServiceClient;
 import com.relevantz.ticketservice.dto.CreateTicketRequest;
-import com.relevantz.ticketservice.dto.EmailRequest;
 import com.relevantz.ticketservice.dto.InitiateApprovalRequest;
 import com.relevantz.ticketservice.dto.QueueResponse;
 import com.relevantz.ticketservice.dto.SubmitTicketRequest;
@@ -44,8 +44,6 @@ import com.relevantz.ticketservice.repository.TicketRepository;
 import com.relevantz.ticketservice.rules.TicketDecisionFacts;
 import com.relevantz.ticketservice.rules.TicketDecisionService;
 import com.relevantz.ticketservice.service.OurTicketService;
-import com.relevantz.ticketservice.workflow.TicketWorkflowEngine;
-import com.relevantz.ticketservice.workflow.WorkflowTransition;
 
 @Service
 @Transactional
@@ -65,18 +63,17 @@ public class OurTicketServiceImpl implements OurTicketService {
 	private final MasterDataClient masterClient;
 	private final RmoClient rmoClient;
 	private final ApprovalClient approvalClient;
-	private final MailClient mailClient;
+	private final EmailEventProducer emailEventProducer;
 	private final UserServiceClient userServiceClient;
 	private final ServiceCatalogClient catalogClient;
     private final TicketAccessPeriodRepository accessPeriodRepo;
 	private final TicketDecisionService ticketDecisionService;
-	private final TicketWorkflowEngine workflowEngine;
 
 	public OurTicketServiceImpl(TicketRepository ticketRepo, TicketQueueRepository queueRepo,
 			TicketHistoryRepository historyRepo, TicketAttachmentRepository attachmentRepo,
-			MasterDataClient masterClient, RmoClient rmoClient, ApprovalClient approvalClient, MailClient mailClient,
+			MasterDataClient masterClient, RmoClient rmoClient, ApprovalClient approvalClient, EmailEventProducer emailEventProducer,
 			UserServiceClient userServiceClient, ServiceCatalogClient catalogClient,TicketAccessPeriodRepository accessPeriodRepo,
-			TicketDecisionService ticketDecisionService, TicketWorkflowEngine workflowEngine) {
+			TicketDecisionService ticketDecisionService) {
 		this.ticketRepo = ticketRepo;
 		this.queueRepo = queueRepo;
 		this.historyRepo = historyRepo;
@@ -84,12 +81,11 @@ public class OurTicketServiceImpl implements OurTicketService {
 		this.masterClient = masterClient;
 		this.rmoClient = rmoClient;
 		this.approvalClient = approvalClient;
-		this.mailClient = mailClient;
+		this.emailEventProducer = emailEventProducer;
 		this.userServiceClient = userServiceClient;
 		this.catalogClient = catalogClient;
 		this.accessPeriodRepo=accessPeriodRepo;
 		this.ticketDecisionService = ticketDecisionService;
-		this.workflowEngine = workflowEngine;
 	}
 
 	/*
@@ -130,7 +126,8 @@ public class OurTicketServiceImpl implements OurTicketService {
 		sendEmail(email, "Ticket Submitted — " + saved.getTicketNumber(),
 				"Dear " + saved.getRequesterName() + ",\n\n" + "Your ticket " + saved.getTicketNumber()
 						+ " has been submitted.\n" + "Subject: " + saved.getSubject() + "\n\n"
-						+ "Pending L1 approval.\n\nServiceEverZ Team");
+						+ "Pending L1 approval.\n\nServiceEverZ Team",
+				EmailEventType.TICKET_CREATED, saved.getTicketId(), saved.getTicketNumber());
 
 		history(saved, "Submitted — pending L1 approval");
 		return toResponse(saved);
@@ -155,7 +152,8 @@ public class OurTicketServiceImpl implements OurTicketService {
 		String email = resolveEmail(saved.getUserId());
 		sendEmail(email, "Draft Submitted — " + saved.getTicketNumber(),
 				"Dear " + saved.getRequesterName() + ",\n\nYour draft ticket " + saved.getTicketNumber()
-						+ " has been submitted — pending L1 approval.\n\nServiceEverZ Team");
+						+ " has been submitted — pending L1 approval.\n\nServiceEverZ Team",
+				EmailEventType.TICKET_DRAFT_SUBMITTED, saved.getTicketId(), saved.getTicketNumber());
 
 		history(saved, "Draft submitted — pending L1 approval");
 		return toResponse(saved);
@@ -625,19 +623,35 @@ public class OurTicketServiceImpl implements OurTicketService {
 		return v instanceof String s && !s.isBlank() ? s : null;
 	}
 
+	// Back-compat overloads for call sites that don't (yet) tag a specific
+	// lifecycle event — published as GENERIC so nothing silently stops sending.
 	private void sendEmail(String to, String subject, String body) {
-		try {
-			mailClient.sendEmail(new EmailRequest(to, subject, body, false));
-		} catch (Exception ex) {
-			log.warn("Mail failed to {}: {}", to, ex.getMessage());
-		}
+		sendEmail(to, subject, body, EmailEventType.GENERIC, null, null);
 	}
 
 	private void sendHtmlEmail(String to, String subject, String htmlBody) {
+		sendHtmlEmail(to, subject, htmlBody, EmailEventType.GENERIC, null, null);
+	}
+
+	// Publishes to Kafka instead of calling mail-service synchronously over
+	// Feign — a broker hiccup must never roll back the ticket transaction that
+	// triggered the email, so failures here are only logged (same contract the
+	// old Feign-based sendEmail/sendHtmlEmail already had).
+	private void sendEmail(String to, String subject, String body, EmailEventType eventType, Long ticketId,
+			String ticketNumber) {
 		try {
-			mailClient.sendEmail(new EmailRequest(to, subject, htmlBody, true));
+			emailEventProducer.publish(eventType, to, subject, body, false, ticketId, ticketNumber);
 		} catch (Exception ex) {
-			log.warn("HTML mail failed to {}: {}", to, ex.getMessage());
+			log.warn("Failed to publish email event {} to {}: {}", eventType, to, ex.getMessage());
+		}
+	}
+
+	private void sendHtmlEmail(String to, String subject, String htmlBody, EmailEventType eventType, Long ticketId,
+			String ticketNumber) {
+		try {
+			emailEventProducer.publish(eventType, to, subject, htmlBody, true, ticketId, ticketNumber);
+		} catch (Exception ex) {
+			log.warn("Failed to publish HTML email event {} to {}: {}", eventType, to, ex.getMessage());
 		}
 	}
 
@@ -763,16 +777,12 @@ public class OurTicketServiceImpl implements OurTicketService {
 		Ticket ticket = ticketRepo.findById(ticketId)
 	            .orElseThrow(() -> new RuntimeException("Ticket not found: " + ticketId));
 	 
-	    // ✅ jBPM-style workflow validation — replaces the old manual "already
-	    // resolved / closed / pending ack" guard above. The ticket-lifecycle.bpmn2
-	    // process graph only has a "Resolve (await acknowledgement)" flow out of
-	    // In Progress / On Hold, guarded by requireResolutionNotes (exactly the
-	    // "can't move to Resolved without a resolution note" rule), so an illegal
-	    // call from RESOLVED/CLOSED/PENDING_USER_ACK is now rejected by the graph
-	    // itself with a clear, auditable reason.
-	    WorkflowTransition matchedFlow = workflowEngine.transition(ticket, TicketStatus.PENDING_USER_ACK,
-	            Map.of("resolutionNotes", resolutionMessage != null ? resolutionMessage : ""));
-
+	    // ADD THIS GUARD
+	    if (ticket.getStatus() == TicketStatus.RESOLVED
+	            || ticket.getStatus() == TicketStatus.CLOSED
+	            || ticket.getStatus() == TicketStatus.PENDING_USER_ACK) {
+	        throw new RuntimeException("Ticket is already resolved or pending acknowledgement");
+	    }
 		ticket.setResolutionNotes(resolutionMessage);
 
 		ticket.setStatus(TicketStatus.PENDING_USER_ACK);
@@ -799,8 +809,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 		String actorName = (supportPersonName != null && !supportPersonName.isBlank())
 				? supportPersonName
 				: (supportName != null ? supportName : "Support Personnel");
-		history(saved, "Resolved by support — awaiting user acknowledgement (workflow: "
-				+ matchedFlow.getSourceRef() + " -> " + matchedFlow.getTargetRef() + ")",
+		history(saved, "Resolved by support — awaiting user acknowledgement",
 				supportPersonId, actorName);
 
 		// Email the requester
@@ -842,7 +851,8 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 		sendHtmlEmail(requesterEmail,
 				"Your Ticket Has Been Resolved — " + saved.getTicketNumber(),
-				htmlBody);
+				htmlBody,
+				EmailEventType.TICKET_RESOLVED, saved.getTicketId(), saved.getTicketNumber());
 
 		log.info("Ticket {} resolved by supportPersonId={}. Status=PENDING_USER_ACK", ticketId, supportPersonId);
 
@@ -864,10 +874,11 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 				.orElseThrow(() -> new RuntimeException("Ticket not found: " + ticketId));
 
-		// ✅ jBPM-style workflow validation — Pending User Acknowledgement -> Resolved
-		// is the only outgoing flow from that node, so this enforces "not pending
-		// acknowledgement" the same as before, via the process graph.
-		workflowEngine.transition(ticket, TicketStatus.RESOLVED, Map.of());
+		if (ticket.getStatus() != TicketStatus.PENDING_USER_ACK) {
+
+			throw new RuntimeException("Ticket is not pending user acknowledgement");
+
+		}
 
 		ticket.setStatus(TicketStatus.RESOLVED);
 		ticket.setAcknowledgeToken(null);
@@ -902,10 +913,9 @@ public class OurTicketServiceImpl implements OurTicketService {
 		Ticket ticket = ticketRepo.findByAcknowledgeToken(token)
 				.orElseThrow(() -> new RuntimeException("This acknowledgement link is invalid or has already been used."));
 
-		// ✅ jBPM-style workflow validation — same Pending User Acknowledgement ->
-		// Resolved flow as userAcknowledge(); rejects an already-acknowledged
-		// ticket with a clear, process-driven reason.
-		workflowEngine.transition(ticket, TicketStatus.RESOLVED, Map.of());
+		if (ticket.getStatus() != TicketStatus.PENDING_USER_ACK) {
+			throw new RuntimeException("This ticket has already been acknowledged.");
+		}
 
 		ticket.setStatus(TicketStatus.RESOLVED);
 		ticket.setAcknowledgeToken(null); // single-use — invalidate immediately
@@ -944,7 +954,9 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 							+ "You may now close the ticket from your Support Dashboard.\n\n"
 
-							+ "ServiceEverZ System");
+							+ "ServiceEverZ System",
+
+					EmailEventType.TICKET_ACKNOWLEDGED, saved.getTicketId(), saved.getTicketNumber());
 
 			log.info("Assignee {} notified of user acknowledgement for ticket {}", supportEmail, saved.getTicketId());
 
