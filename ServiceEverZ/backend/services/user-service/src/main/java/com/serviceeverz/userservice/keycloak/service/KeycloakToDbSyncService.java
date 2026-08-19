@@ -130,7 +130,9 @@ public class KeycloakToDbSyncService {
         user.setStatus(UserStatus.PENDINGACTIVATION);
         user.setFirstLogin(true);
         user.setTemporary(false);
-        user.setId(str(kcUser.get("userId"), UUID.randomUUID()+""));
+        // Use Keycloak internal id as DB id when available.
+        Object kcId = kcUser.get("id");
+        user.setId(kcId != null ? kcId.toString() : UUID.randomUUID().toString());
         // Auth is handled by Keycloak - this hash is never used to log in.
         user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
 

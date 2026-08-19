@@ -281,16 +281,29 @@ public class KeycloakAdminService {
 
             ResponseEntity<Void> response = restTemplate.postForEntity(url, request, Void.class);
 
-            URI location = response.getHeaders().getLocation();
-            log.info("Created Keycloak user for {} -> {}", user.getEmail(), location);
+                URI location = response.getHeaders().getLocation();
+                log.info("Created Keycloak user for {} -> {}", user.getEmail(), location);
 
-            return new KeycloakSyncResult(user.getEmail(), KeycloakSyncResult.Status.CREATED,
+                return new KeycloakSyncResult(user.getEmail(), KeycloakSyncResult.Status.CREATED,
                     "Created" + (location != null ? " (" + location + ")" : ""));
 
         } catch (RestClientException ex) {
             log.error("Failed to create Keycloak user for {}: {}", user.getEmail(), ex.getMessage());
             return new KeycloakSyncResult(user.getEmail(), KeycloakSyncResult.Status.FAILED, ex.getMessage());
         }
+    }
+
+    /**
+     * Creates the user in Keycloak and returns the new Keycloak internal id
+     * (UUID) when successful, or null on failure.
+     */
+    public String createUserReturningId(User user, String tempPassword) {
+        KeycloakSyncResult res = createUser(user, tempPassword);
+        if (res.getStatus() == KeycloakSyncResult.Status.CREATED || res.getStatus() == KeycloakSyncResult.Status.ALREADY_EXISTS) {
+            // Fetch the id by email as a reliable fallback.
+            return getUserIdByEmail(user.getEmail());
+        }
+        return null;
     }
 
     // ── Update ────────────────────────────────────────────────────────────

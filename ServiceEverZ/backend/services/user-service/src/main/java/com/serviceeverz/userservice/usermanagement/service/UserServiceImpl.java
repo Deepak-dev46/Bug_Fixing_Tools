@@ -246,20 +246,21 @@ public class UserServiceImpl implements IUserService {
  
         String empId = nextEmployeeId();
         String tempPassword = generateTempPassword();
- 
+
+        // Prepare user object for Keycloak creation. We must create the
+        // Keycloak user first so we can use Keycloak's internal UUID as
+        // our DB user id (primary key).
         User u = new User();
         u.setEmployeeId(empId);
         u.setFirstName(req.getFirstName().trim());
         u.setLastName(req.getLastName().trim());
         u.setEmail(req.getEmail().trim());
-        u.setPasswordHash(encoder.encode(tempPassword));
         u.setDepartment(department);
         u.setDesignation(designation);
         u.setLocation(location);
         u.setFirstLogin(true);
         u.setStatus(UserStatus.PENDINGACTIVATION);
         u.setCreatedBy(adminId == null ? "0" : adminId);
-        u.setId(empId);
  
         // ── Set temporary user / expiry ─────────────────────────────────────
         u.setTemporary(Boolean.TRUE.equals(req.getIsTemporary()));
@@ -272,18 +273,36 @@ public class UserServiceImpl implements IUserService {
             u.setManagerId(req.getManagerId());
         }
  
+        // Create Keycloak user first and use the returned Keycloak id as DB id.
+        String keycloakId = null;
+        try {
+            keycloakId = keycloakAdminService.createUserReturningId(u, tempPassword);
+        } catch (Exception ex) {
+            log.error("Keycloak creation failed for {}: {}", u.getEmail(), ex.getMessage());
+        }
+
+        if (keycloakId == null) {
+            // If Keycloak is unavailable, fall back to using employeeId as id
+            // to keep DB creation working; migration can be retried later.
+            keycloakId = empId;
+            log.warn("Using fallback DB id for {} because Keycloak id was unavailable", u.getEmail());
+        }
+
+        u.setId(keycloakId);
+        // Set encoded password locally (not used for auth, Keycloak holds creds)
+        u.setPasswordHash(encoder.encode(tempPassword));
+
         User saved = repo.save(u);
 
-        // ── Keycloak sync ────────────────────────────────
-        // Soft-fail: if Keycloak is unreachable, the user still gets
-        // created in our DB (source of truth). Run POST
-        // /api/v1/internal/keycloak/migrate-users later to catch stragglers.
+        // Assign realm roles (best-effort). Role-service expects our user ids
+        // to match Keycloak ids, so we pass the Keycloak id here.
         try {
-            keycloakAdminService.createUser(saved, tempPassword);
             List<String> roles = roleServiceClient.getRolesForUser(saved.getId());
-            keycloakAdminService.assignRealmRoles(saved.getEmail(), roles);
+            if (roles != null && !roles.isEmpty()) {
+                keycloakAdminService.assignRealmRoles(saved.getEmail(), roles);
+            }
         } catch (Exception ex) {
-            log.error("Keycloak sync failed for new user {}: {}", saved.getEmail(), ex.getMessage());
+            log.error("Keycloak role sync failed for {}: {}", saved.getEmail(), ex.getMessage());
         }
  
         emailClient.sendTempPassword(
@@ -390,34 +409,45 @@ public class UserServiceImpl implements IUserService {
                         continue;
                     }
  
+
                     String empId = nextEmployeeId();
                     String tempPw = generateTempPassword();
- 
+
                     User u = new User();
                     u.setEmployeeId(empId);
                     u.setFirstName(firstName);
                     u.setLastName(lastName);
                     u.setEmail(email);
-                    u.setPasswordHash(encoder.encode(tempPw));
                     u.setDepartment(department);
                     u.setDesignation(designation);
                     u.setLocation(location);
                     u.setFirstLogin(true);
                     u.setStatus(UserStatus.PENDINGACTIVATION);
                     u.setCreatedBy(adminId == null ? "0" : adminId);
-                    u.setId(empId);
- 
+
+                    // Create in Keycloak first so DB id matches Keycloak id.
+                    String keycloakId = null;
+                    try {
+                        keycloakId = keycloakAdminService.createUserReturningId(u, tempPw);
+                    } catch (Exception ex) {
+                        log.error("Keycloak creation failed for {}: {}", u.getEmail(), ex.getMessage());
+                    }
+
+                    if (keycloakId == null) {
+                        keycloakId = empId;
+                        log.warn("Using fallback DB id for {} because Keycloak id was unavailable", u.getEmail());
+                    }
+
+                    u.setId(keycloakId);
+                    u.setPasswordHash(encoder.encode(tempPw));
+
                     User saved = repo.save(u);
 
-                    // ── Keycloak sync ─────────────────────────────────────
-                    // Soft-fail: bulk import still succeeds into our DB even
-                    // if Keycloak is unreachable for one row; re-run
-                    // POST /api/v1/internal/keycloak/migrate-users afterwards
-                    // to catch stragglers (same as single-user create).
                     try {
-                        keycloakAdminService.createUser(saved, tempPw);
                         List<String> roles = roleServiceClient.getRolesForUser(saved.getId());
-                        keycloakAdminService.assignRealmRoles(saved.getEmail(), roles);
+                        if (roles != null && !roles.isEmpty()) {
+                            keycloakAdminService.assignRealmRoles(saved.getEmail(), roles);
+                        }
                     } catch (Exception ex) {
                         log.error("Keycloak sync failed for bulk-imported user {}: {}", saved.getEmail(), ex.getMessage());
                     }
