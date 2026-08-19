@@ -61,7 +61,7 @@ public class AdminUserController {
             @RequestParam(required = false)     String  status,
             @RequestParam(required = false)     Long    roleId,
             @RequestParam(required = false)     Boolean hasNoRole,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId) {
+            @RequestHeader(value = "X-User-Id", required = false) String adminId) {
  
         UserStatus statusEnum = null;
         if (status != null && !status.isBlank()) {

@@ -571,7 +571,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
         }
         userApi.getUserById(user.userId)
             .then(res => setCurrentUser(res.data))
-            .catch(() => { });
+            .catch((err) => {console.log(err);
+             });
     }, [overrideUser]);
 
     const [items, setItems] = useState([]);
@@ -736,7 +737,8 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
 
     useEffect(() => {
         try {
-            let loadProjects = async () => {
+            console.log(currentUser);            
+            let loadProjects = async () => {             
                 let res = await rmoApi.getProjectsByUserId(currentUser.id);
                 setProjects(res.data);
             };
@@ -1099,6 +1101,17 @@ export default function CreateTicketPage({ preSelected, onSuccess, showSnack, on
                     const arr = Array.isArray(res?.data) ? res.data
                         : Array.isArray(res) ? res : [];
                     setLocations(arr);
+                    setLocations([
+                        { id: 1, locationName: 'Bangalore' },
+                        { id: 2, locationName: 'Chennai' },
+                        { id: 3, locationName: 'Mumbai' },
+                        { id: 4, locationName: 'Delhi' },
+                        { id: 5, locationName: 'Hyderabad' },
+                        { id: 6, locationName: 'Pune' },
+                        { id: 7, locationName: 'Kolkata' },
+                        { id: 8, locationName: 'Noida' },
+                        { id: 9, locationName: 'Gurgaon' },
+                    ]);
                 })
                 .catch(() => {
                     setLocations([

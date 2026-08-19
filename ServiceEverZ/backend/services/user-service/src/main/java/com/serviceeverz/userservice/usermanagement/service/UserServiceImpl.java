@@ -259,6 +259,7 @@ public class UserServiceImpl implements IUserService {
         u.setFirstLogin(true);
         u.setStatus(UserStatus.PENDINGACTIVATION);
         u.setCreatedBy(adminId == null ? "0" : adminId);
+        u.setId(empId);
  
         // ── Set temporary user / expiry ─────────────────────────────────────
         u.setTemporary(Boolean.TRUE.equals(req.getIsTemporary()));
@@ -404,6 +405,7 @@ public class UserServiceImpl implements IUserService {
                     u.setFirstLogin(true);
                     u.setStatus(UserStatus.PENDINGACTIVATION);
                     u.setCreatedBy(adminId == null ? "0" : adminId);
+                    u.setId(empId);
  
                     User saved = repo.save(u);
 

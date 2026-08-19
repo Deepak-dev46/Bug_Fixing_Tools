@@ -1,10 +1,12 @@
 package com.serviceeverz.rmoservice.client.dto;
  
 import java.time.LocalDateTime;
+
+import com.serviceeverz.rmoservice.shared.enums.UserStatus;
  
 public class UserResponse {
-    public Long id;
-    public Long employeeId;
+    public String id;
+    public String employeeId;
     public String firstName;
     public String lastName;
     public String fullName;        // ✅ added
@@ -13,7 +15,7 @@ public class UserResponse {
     public String departmentName;
     public Long designationId;
     public String designationName;
-    public String status;          // ✅ String not enum — avoids mismatch
+    public UserStatus status;          // ✅ String not enum — avoids mismatch
     public boolean firstLogin;
     public LocalDateTime createdAt;
     public LocalDateTime updatedAt;
@@ -21,8 +23,8 @@ public class UserResponse {
     public String locationName;    // ✅ added
  
     // Getters
-    public Long getId() { return id; }
-    public Long getEmployeeId() { return employeeId; }
+    public String getId() { return id; }
+    public String getEmployeeId() { return employeeId; }
     public String getFirstName() { return firstName; }
     public String getLastName() { return lastName; }
     public String getFullName() { return fullName; }
@@ -31,7 +33,7 @@ public class UserResponse {
     public String getDepartmentName() { return departmentName; }
     public Long getDesignationId() { return designationId; }
     public String getDesignationName() { return designationName; }
-    public String getStatus() { return status; }
+    public UserStatus getStatus() { return status; }
     public boolean isFirstLogin() { return firstLogin; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

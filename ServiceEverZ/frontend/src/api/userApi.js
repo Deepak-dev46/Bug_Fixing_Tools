@@ -35,7 +35,6 @@ export const userApi = {
   extendUserExpiry: (id, accountExpiryDate) =>
   userAxios.patch(`/api/v1/admin/users/${id}/extend-expiry`, { accountExpiryDate }),
  
- 
   getAllLocations: () =>
     userAxios.get('/api/v1/admin/locations'),
  

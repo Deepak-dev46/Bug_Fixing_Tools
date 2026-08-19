@@ -114,7 +114,7 @@ public class ProjectStatusReportServiceImpl implements IProjectStatusReportServi
     }
   
     private List<ProjectStatusReportRow> buildRows(List<Project> projects) {
-        Map<Long, UserResponse> usersById = resolveUserLookup();
+        Map<String, UserResponse> usersById = resolveUserLookup();
  
         return projects.stream().map(p -> {
             ProjectStatusReportRow row = new ProjectStatusReportRow();
@@ -156,7 +156,7 @@ public class ProjectStatusReportServiceImpl implements IProjectStatusReportServi
         }).collect(Collectors.toList());
     }
  
-    private Map<Long, UserResponse> resolveUserLookup() {
+    private Map<String, UserResponse> resolveUserLookup() {
         try {
             return userServiceClient.getAllUsers().stream()
                     .collect(Collectors.toMap(UserResponse::getId, Function.identity(), (a, b) -> a));

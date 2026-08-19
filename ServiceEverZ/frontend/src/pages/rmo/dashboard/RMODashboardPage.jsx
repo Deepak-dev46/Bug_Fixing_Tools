@@ -856,7 +856,7 @@ const ResourcesModal = ({ open, onClose, users, title, subtitle, filter, loading
           </Box>
         ) : (
           displayed.map((u, i) => {
-            const grad = avatarGradient(u.id || i);
+            const grad = avatarGradient(Number(u.id) || i);
             return (
               <motion.div
                 key={u.id || i}

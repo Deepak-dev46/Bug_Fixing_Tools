@@ -14,7 +14,6 @@ import java.time.LocalDateTime;
 		@UniqueConstraint(columnNames = "employeeId") })
 public class User {
 	@Id
-	@GeneratedValue(strategy = GenerationType.UUID)
 	private String id;
 	@Column(nullable = false, unique = true)
 	private String employeeId;
@@ -35,6 +34,10 @@ public class User {
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "designation_id", nullable = false)
 	private DesignationEntity designation;
+
+	public void setId(String id) {
+		this.id = id;
+	}
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
