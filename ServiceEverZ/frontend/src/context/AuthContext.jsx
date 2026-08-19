@@ -184,21 +184,25 @@ export const AuthProvider = ({ children }) => {
           const normalisedUser =
             await applyKeycloakSession(keycloak);
 
-          // Remove OAuth parameters from browser URL
+          // Remove OAuth parameters from browser URL when present
           if (returningFromKeycloak) {
             window.history.replaceState(
               {},
               document.title,
               window.location.pathname
             );
-
-            navigate(
-              redirectPathForUser(normalisedUser),
-              {
-                replace: true,
-              }
-            );
           }
+
+          // Always navigate to the role-specific landing page after login.
+          // Previously this only ran when Keycloak returned `code`/`state`.
+          // That caused some successful logins to stay on the root admin
+          // layout (→ /dashboard) instead of being routed by role.
+          navigate(
+            redirectPathForUser(normalisedUser),
+            {
+              replace: true,
+            }
+          );
         } else {
           tokenUtils.clearAll();
 

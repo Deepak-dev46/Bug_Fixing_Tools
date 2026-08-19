@@ -12,6 +12,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import com.serviceeverz.userservice.event.UserEventPublisher;
+import com.serviceeverz.userservice.client.RoleServiceClient;
+import com.serviceeverz.userservice.client.dto.AssignRoleRequest;
 
 import java.security.SecureRandom;
 import java.util.List;
@@ -46,6 +49,8 @@ public class KeycloakToDbSyncService {
     private final DepartmentRepository departmentRepository;
     private final DesignationRepository designationRepository;
     private final PasswordEncoder passwordEncoder;
+    private final UserEventPublisher eventPublisher;
+    private final RoleServiceClient roleServiceClient;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public KeycloakToDbSyncService(
@@ -53,13 +58,17 @@ public class KeycloakToDbSyncService {
             UserRepository userRepository,
             DepartmentRepository departmentRepository,
             DesignationRepository designationRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            UserEventPublisher eventPublisher,
+            RoleServiceClient roleServiceClient
     ) {
         this.keycloakAdminService = keycloakAdminService;
         this.userRepository = userRepository;
         this.departmentRepository = departmentRepository;
         this.designationRepository = designationRepository;
         this.passwordEncoder = passwordEncoder;
+        this.eventPublisher = eventPublisher;
+        this.roleServiceClient = roleServiceClient;
     }
 
     /** Runs automatically. Interval configurable via keycloak.reverse-sync.interval-ms (default 5 min). */
@@ -125,6 +134,42 @@ public class KeycloakToDbSyncService {
         user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
 
         userRepository.save(user);
+
+        // Publish USER_CREATED so role-service can initialize default mappings.
+        try {
+            eventPublisher.publishUserCreated(user);
+        } catch (Exception ex) {
+            log.warn("Failed to publish USER_CREATED event for {}: {}", email, ex.getMessage());
+        }
+
+        // Map Keycloak realm roles -> role-service role mappings (best-effort).
+        try {
+            List<String> kcRoles = keycloakAdminService.fetchUserRealmRoles(email);
+            if (kcRoles != null && !kcRoles.isEmpty()) {
+                List<Map<String, Object>> roles = roleServiceClient.getAllRoles();
+                java.util.Map<String, Long> nameToId = new java.util.HashMap<>();
+                for (Map<String, Object> r : roles) {
+                    Object name = r.get("name");
+                    Object id = r.get("id");
+                    if (name != null && id != null) {
+                        nameToId.put(name.toString().toUpperCase(), Long.valueOf(String.valueOf(id)));
+                    }
+                }
+
+                for (String roleName : kcRoles) {
+                    Long roleId = nameToId.get(roleName.toUpperCase());
+                    if (roleId != null) {
+                        try {
+                            roleServiceClient.assignRoleToUser(new AssignRoleRequest(user.getId(), roleId));
+                        } catch (Exception ex) {
+                            log.warn("Failed to assign role {} to user {}: {}", roleName, email, ex.getMessage());
+                        }
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Reverse role-sync failed for {}: {}", email, ex.getMessage());
+        }
     }
 
     private DepartmentEntity getOrCreateUnassignedDepartment() {

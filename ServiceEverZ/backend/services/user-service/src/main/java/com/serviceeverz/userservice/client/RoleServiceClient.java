@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
  
 import java.util.List;
+import java.util.Map;
 
 import com.serviceeverz.userservice.client.dto.AssignRoleRequest;
  
@@ -22,6 +23,9 @@ public interface RoleServiceClient {
  
     @GetMapping("/api/v1/internal/roles/assigned-user-ids")
     List<String> getAllAssignedUserIds();
+
+    @GetMapping("/api/v1/internal/roles")
+    List<Map<String, Object>> getAllRoles();
  
     // ── NEW: get userIds by role NAME (not ID) ────────────────────────────────
     @GetMapping("/api/v1/internal/roles/by-name/{roleName}/user-ids")

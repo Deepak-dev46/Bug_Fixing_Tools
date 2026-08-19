@@ -44,6 +44,11 @@ spring:
           uri: lb://RMO-SERVICE
           predicates:
             - Path=/api/v1/rmo/**
+
+        - id: service-catalog
+          uri: lb://SERVICE-CATALOG
+          predicates:
+            - Path=/api/service-catalog/**
  
 eureka:
   client:

@@ -113,6 +113,30 @@ public class KeycloakAdminService {
         return all;
     }
 
+    /** Returns the list of realm role names assigned to a Keycloak user (by email). */
+    public List<String> fetchUserRealmRoles(String email) {
+        String userId = getUserIdByEmail(email);
+        if (userId == null) return List.of();
+
+        String adminToken = fetchAdminAccessToken();
+        String url = props.getServerUrl() + "/admin/realms/" + props.getRealm()
+                + "/users/" + userId + "/role-mappings/realm";
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(adminToken);
+        HttpEntity<Void> request = new HttpEntity<>(headers);
+
+        ResponseEntity<List> response = restTemplate.exchange(url, HttpMethod.GET, request, List.class);
+        List<Map<String, Object>> body = response.getBody();
+        if (body == null || body.isEmpty()) return List.of();
+
+        return body.stream()
+                .map(m -> m.get("name"))
+                .filter(java.util.Objects::nonNull)
+                .map(Object::toString)
+                .collect(java.util.stream.Collectors.toList());
+    }
+
     // ── Role sync (DB role names → Keycloak realm roles) ────────────────────
 
     /** Looks up the Keycloak internal user id for an email. Returns null if not found. */
