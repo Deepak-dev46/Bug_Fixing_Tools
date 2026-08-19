@@ -24,7 +24,7 @@ public class CsatDtos {
         private String ticketNumber;
         private String requesterName;
         private String requesterUserId;
-        private Long resolvedById;
+        private String resolvedById;
         private String resolvedByName;
         private String categoryName;
 
@@ -54,8 +54,8 @@ public class CsatDtos {
         public void setRequesterName(String requesterName) { this.requesterName = requesterName; }
         public String getRequesterUserId() { return requesterUserId; }
         public void setRequesterUserId(String requesterUserId) { this.requesterUserId = requesterUserId; }
-        public Long getResolvedById() { return resolvedById; }
-        public void setResolvedById(Long resolvedById) { this.resolvedById = resolvedById; }
+        public String getResolvedById() { return resolvedById; }
+        public void setResolvedById(String resolvedById) { this.resolvedById = resolvedById; }
         public String getResolvedByName() { return resolvedByName; }
         public void setResolvedByName(String resolvedByName) { this.resolvedByName = resolvedByName; }
         public String getCategoryName() { return categoryName; }
@@ -77,7 +77,7 @@ public class CsatDtos {
         private Long ticketId;
         private String ticketNumber;
         private String requesterName;
-        private Long resolvedById;
+        private String resolvedById;
         private String resolvedByName;
         private String categoryName;
         private Integer rating;
@@ -107,7 +107,7 @@ public class CsatDtos {
         public Long getTicketId() { return ticketId; }
         public String getTicketNumber() { return ticketNumber; }
         public String getRequesterName() { return requesterName; }
-        public Long getResolvedById() { return resolvedById; }
+        public String getResolvedById() { return resolvedById; }
         public String getResolvedByName() { return resolvedByName; }
         public String getCategoryName() { return categoryName; }
         public Integer getRating() { return rating; }

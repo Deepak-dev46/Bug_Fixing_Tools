@@ -16,5 +16,5 @@ public interface RmoClient {
     // Returns UserResponse directly — used to resolve L1/L2 manager name and email
     // RMO proxies this from user-service, so it always has the correct data
     @GetMapping("/api/v1/rmo/users/{userId}")
-    Map<String, Object> getUserById(@PathVariable("userId") Long userId);
+    Map<String, Object> getUserById(@PathVariable("userId") String userId);
 }

@@ -108,7 +108,7 @@ new FeatureDef("RMO_REPORTS",    "Reports",      "Project status reports",      
                 );
             })
             .collect(Collectors.toList());
-    }
+    } 
  
     // ── GET all roles — fixes the 500 ─────────────────────────────────────
     public Map<String, List<RoleFeatureDto>> getAllRoleFeatures() {

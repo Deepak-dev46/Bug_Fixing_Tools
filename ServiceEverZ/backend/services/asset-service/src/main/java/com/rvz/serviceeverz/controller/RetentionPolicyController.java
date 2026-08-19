@@ -59,7 +59,7 @@ public class RetentionPolicyController {
 
 	// GET /api/assets/data-management/retention-policies/manager/{managerId}
 	@GetMapping("/manager/{managerId}")
-	public ResponseEntity<List<RetentionPolicyResponse>> getByManager(@PathVariable Long managerId) {
+	public ResponseEntity<List<RetentionPolicyResponse>> getByManager(@PathVariable String managerId) {
 		return ResponseEntity.ok(retentionPolicyService.getPoliciesByManager(managerId));
 	}
 

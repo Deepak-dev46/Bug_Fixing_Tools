@@ -30,7 +30,7 @@ public class CsatSurvey {
     private String requesterUserId;
 
     @Column(name = "resolved_by_id")
-    private Long resolvedById;
+    private String resolvedById;
 
     @Column(name = "resolved_by_name")
     private String resolvedByName;
@@ -84,8 +84,8 @@ public class CsatSurvey {
     public String getRequesterUserId() { return requesterUserId; }
     public void setRequesterUserId(String requesterUserId) { this.requesterUserId = requesterUserId; }
 
-    public Long getResolvedById() { return resolvedById; }
-    public void setResolvedById(Long resolvedById) { this.resolvedById = resolvedById; }
+    public String getResolvedById() { return resolvedById; }
+    public void setResolvedById(String resolvedById) { this.resolvedById = resolvedById; }
 
     public String getResolvedByName() { return resolvedByName; }
     public void setResolvedByName(String resolvedByName) { this.resolvedByName = resolvedByName; }

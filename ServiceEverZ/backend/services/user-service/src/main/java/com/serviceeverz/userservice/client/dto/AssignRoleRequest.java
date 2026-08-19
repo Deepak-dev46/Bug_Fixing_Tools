@@ -5,22 +5,22 @@ package com.serviceeverz.userservice.client.dto;
 //    User Onboarding process's "Role Assignment" task. ──────────────────────
 public class AssignRoleRequest {
 
-    private Long userId;
+    private String userId;
     private Long roleId;
 
     public AssignRoleRequest() {
     }
 
-    public AssignRoleRequest(Long userId, Long roleId) {
+    public AssignRoleRequest(String userId, Long roleId) {
         this.userId = userId;
         this.roleId = roleId;
     }
 
-    public Long getUserId() {
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(Long userId) {
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 

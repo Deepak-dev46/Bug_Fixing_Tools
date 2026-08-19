@@ -76,12 +76,12 @@ public class AssetMappingController {
     }
  
     @GetMapping("/user/{userId}")
-    public ResponseEntity<ApiResponse<List<AssetMappingResponse>>> byUser(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<List<AssetMappingResponse>>> byUser(@PathVariable String userId) {
         return ResponseEntity.ok(ok("User mappings", mappingService.getMappingsByUser(userId)));
     }
  
     @GetMapping("/sp/{spId}")
-    public ResponseEntity<ApiResponse<List<AssetMappingResponse>>> bySp(@PathVariable Long spId) {
+    public ResponseEntity<ApiResponse<List<AssetMappingResponse>>> bySp(@PathVariable String spId) {
         return ResponseEntity.ok(ok("SP mappings", mappingService.getMappingsBySp(spId)));
     }
  
@@ -106,7 +106,7 @@ public class AssetMappingController {
     }
  
     @GetMapping("/history/user/{userId}")
-    public ResponseEntity<ApiResponse<List<AssetMappingHistory>>> historyByUser(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<List<AssetMappingHistory>>> historyByUser(@PathVariable String userId) {
         return ResponseEntity.ok(ok("User history", mappingService.getHistoryByUser(userId)));
     }
 }

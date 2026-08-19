@@ -11,7 +11,7 @@ public interface MasterDataClient {
     Map<String, Object> getProjectById(@PathVariable("projectId") Long projectId);
 
     @GetMapping("/api/master/users/{userId}")
-    Map<String, Object> getUserById(@PathVariable("userId") Long userId);
+    Map<String, Object> getUserById(@PathVariable("userId") String userId);
 
     @GetMapping("/api/master/users")
     Map<String, Object> getUsers(@RequestParam(value = "status", required = false) String status);

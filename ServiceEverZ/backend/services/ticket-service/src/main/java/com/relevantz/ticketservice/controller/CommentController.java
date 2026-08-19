@@ -30,7 +30,7 @@ public class CommentController {
     @GetMapping("/ticket/{ticketId}")
     public ResponseEntity<List<CommentResponse>> getComments(
             @PathVariable Long ticketId,
-            @RequestParam(required = false) Long requesterId) {
+            @RequestParam(required = false) String requesterId) {
 
         return ResponseEntity.ok(commentService.getComments(ticketId, requesterId));
     }

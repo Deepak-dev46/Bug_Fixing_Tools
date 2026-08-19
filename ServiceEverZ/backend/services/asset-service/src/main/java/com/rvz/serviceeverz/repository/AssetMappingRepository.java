@@ -15,8 +15,8 @@ public interface AssetMappingRepository extends JpaRepository<AssetMapping, Long
     Optional<AssetMapping> findByMappingNumber(String mappingNumber);
     List<AssetMapping> findAllByOrderByCreatedAtDesc();
     List<AssetMapping> findAllByStatus(MappingStatus status);
-    List<AssetMapping> findAllByRequestedByUserId(Long userId);
-    List<AssetMapping> findAllByAssignedBySpId(Long spId);
+    List<AssetMapping> findAllByRequestedByUserId(String userId);
+    List<AssetMapping> findAllByAssignedBySpId(String spId);
     List<AssetMapping> findAllByAsset_IdOrderByCreatedAtDesc(Long assetId);
     List<AssetMapping> findAllByStatusIn(List<MappingStatus> statuses);
     boolean existsByAsset_IdAndStatusIn(Long assetId, List<MappingStatus> statuses);

@@ -16,7 +16,7 @@ public interface RetentionPolicyRepository extends JpaRepository<RetentionPolicy
 
     boolean existsByPolicyNameIgnoreCase(String policyName);
 
-    List<RetentionPolicy> findAllByCreatedByManagerId(Long managerId);
+    List<RetentionPolicy> findAllByCreatedByManagerId(String managerId);
 
     List<RetentionPolicy> findAllByTypeAndIsActiveTrue(com.rvz.serviceeverz.enums.RetentionType type);
 }

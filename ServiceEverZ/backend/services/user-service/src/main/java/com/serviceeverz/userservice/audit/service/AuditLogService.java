@@ -13,7 +13,7 @@ public class AuditLogService {
     @Autowired
     public AuditLogService(AuditLogRepository repo) { this.repo = repo; }
 
-    public void log(String action, String performedBy, Long targetUserId, String details) {
+    public void log(String action, String performedBy, String targetUserId, String details) {
         repo.save(new AuditLog(action, performedBy, targetUserId, details));
     }
 }

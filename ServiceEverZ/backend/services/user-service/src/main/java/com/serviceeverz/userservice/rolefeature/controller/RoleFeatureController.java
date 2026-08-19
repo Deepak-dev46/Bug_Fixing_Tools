@@ -12,7 +12,7 @@ import java.util.Map;
  
 @RestController
 @RequestMapping("/api/v1/admin/role-features")
-public class RoleFeatureController {
+public class RoleFeatureController { 
  
     private final RoleFeatureService service;
  

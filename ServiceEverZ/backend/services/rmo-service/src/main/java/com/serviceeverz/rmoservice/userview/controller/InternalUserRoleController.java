@@ -32,7 +32,7 @@ public class InternalUserRoleController {
      * These are ADDITIVE to the user's assigned roles from role-service.
      */
     @GetMapping("/{userId}/effective-roles")
-    public ResponseEntity<List<String>> getEffectiveRoles(@PathVariable Long userId) {
+    public ResponseEntity<List<String>> getEffectiveRoles(@PathVariable String userId) {
         List<String> effectiveRoles = new ArrayList<>();
  
         // Check if user is L1 manager on any active project

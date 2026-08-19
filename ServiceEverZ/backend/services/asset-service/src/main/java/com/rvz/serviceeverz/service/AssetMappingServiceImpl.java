@@ -384,12 +384,12 @@ public class AssetMappingServiceImpl implements AssetMappingService {
 	}
 
 	@Override
-	public List<AssetMappingResponse> getMappingsByUser(Long userId) {
+	public List<AssetMappingResponse> getMappingsByUser( String userId) {
 		return mappingRepo.findAllByRequestedByUserId(userId).stream().map(this::toResponse).toList();
 	}
 
 	@Override
-	public List<AssetMappingResponse> getMappingsBySp(Long spId) {
+	public List<AssetMappingResponse> getMappingsBySp(String  spId) {
 		return mappingRepo.findAllByAssignedBySpId(spId).stream().map(this::toResponse).toList();
 	}
 
@@ -420,7 +420,7 @@ public class AssetMappingServiceImpl implements AssetMappingService {
 	}
 
 	@Override
-	public List<AssetMappingHistory> getHistoryByUser(Long userId) {
+	public List<AssetMappingHistory> getHistoryByUser(String userId) {
 		return historyRepo.findAllByUserIdOrderByAssignedFromDesc(userId);
 	}
 }

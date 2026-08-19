@@ -46,7 +46,7 @@ public class CommentService {
      * Returns comments for a ticket, enriched with reaction counts.
      * If requestingUserId is provided, also marks which emojis that user has reacted with.
      */
-    public List<CommentResponse> getComments(Long ticketId, Long requestingUserId) {
+    public List<CommentResponse> getComments(Long ticketId, String requestingUserId) {
         List<TicketComment> comments =
                 commentRepo.findByTicketIdOrderByCreatedAtAsc(ticketId);
 

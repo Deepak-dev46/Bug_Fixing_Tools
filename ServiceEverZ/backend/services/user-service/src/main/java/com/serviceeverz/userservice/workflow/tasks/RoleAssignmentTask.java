@@ -32,7 +32,7 @@ public class RoleAssignmentTask {
 
     @SuppressWarnings("unchecked")
     public void execute(ProcessContext kcontext) {
-        Long userId = (Long) kcontext.getVariable("userId");
+        String userId = (String) kcontext.getVariable("userId");
         Long roleId = (Long) kcontext.getVariable("roleId");
         Map<String, Object> results = (Map<String, Object>) kcontext.getVariable("resultHolder");
 
@@ -43,7 +43,7 @@ public class RoleAssignmentTask {
             message = "No roleId supplied — skipping role assignment";
         } else {
             try {
-                roleServiceClient.assignRoleToUser(new AssignRoleRequest(userId, roleId));
+                roleServiceClient.assignRoleToUser(new AssignRoleRequest(userId, roleId)); 
                 status = "SUCCESS";
             } catch (Exception e) {
                 status = "FAILED";

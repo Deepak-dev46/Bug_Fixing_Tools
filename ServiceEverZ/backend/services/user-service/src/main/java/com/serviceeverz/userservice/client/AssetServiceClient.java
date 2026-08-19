@@ -15,5 +15,5 @@ import com.serviceeverz.userservice.common.dto.ApiResponse;
 public interface AssetServiceClient {
 
     @PostMapping("/api/v1/internal/assets/reclaim/{userId}")
-    ApiResponse<String> reclaimAssetsForUser(@PathVariable("userId") Long userId);
+    ApiResponse<String> reclaimAssetsForUser(@PathVariable("userId") String userId);
 }

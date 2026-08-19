@@ -102,7 +102,7 @@ public class CsatService {
         survey.setTicketNumber(ticket.getTicketNumber());
         survey.setRequesterName(ticket.getRequesterName());
         survey.setRequesterUserId(ticket.getUserId());
-        survey.setResolvedById(ticket.getAssigneeId() != null ? Long.parseLong(ticket.getAssigneeId()) : null);
+        survey.setResolvedById(ticket.getAssigneeId() != null ? (ticket.getAssigneeId()) : null);
         survey.setResolvedByName(ticket.getAssigneeName());
         survey.setCategoryName(ticket.getCategoryName());
         survey.setSurveySent(true);

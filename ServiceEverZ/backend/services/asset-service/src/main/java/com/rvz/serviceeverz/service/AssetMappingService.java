@@ -25,9 +25,9 @@ public interface AssetMappingService {
 
 	List<AssetMappingResponse> getAllMappings();
 
-	List<AssetMappingResponse> getMappingsByUser(Long userId);
+	List<AssetMappingResponse> getMappingsByUser(String userId);
 
-	List<AssetMappingResponse> getMappingsBySp(Long spId);
+	List<AssetMappingResponse> getMappingsBySp(String spId);
 
 	List<AssetMappingResponse> getMappingsByAsset(Long assetId);
 
@@ -37,5 +37,5 @@ public interface AssetMappingService {
 
 	List<AssetMappingHistory> getHistoryByAsset(Long assetId);
 
-	List<AssetMappingHistory> getHistoryByUser(Long userId);
+	List<AssetMappingHistory> getHistoryByUser(String userId);
 }

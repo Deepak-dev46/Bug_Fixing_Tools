@@ -11,5 +11,5 @@ import java.util.List;
 @Repository
 public interface FreezeWindowApprovalRequestRepository extends JpaRepository<FreezeWindowApprovalRequest, Long> {
     List<FreezeWindowApprovalRequest> findAllByStatus(FreezeApprovalStatus status);
-    List<FreezeWindowApprovalRequest> findAllByRequestedByManagerId(Long managerId);
+    List<FreezeWindowApprovalRequest> findAllByRequestedByManagerId(String managerId);
 }

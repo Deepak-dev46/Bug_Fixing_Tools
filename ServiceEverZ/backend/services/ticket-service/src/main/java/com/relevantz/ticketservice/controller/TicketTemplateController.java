@@ -55,7 +55,7 @@ public class TicketTemplateController {
     // GET /api/tickets/templates?requesterId=X — populates the "Select Template" dropdown
     // Only ever returns templates owned by requesterId — never other users' templates.
     @GetMapping
-    public ResponseEntity<ApiResponse<List<TemplateResponse>>> listMine(@RequestParam Long requesterId) {
+    public ResponseEntity<ApiResponse<List<TemplateResponse>>> listMine(@RequestParam String requesterId) {
         List<TemplateResponse> list = service.listForRequester(requesterId).stream()
                 .map(TemplateResponse::from)
                 .collect(Collectors.toList());
@@ -68,7 +68,7 @@ public class TicketTemplateController {
     // DELETE /api/tickets/templates/{id}?requesterId=X
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") Long templateId,
-                                                      @RequestParam Long requesterId) {
+                                                      @RequestParam String requesterId) {
         boolean deleted = service.delete(templateId, requesterId);
         ApiResponse<Void> resp = new ApiResponse<>();
         if (!deleted) {

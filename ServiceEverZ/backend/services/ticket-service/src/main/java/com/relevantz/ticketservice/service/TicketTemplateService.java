@@ -47,13 +47,13 @@ public class TicketTemplateService {
     }
  
     // Scoped by requesterId — a user can only ever list their own templates.
-    public List<TicketTemplate> listForRequester(Long requesterId) {
+    public List<TicketTemplate> listForRequester(String requesterId) {
         return repo.findByRequesterIdOrderByCreatedAtDesc(requesterId);
     }
  
     // Scoped by requesterId — deleting someone else's template silently no-ops
     // (returns false) rather than allowing an ID-guessing attack to succeed.
-    public boolean delete(Long templateId, Long requesterId) {
+    public boolean delete(Long templateId, String requesterId) {
         return repo.findByTemplateIdAndRequesterId(templateId, requesterId)
                 .map(t -> { repo.delete(t); return true; })
                 .orElse(false);

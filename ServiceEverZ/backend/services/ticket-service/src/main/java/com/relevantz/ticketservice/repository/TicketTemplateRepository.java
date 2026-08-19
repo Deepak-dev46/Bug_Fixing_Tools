@@ -11,9 +11,9 @@ public interface TicketTemplateRepository extends JpaRepository<TicketTemplate, 
  
     // Only ever list a user's OWN templates — this is the single query the
     // "Select Template" dropdown uses, so ownership is enforced by construction.
-    List<TicketTemplate> findByRequesterIdOrderByCreatedAtDesc(Long requesterId);
+    List<TicketTemplate> findByRequesterIdOrderByCreatedAtDesc(String requesterId);
  
     // Ownership check for delete — a templateId alone is never enough.
-    Optional<TicketTemplate> findByTemplateIdAndRequesterId(Long templateId, Long requesterId);
+    Optional<TicketTemplate> findByTemplateIdAndRequesterId(Long templateId, String requesterId);
 }
  

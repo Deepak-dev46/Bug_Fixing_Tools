@@ -24,20 +24,20 @@ public interface ProjectRepository extends JpaRepository<Project, Long>,JpaSpeci
     // ── NEW: used by InternalUserRoleController to derive effective roles ─────
  
     // True if this user is L1 manager on any project NOT in given status
-    boolean existsByL1ManagerIdAndStatusNot(Long l1ManagerId, ProjectStatus status);
+    boolean existsByL1ManagerIdAndStatusNot(String l1ManagerId, ProjectStatus status);
  
     // True if this user is L2 manager on any project NOT in given status
-    boolean existsByL2ManagerIdAndStatusNot(Long l2ManagerId, ProjectStatus status);
+    boolean existsByL2ManagerIdAndStatusNot(String l2ManagerId, ProjectStatus status);
  
     // True if this user is resource owner on any project NOT in given status
-    boolean existsByResourceOwnerIdAndStatusNot(Long resourceOwnerId, ProjectStatus status);
+    boolean existsByResourceOwnerIdAndStatusNot(String resourceOwnerId, ProjectStatus status);
  
     // ── EXISTING: used by assignment & project services ───────────────────────
-    List<Project> findByResourceOwnerId(Long resourceOwnerId);
+    List<Project> findByResourceOwnerId(String resourceOwnerId);
  
-    List<Project> findByL1ManagerId(Long l1ManagerId);
+    List<Project> findByL1ManagerId(String l1ManagerId);
  
-    List<Project> findByL2ManagerId(Long l2ManagerId);
+    List<Project> findByL2ManagerId(String l2ManagerId);
  
     @Query("SELECT COALESCE(MAX(p.id), 0) FROM Project p")
     Long findMaxId();

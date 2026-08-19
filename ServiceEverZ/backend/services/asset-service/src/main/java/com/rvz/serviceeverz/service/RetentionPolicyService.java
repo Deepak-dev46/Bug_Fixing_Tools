@@ -99,7 +99,7 @@ public class RetentionPolicyService {
     }
 
     // ── GET BY MANAGER ────────────────────────────────────────────────────────
-    public List<RetentionPolicyResponse> getPoliciesByManager(Long managerId) {
+    public List<RetentionPolicyResponse> getPoliciesByManager(String managerId) {
         return retentionPolicyRepository.findAllByCreatedByManagerId(managerId).stream()
                 .map(this::mapToResponse).collect(Collectors.toList());
     }

@@ -18,7 +18,7 @@ public class AuditLog {
     @Column(nullable = false)
     private String performedBy;   // admin email
 
-    private Long   targetUserId;
+    private String   targetUserId;
     private String details;
 
     @CreationTimestamp
@@ -26,7 +26,7 @@ public class AuditLog {
 
     public AuditLog() {}
 
-    public AuditLog(String action, String performedBy, Long targetUserId, String details) {
+    public AuditLog(String action, String performedBy, String targetUserId, String details) {
         this.action        = action;
         this.performedBy   = performedBy;
         this.targetUserId  = targetUserId;
@@ -38,8 +38,8 @@ public class AuditLog {
     public void          setAction(String v)      { this.action = v; }
     public String        getPerformedBy()         { return performedBy; }
     public void          setPerformedBy(String v) { this.performedBy = v; }
-    public Long          getTargetUserId()        { return targetUserId; }
-    public void          setTargetUserId(Long v)  { this.targetUserId = v; }
+    public String          getTargetUserId()        { return targetUserId; }
+    public void          setTargetUserId(String v)  { this.targetUserId = v; }
     public String        getDetails()             { return details; }
     public void          setDetails(String v)     { this.details = v; }
     public LocalDateTime getCreatedAt()           { return createdAt; }
