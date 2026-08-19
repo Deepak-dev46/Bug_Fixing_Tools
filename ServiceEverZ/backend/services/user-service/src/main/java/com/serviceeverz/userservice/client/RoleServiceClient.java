@@ -15,17 +15,17 @@ public interface RoleServiceClient {
  
     // ── EXISTING ──────────────────────────────────────────────────────────────
     @GetMapping("/api/v1/internal/roles/user/{userId}")
-    List<String> getRolesForUser(@PathVariable("userId") Long userId);
+    List<String> getRolesForUser(@PathVariable("userId") String  userId);
  
     @GetMapping("/api/v1/internal/roles/{roleId}/user-ids")
-    List<Long> getUserIdsByRole(@PathVariable("roleId") Long roleId);
+    List<String> getUserIdsByRole(@PathVariable("roleId") Long roleId);
  
     @GetMapping("/api/v1/internal/roles/assigned-user-ids")
-    List<Long> getAllAssignedUserIds();
+    List<String> getAllAssignedUserIds();
  
     // ── NEW: get userIds by role NAME (not ID) ────────────────────────────────
     @GetMapping("/api/v1/internal/roles/by-name/{roleName}/user-ids")
-    List<Long> getUserIdsByRoleName(@PathVariable("roleName") String roleName);
+    List<String> getUserIdsByRoleName(@PathVariable("roleName") String roleName);
 
     // ── NEW (jBPM onboarding/offboarding orchestration) ────────────────────────
     // Assigns a role to a user as part of the onboarding workflow's
@@ -36,6 +36,6 @@ public interface RoleServiceClient {
     // Revokes every role held by a user as part of the offboarding workflow's
     // "Access Revocation" step.
     @PostMapping("/api/v1/internal/roles/revoke-all/{userId}")
-    void revokeAllRolesForUser(@PathVariable("userId") Long userId);
+    void revokeAllRolesForUser(@PathVariable("userId") String userId);
 }
  

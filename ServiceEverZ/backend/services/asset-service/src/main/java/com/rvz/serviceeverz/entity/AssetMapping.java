@@ -34,9 +34,9 @@ public class AssetMapping {
     private Asset asset;
  
     @Column(name = "ticket_id") private Long ticketId;
-    @Column(name = "requested_by_user_id") private Long requestedByUserId;
-    @Column(name = "assigned_by_sp_id") private Long assignedBySpId;
-    @Column(name = "approved_by_manager_id") private Long approvedByManagerId;
+    @Column(name = "requested_by_user_id") private String requestedByUserId;
+    @Column(name = "assigned_by_sp_id") private String assignedBySpId;
+    @Column(name = "approved_by_manager_id") private String approvedByManagerId;
  
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 60)
@@ -61,9 +61,9 @@ public class AssetMapping {
     public String getMappingNumber() { return mappingNumber; } public void setMappingNumber(String v) { mappingNumber = v; }
     public Asset getAsset() { return asset; } public void setAsset(Asset v) { asset = v; }
     public Long getTicketId() { return ticketId; } public void setTicketId(Long v) { ticketId = v; }
-    public Long getRequestedByUserId() { return requestedByUserId; } public void setRequestedByUserId(Long v) { requestedByUserId = v; }
-    public Long getAssignedBySpId() { return assignedBySpId; } public void setAssignedBySpId(Long v) { assignedBySpId = v; }
-    public Long getApprovedByManagerId() { return approvedByManagerId; } public void setApprovedByManagerId(Long v) { approvedByManagerId = v; }
+    public String getRequestedByUserId() { return requestedByUserId; } public void setRequestedByUserId(String v) { requestedByUserId = v; }
+    public String getAssignedBySpId() { return assignedBySpId; } public void setAssignedBySpId(String v) { assignedBySpId = v; }
+    public String getApprovedByManagerId() { return approvedByManagerId; } public void setApprovedByManagerId(String v) { approvedByManagerId = v; }
     public MappingStatus getStatus() { return status; } public void setStatus(MappingStatus v) { status = v; }
     public String getSpRemarks() { return spRemarks; } public void setSpRemarks(String v) { spRemarks = v; }
     public String getManagerRemarks() { return managerRemarks; } public void setManagerRemarks(String v) { managerRemarks = v; }

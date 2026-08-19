@@ -37,7 +37,7 @@ public class InternalUserController {
     }
 
     @GetMapping("/{userId}/active")
-    public ResponseEntity<Boolean> active(@PathVariable Long userId) {
+    public ResponseEntity<Boolean> active(@PathVariable String userId) {
         return ResponseEntity.ok(service.isUserActive(userId));
     }
      
@@ -79,10 +79,10 @@ public class InternalUserController {
     public ResponseEntity<List<UserResponse>> getUsersByIds(
             @RequestParam("ids") String ids) {
 
-        List<Long> idList = Arrays.stream(ids.split(","))
+        List<String> idList = Arrays.stream(ids.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
-                .map(Long::parseLong)
+                .map(String::toString)
                 .collect(Collectors.toList());
 
         List<UserResponse> users = repo.findByIdIn(idList)

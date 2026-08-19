@@ -13,7 +13,7 @@ public class ChangePlanResponse {
 	private ChangePriority priority;
 	private ChangeStatus status;
 	private LocalDateTime plannedStartTime, plannedEndTime, submittedAt, decisionAt, createdAt, updatedAt;
-	private Long createdBySpId;
+	private String createdBySpId;
 	private Integer revisionCount;
 	private String createdBySpName;
 	private String createdBySpEmail;
@@ -30,7 +30,7 @@ public class ChangePlanResponse {
 	public ChangeStatus getStatus() { return status; } public void setStatus(ChangeStatus v) { status = v; }
 	public LocalDateTime getPlannedStartTime() { return plannedStartTime; } public void setPlannedStartTime(LocalDateTime v) { plannedStartTime = v; }
 	public LocalDateTime getPlannedEndTime() { return plannedEndTime; } public void setPlannedEndTime(LocalDateTime v) { plannedEndTime = v; }
-	public Long getCreatedBySpId() { return createdBySpId; } public void setCreatedBySpId(Long v) { createdBySpId = v; }
+	public String getCreatedBySpId() { return createdBySpId; } public void setCreatedBySpId(String v) { createdBySpId = v; }
 	public LocalDateTime getSubmittedAt() { return submittedAt; } public void setSubmittedAt(LocalDateTime v) { submittedAt = v; }
 	public LocalDateTime getDecisionAt() { return decisionAt; } public void setDecisionAt(LocalDateTime v) { decisionAt = v; }
 	public Integer getRevisionCount() { return revisionCount; } public void setRevisionCount(Integer v) { revisionCount = v; }

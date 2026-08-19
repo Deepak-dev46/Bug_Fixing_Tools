@@ -16,7 +16,7 @@ public class ChangeAuditLog {
 
     @Enumerated(EnumType.STRING) @Column(name = "from_status") private ChangeStatus fromStatus;
     @Enumerated(EnumType.STRING) @Column(name = "to_status", nullable = false) private ChangeStatus toStatus;
-    @Column(name = "performed_by_user_id", nullable = false) private Long performedByUserId;
+    @Column(name = "performed_by_user_id", nullable = false) private String performedByUserId;
     @Column(name = "performed_by_role", nullable = false) private String performedByRole;
     @Column(columnDefinition = "TEXT") private String comment;
     @Column(name = "performed_at", updatable = false) private LocalDateTime performedAt;
@@ -28,7 +28,7 @@ public class ChangeAuditLog {
     public ChangePlan getChangePlan() { return changePlan; } public void setChangePlan(ChangePlan v) { this.changePlan = v; }
     public ChangeStatus getFromStatus() { return fromStatus; } public void setFromStatus(ChangeStatus v) { this.fromStatus = v; }
     public ChangeStatus getToStatus() { return toStatus; } public void setToStatus(ChangeStatus v) { this.toStatus = v; }
-    public Long getPerformedByUserId() { return performedByUserId; } public void setPerformedByUserId(Long v) { this.performedByUserId = v; }
+    public String getPerformedByUserId() { return performedByUserId; } public void setPerformedByUserId(String v) { this.performedByUserId = v; }
     public String getPerformedByRole() { return performedByRole; } public void setPerformedByRole(String v) { this.performedByRole = v; }
     public String getComment() { return comment; } public void setComment(String v) { this.comment = v; }
     public LocalDateTime getPerformedAt() { return performedAt; } public void setPerformedAt(LocalDateTime v) { this.performedAt = v; }

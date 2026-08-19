@@ -54,11 +54,11 @@ public class Project {
 
     private String region;
 
-    public Long getResourceOwnerId() {
+    public String getResourceOwnerId() {
 		return resourceOwnerId;
 	}
 
-	public void setResourceOwnerId(Long resourceOwnerId) {
+	public void setResourceOwnerId(String resourceOwnerId) {
 		this.resourceOwnerId = resourceOwnerId;
 	}
 
@@ -101,7 +101,7 @@ public class Project {
     private ProjectStatus status = ProjectStatus.ACTIVE;
 
     @Column(name = "resource_owner_id")
-    private Long resourceOwnerId;
+    private String resourceOwnerId;
 
     @Column(name = "client_owner")
     private String clientOwner;
@@ -110,13 +110,13 @@ public class Project {
     private String reportingDetails;
 
     @Column(name = "l1_manager_id")
-    private Long l1ManagerId;
+    private String l1ManagerId;
 
     @Column(name = "l2_manager_id")
-    private Long l2ManagerId;
+    private String l2ManagerId;
 
     @Column(name = "created_by")
-    private Long createdBy;
+    private String createdBy;
 
     @CreationTimestamp
     private LocalDateTime createdAt;
@@ -175,12 +175,12 @@ public class Project {
     public void setClientOwner(String v) { this.clientOwner = v; }
     public String getReportingDetails() { return reportingDetails; }
     public void setReportingDetails(String v) { this.reportingDetails = v; }
-    public Long getL1ManagerId() { return l1ManagerId; }
-    public void setL1ManagerId(Long v) { this.l1ManagerId = v; }
-    public Long getL2ManagerId() { return l2ManagerId; }
-    public void setL2ManagerId(Long v) { this.l2ManagerId = v; }
-    public Long getCreatedBy() { return createdBy; }
-    public void setCreatedBy(Long v) { this.createdBy = v; }
+    public String getL1ManagerId() { return l1ManagerId; }
+    public void setL1ManagerId(String v) { this.l1ManagerId = v; }
+    public String getL2ManagerId() { return l2ManagerId; }
+    public void setL2ManagerId(String v) { this.l2ManagerId = v; }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String v) { this.createdBy = v; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

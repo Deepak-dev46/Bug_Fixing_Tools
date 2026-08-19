@@ -38,7 +38,7 @@ public class LocationController {
     // Assign a location to a specific user
     @PutMapping("/users/{userId}/location")
     public ResponseEntity<Void> assignToUser(
-            @PathVariable Long userId,
+            @PathVariable String userId,
             @Valid @RequestBody MapUserLocationRequest request
     ) {
         service.assignLocationToUser(userId, request);

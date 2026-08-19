@@ -30,10 +30,10 @@ public class TicketResponse {
 	 * The user who raised the ticket — was "createdByUserId" before, now
 	 * "requesterId"
 	 */
-	private Long requesterId;
+	private String requesterId;
 	private String requesterName;
 
-	private Long assigneeId;
+	private String assigneeId;
 	private String assigneeName;
 
 	private String location;
@@ -137,11 +137,11 @@ public class TicketResponse {
 		this.status = status;
 	}
 
-	public Long getRequesterId() {
+	public String getRequesterId() {
 		return requesterId;
 	}
 
-	public void setRequesterId(Long requesterId) {
+	public void setRequesterId(String requesterId) {
 		this.requesterId = requesterId;
 	}
 
@@ -153,11 +153,11 @@ public class TicketResponse {
 		this.requesterName = requesterName;
 	}
 
-	public Long getAssigneeId() {
+	public String getAssigneeId() {
 		return assigneeId;
 	}
 
-	public void setAssigneeId(Long assigneeId) {
+	public void setAssigneeId(String assigneeId) {
 		this.assigneeId = assigneeId;
 	}
 

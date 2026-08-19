@@ -34,12 +34,12 @@ public class UserRoleMappingController {
     @PostMapping
     public ResponseEntity<String> assignRole(
             @Valid @RequestBody MapRoleRequest req,
-            @RequestAttribute(value = "userId", required = false) Long adminId) {
+            @RequestAttribute(value = "userId", required = false) String adminId) {
  
         Role role = roleRepository.findById(req.getRoleId())
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + req.getRoleId()));
  
-        Long safeAdminId = (adminId != null) ? adminId : 0L;
+        String safeAdminId = (adminId != null) ? adminId : "0";
         service.assignSingleRole(req, safeAdminId);
  
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -49,13 +49,13 @@ public class UserRoleMappingController {
     @PostMapping("/bulk")
     public ResponseEntity<Map<String, Object>> assignRoleBulk(
             @Valid @RequestBody BulkMapRoleRequest req,
-            @RequestAttribute(value = "userId", required = false) Long adminId) {
+            @RequestAttribute(value = "userId", required = false) String adminId) {
  
-        Long safeAdminId = (adminId != null) ? adminId : 0L;
-        List<Long> success = new ArrayList<>();
+        String safeAdminId = (adminId != null) ? adminId : "0";
+        List<String> success = new ArrayList<>();
         List<String> failed = new ArrayList<>();
  
-        for (Long userId : req.getUserIds()) {
+        for (String userId : req.getUserIds()) {
             try {
                 MapRoleRequest single = new MapRoleRequest();
                 single.setUserId(userId);
@@ -75,14 +75,14 @@ public class UserRoleMappingController {
     }
  
     @DeleteMapping("/{userId}/roles/{roleId}")
-    public ResponseEntity<Void> revokeRole(@PathVariable Long userId,
+    public ResponseEntity<Void> revokeRole(@PathVariable String userId,
                                            @PathVariable Long roleId) {
         service.revokeRole(userId, roleId);
         return ResponseEntity.noContent().build();
     }
  
     @GetMapping("/{userId}/roles")
-    public ResponseEntity<List<String>> getRoles(@PathVariable Long userId) {
+    public ResponseEntity<List<String>> getRoles(@PathVariable String userId) {
         return ResponseEntity.ok(service.getRolesForUser(userId));
     }
 

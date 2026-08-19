@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 public interface UserServiceClient {
  
     @GetMapping("/api/v1/admin/users/{userId}")
-    Map<String, Object> getUserById(@PathVariable("userId") Long userId);
+    Map<String, Object> getUserById(@PathVariable("userId") String userId);
  
     // NEW — bulk fetch by IDs (matches InternalUserController.getUsersByIds)
     @GetMapping("/api/v1/internal/users/by-ids")

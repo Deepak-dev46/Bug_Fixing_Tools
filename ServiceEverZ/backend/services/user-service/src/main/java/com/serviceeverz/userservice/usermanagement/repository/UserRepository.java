@@ -13,11 +13,11 @@ import org.springframework.data.repository.query.Param;
 import com.serviceeverz.userservice.shared.enums.UserStatus;
 import com.serviceeverz.userservice.usermanagement.entity.User;
  
-public interface UserRepository extends JpaRepository<User, Long> {
-    Optional<User> findByEmail(String email);
+public interface UserRepository extends JpaRepository<User, String> {
+    Optional<User> findByEmail(String email); 
     boolean existsByEmail(String email);
-    boolean existsByEmployeeId(Long employeeId);
-    Optional<User> findByEmployeeId(Long employeeId);
+    boolean existsByEmployeeId(String employeeId);
+    Optional<User> findByEmployeeId(String employeeId);
  
     @Query("SELECT u FROM User u WHERE " +
            "(:search IS NULL OR " +
@@ -46,10 +46,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     );
  
     // ── NEW: find all users assigned to a specific manager ────────────────────
-    List<User> findByManagerId(Long managerId);
+    List<User> findByManagerId(String managerId);
  
     // ── NEW: find all users with a specific managerId that are in given IDs ───
-    List<User> findByIdIn(List<Long> ids);
+    List<User> findByIdIn(List<String> ids);
  
     @Query(value = """
         SELECT 

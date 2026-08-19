@@ -20,7 +20,7 @@ public interface CsatSurveyRepository extends JpaRepository<CsatSurvey, Long> {
     List<CsatSurvey> findByRatingIsNotNull();
 
     /** Agent-wise filter */
-    List<CsatSurvey> findByResolvedByIdAndRatingIsNotNull(Long resolvedById);
+    List<CsatSurvey> findByResolvedByIdAndRatingIsNotNull(String resolvedById);
 
     /** Category-wise filter */
     List<CsatSurvey> findByCategoryNameAndRatingIsNotNull(String categoryName);

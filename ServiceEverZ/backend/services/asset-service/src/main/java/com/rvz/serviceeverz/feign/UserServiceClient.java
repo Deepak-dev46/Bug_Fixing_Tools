@@ -10,5 +10,5 @@ import com.rvz.serviceeverz.dto.response.UserSummaryResponse;
 public interface UserServiceClient {
 
     @GetMapping("/api/v1/admin/users/{id}")
-    UserSummaryResponse getUserById(@PathVariable("id") Long id);
+    UserSummaryResponse getUserById(@PathVariable("id") String id);
 }

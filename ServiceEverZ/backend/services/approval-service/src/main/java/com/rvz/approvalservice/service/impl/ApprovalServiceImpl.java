@@ -231,7 +231,7 @@ public class ApprovalServiceImpl implements ApprovalService {
 
 	// ✅ NEW — safe history write, never throws, logs on failure
 	private void writeHistory(Long ticketId, TicketStatus status, String remarks,
-	                           Long changedBy, String changedByName) {
+	                           String changedBy, String changedByName) {
 		try {
 			TicketHistory h = new TicketHistory();
 			h.setTicketId(ticketId);

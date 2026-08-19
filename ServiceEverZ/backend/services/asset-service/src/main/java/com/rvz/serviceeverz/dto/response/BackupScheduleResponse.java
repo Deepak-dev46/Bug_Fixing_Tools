@@ -31,7 +31,7 @@ public class BackupScheduleResponse {
     private Boolean retentionPolicyActive;
 
     // SP details
-    private Long createdBySpId;
+    private String createdBySpId;
     private String createdBySpName;
 
     public Long getId() { return id; }
@@ -88,8 +88,8 @@ public class BackupScheduleResponse {
     public Boolean getRetentionPolicyActive() { return retentionPolicyActive; }
     public void setRetentionPolicyActive(Boolean retentionPolicyActive) { this.retentionPolicyActive = retentionPolicyActive; }
 
-    public Long getCreatedBySpId() { return createdBySpId; }
-    public void setCreatedBySpId(Long createdBySpId) { this.createdBySpId = createdBySpId; }
+    public String getCreatedBySpId() { return createdBySpId; }
+    public void setCreatedBySpId(String createdBySpId) { this.createdBySpId = createdBySpId; }
 
     public String getCreatedBySpName() { return createdBySpName; }
     public void setCreatedBySpName(String createdBySpName) { this.createdBySpName = createdBySpName; }

@@ -28,7 +28,7 @@ public class DeactivationTask {
 
     @SuppressWarnings("unchecked")
     public void execute(ProcessContext kcontext) {
-        Long userId = (Long) kcontext.getVariable("userId");
+        String userId = (String) kcontext.getVariable("userId");
         String adminEmail = (String) kcontext.getVariable("adminEmail");
         Map<String, Object> results = (Map<String, Object>) kcontext.getVariable("resultHolder");
 

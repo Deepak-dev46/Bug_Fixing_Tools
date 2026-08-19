@@ -10,8 +10,8 @@ import java.util.List;
 public interface IncidentRepository extends JpaRepository<Incident, Long> {
 
     /** All incidents raised by a specific user — powers "My Tickets" for incidents */
-    List<Incident> findByUserIdOrderByCreatedAtDesc(Long userId);
+    List<Incident> findByUserIdOrderByCreatedAtDesc(String userId);
 
     /** All incidents assigned to a specific support person */
-    List<Incident> findByAssignedToOrderByCreatedAtDesc(Long assignedTo);
+    List<Incident> findByAssignedToOrderByCreatedAtDesc(String assignedTo);
 }

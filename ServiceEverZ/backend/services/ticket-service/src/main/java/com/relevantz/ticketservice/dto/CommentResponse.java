@@ -10,7 +10,7 @@ public class CommentResponse {
 
     private Long id;
     private Long ticketId;
-    private Long userId;
+    private String userId;
     private String comment;
     private LocalDateTime createdAt;
     private String authorName;
@@ -52,8 +52,8 @@ public class CommentResponse {
     public Long getTicketId() { return ticketId; }
     public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public String getComment() { return comment; }
     public void setComment(String comment) { this.comment = comment; }

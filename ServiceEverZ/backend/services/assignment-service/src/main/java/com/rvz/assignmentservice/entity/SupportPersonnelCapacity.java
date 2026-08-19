@@ -10,7 +10,7 @@ public class SupportPersonnelCapacity {
     @Column(name = "capacity_id")
     private Long capacityId;
     @Column(name = "support_person_id")
-    private Long supportPersonId;
+    private String supportPersonId;
     @Column(name = "support_person_name")
     private String supportPersonName;
     @Column(name = "service_type")
@@ -25,8 +25,8 @@ public class SupportPersonnelCapacity {
     public SupportPersonnelCapacity() {}
     public Long getCapacityId() { return capacityId; }
     public void setCapacityId(Long capacityId) { this.capacityId = capacityId; }
-    public Long getSupportPersonId() { return supportPersonId; }
-    public void setSupportPersonId(Long supportPersonId) { this.supportPersonId = supportPersonId; }
+    public String getSupportPersonId() { return supportPersonId; }
+    public void setSupportPersonId(String supportPersonId) { this.supportPersonId = supportPersonId; }
     public String getSupportPersonName() { return supportPersonName; }
     public void setSupportPersonName(String supportPersonName) { this.supportPersonName = supportPersonName; }
     public String getServiceType() { return serviceType; }

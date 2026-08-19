@@ -24,7 +24,7 @@ public class CollaborationDtos {
         private Long ticketId;
  
         @NotNull(message = "authorId is required")
-        private Long authorId;
+        private String authorId;
  
         @NotBlank(message = "authorName is required")
         private String authorName;
@@ -33,13 +33,13 @@ public class CollaborationDtos {
         private String content;
  
         /** IDs of support agents that were @mentioned (optional) */
-        private List<Long> mentionedAgentIds;
+        private List<String> mentionedAgentIds;
  
         public Long getTicketId() { return ticketId; }
         public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
  
-        public Long getAuthorId() { return authorId; }
-        public void setAuthorId(Long authorId) { this.authorId = authorId; }
+        public String getAuthorId() { return authorId; }
+        public void setAuthorId(String authorId) { this.authorId = authorId; }
  
         public String getAuthorName() { return authorName; }
         public void setAuthorName(String authorName) { this.authorName = authorName; }
@@ -47,8 +47,8 @@ public class CollaborationDtos {
         public String getContent() { return content; }
         public void setContent(String content) { this.content = content; }
  
-        public List<Long> getMentionedAgentIds() { return mentionedAgentIds; }
-        public void setMentionedAgentIds(List<Long> mentionedAgentIds) {
+        public List<String> getMentionedAgentIds() { return mentionedAgentIds; }
+        public void setMentionedAgentIds(List<String> mentionedAgentIds) {
             this.mentionedAgentIds = mentionedAgentIds;
         }
     }
@@ -58,7 +58,7 @@ public class CollaborationDtos {
     public static class InternalNoteResponse {
         private Long noteId;
         private Long ticketId;
-        private Long authorId;
+        private String authorId;
         private String authorName;
         private String content;
         private List<Long> mentionedAgentIds;
@@ -82,7 +82,7 @@ public class CollaborationDtos {
  
         public Long getNoteId() { return noteId; }
         public Long getTicketId() { return ticketId; }
-        public Long getAuthorId() { return authorId; }
+        public String getAuthorId() { return authorId; }
         public String getAuthorName() { return authorName; }
         public String getContent() { return content; }
         public List<Long> getMentionedAgentIds() { return mentionedAgentIds; }
@@ -93,17 +93,17 @@ public class CollaborationDtos {
     // Used by frontend @mention dropdown
  
     public static class AgentMentionDto {
-        private Long userId;
+        private String userId;
         private String fullName;
         private String email;
  
-        public AgentMentionDto(Long userId, String fullName, String email) {
+        public AgentMentionDto(String userId, String fullName, String email) {
             this.userId = userId;
             this.fullName = fullName;
             this.email = email;
         }
  
-        public Long getUserId() { return userId; }
+        public String getUserId() { return userId; }
         public String getFullName() { return fullName; }
         public String getEmail() { return email; }
     }

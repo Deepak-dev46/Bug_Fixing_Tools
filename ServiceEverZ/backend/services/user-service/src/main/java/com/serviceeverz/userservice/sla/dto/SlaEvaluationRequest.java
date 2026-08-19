@@ -16,7 +16,7 @@ public class SlaEvaluationRequest {
     private String ticketNumber;
  
     private String subject;
-    private Long raisedByUserId;
+    private String raisedByUserId;
     private String raisedByName;
  
     @NotNull(message = "Priority is required")
@@ -51,8 +51,8 @@ public class SlaEvaluationRequest {
     public String getSubject() { return subject; }
     public void setSubject(String subject) { this.subject = subject; }
  
-    public Long getRaisedByUserId() { return raisedByUserId; }
-    public void setRaisedByUserId(Long raisedByUserId) { this.raisedByUserId = raisedByUserId; }
+    public String getRaisedByUserId() { return raisedByUserId; }
+    public void setRaisedByUserId(String raisedByUserId) { this.raisedByUserId = raisedByUserId; }
  
     public String getRaisedByName() { return raisedByName; }
     public void setRaisedByName(String raisedByName) { this.raisedByName = raisedByName; }

@@ -20,6 +20,6 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     // Keep the existing delete helper (unchanged)
     @Modifying
     @Query("DELETE FROM UserRole ur WHERE ur.userId = :userId AND ur.roleId = :roleId")
-    void deleteByUserId(@Param("userId") Long userId, @Param("roleId") Long roleId);
+    void deleteByUserId(@Param("userId") String userId, @Param("roleId") Long roleId);
 }
  

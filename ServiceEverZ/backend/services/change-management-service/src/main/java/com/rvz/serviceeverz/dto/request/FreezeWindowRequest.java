@@ -10,12 +10,12 @@ public class FreezeWindowRequest {
     private String reasonDetail;
     @NotNull(message = "Freeze start is required") private LocalDateTime freezeStart;
     @NotNull(message = "Freeze end is required") private LocalDateTime freezeEnd;
-    @NotNull(message = "Manager ID is required") private Long createdByManagerId;
+    @NotNull(message = "Manager ID is required") private String createdByManagerId;
 
     public FreezeWindowRequest() {}
     public FreezeReason getReasonCode() { return reasonCode; } public void setReasonCode(FreezeReason v) { reasonCode = v; }
     public String getReasonDetail() { return reasonDetail; } public void setReasonDetail(String v) { reasonDetail = v; }
     public LocalDateTime getFreezeStart() { return freezeStart; } public void setFreezeStart(LocalDateTime v) { freezeStart = v; }
     public LocalDateTime getFreezeEnd() { return freezeEnd; } public void setFreezeEnd(LocalDateTime v) { freezeEnd = v; }
-    public Long getCreatedByManagerId() { return createdByManagerId; } public void setCreatedByManagerId(Long v) { createdByManagerId = v; }
+    public String getCreatedByManagerId() { return createdByManagerId; } public void setCreatedByManagerId(String v) { createdByManagerId = v; }
 }

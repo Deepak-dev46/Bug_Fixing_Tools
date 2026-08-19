@@ -35,7 +35,7 @@ public class ProjectAssignmentController {
     }
 
 	@GetMapping("/{userId}")
-	public List<ProjectResponse> getProjectsByUserId(@PathVariable Long userId, @PathVariable Long projectId) {
+	public List<ProjectResponse> getProjectsByUserId(@PathVariable String userId, @PathVariable Long projectId) {
 		System.err.println("I am Test");
 		return projectServiceImpl.getProjectsByUserId(userId);
 	}
@@ -45,9 +45,9 @@ public class ProjectAssignmentController {
     public ResponseEntity<List<ProjectMemberResponse>> assignMembers(
             @PathVariable Long projectId,
             @Valid @RequestBody AssignMembersRequest req,
-            @RequestAttribute(value = "userId", required = false) Long rmoId) {
+            @RequestAttribute(value = "userId", required = false) String rmoId) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(assignmentService.assignMembers(projectId, req, rmoId == null ? 0L : rmoId));
+                .body(assignmentService.assignMembers(projectId, req, rmoId == null ? "0" : rmoId));
     }
  
     // ── Get all members of a project ──
@@ -60,7 +60,7 @@ public class ProjectAssignmentController {
     @PatchMapping("/{userId}")
     public ResponseEntity<ProjectMemberResponse> updateAssignment(
             @PathVariable Long projectId,
-            @PathVariable Long userId,
+            @PathVariable String userId,
             @RequestBody UpdateAssignmentRequest req) {
         return ResponseEntity.ok(assignmentService.updateAssignment(projectId, userId, req));
     }
@@ -68,7 +68,7 @@ public class ProjectAssignmentController {
     // ── Remove a member from a project (soft delete) ──
     @DeleteMapping("/{userId}")
     public ResponseEntity<Void> removeMember(@PathVariable Long projectId,
-                                             @PathVariable Long userId) {
+                                             @PathVariable String userId) {
         assignmentService.removeMember(projectId, userId);
         return ResponseEntity.noContent().build();
     }

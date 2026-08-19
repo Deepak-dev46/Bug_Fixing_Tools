@@ -178,7 +178,7 @@ public class UserRoleMappingServiceImpl implements IUserRoleMappingService {
     }
 
     @Override
-public void assignRole(MapRoleRequest req, Long assignedById) {
+public void assignRole(MapRoleRequest req, String assignedById) {
     boolean active;
     try {
         active = userClient.isUserActive(req.getUserId());
@@ -227,7 +227,7 @@ public void assignRole(MapRoleRequest req, Long assignedById) {
  
 
     @Override
-    public void revokeRole(Long userId, Long roleId) {
+    public void revokeRole(String userId, Long roleId) {
         UserRoleMapping mapping = mappingRepository.findByUserIdAndRole_IdAndActiveTrue(userId, roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Active role mapping not found"));
         mappingRepository.deleteByUserId(userId);
@@ -236,7 +236,7 @@ public void assignRole(MapRoleRequest req, Long assignedById) {
 
     // Best-effort — a Keycloak/network hiccup shouldn't fail the role
     // assignment itself, since role-service's own DB is the source of truth.
-  private void syncKeycloakRolesAfterCommit(Long userId) {
+  private void syncKeycloakRolesAfterCommit(String userId) {
  
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
         syncKeycloakRoles(userId);
@@ -254,7 +254,7 @@ public void assignRole(MapRoleRequest req, Long assignedById) {
     );
 }
  
-private void syncKeycloakRoles(Long userId) {
+private void syncKeycloakRoles(String userId) {
     try {
  
         Map<String, Object> result =
@@ -280,15 +280,15 @@ private void syncKeycloakRoles(Long userId) {
 
     @Override
     @Transactional(readOnly = true)
-    public List<String> getRolesForUser(Long userId) {
+    public List<String> getRolesForUser(String userId) {
         return mappingRepository.findByUserIdAndActiveTrue(userId).stream()
                 .map(m -> m.getRole().getName())
                 .collect(Collectors.toList());
     }
 
     @Override
-    public void assignSingleRole(@Valid MapRoleRequest req, long adminId) {
-        Long userId = req.getUserId();
+    public void assignSingleRole(@Valid MapRoleRequest req, String adminId) {
+        String userId = req.getUserId();
         Long roleId = req.getRoleId();
 
         // Remove all existing roles first
@@ -333,7 +333,7 @@ private void syncKeycloakRoles(Long userId) {
     //     }
     // }
 
-	private void notifyAssignmentServiceIfSupportPersonnel(Long userId, String roleName) {
+	private void notifyAssignmentServiceIfSupportPersonnel(String userId, String roleName) {
     if (!SUPPORT_PERSONNEL_ROLE.equalsIgnoreCase(roleName)) return;
     try {
         // Fetch real name from user-service

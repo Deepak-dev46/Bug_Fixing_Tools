@@ -6,9 +6,9 @@ public class ProjectStatusReportFilter {
  
     private String status;
     private String client;
-    private Long resourceOwnerId;
-    private Long l1ManagerId;
-    private Long l2ManagerId;
+    private String resourceOwnerId;
+    private String l1ManagerId;
+    private String l2ManagerId;
     private String department;
     private String businessUnit;
     private LocalDate startDate;
@@ -26,14 +26,14 @@ public class ProjectStatusReportFilter {
     public String getClient() { return client; }
     public void setClient(String client) { this.client = client; }
  
-    public Long getResourceOwnerId() { return resourceOwnerId; }
-    public void setResourceOwnerId(Long resourceOwnerId) { this.resourceOwnerId = resourceOwnerId; }
+    public String getResourceOwnerId() { return resourceOwnerId; }
+    public void setResourceOwnerId(String resourceOwnerId) { this.resourceOwnerId = resourceOwnerId; }
  
-    public Long getL1ManagerId() { return l1ManagerId; }
-    public void setL1ManagerId(Long l1ManagerId) { this.l1ManagerId = l1ManagerId; }
+    public String getL1ManagerId() { return l1ManagerId; }
+    public void setL1ManagerId(String l1ManagerId) { this.l1ManagerId = l1ManagerId; }
  
-    public Long getL2ManagerId() { return l2ManagerId; }
-    public void setL2ManagerId(Long l2ManagerId) { this.l2ManagerId = l2ManagerId; }
+    public String getL2ManagerId() { return l2ManagerId; }
+    public void setL2ManagerId(String l2ManagerId) { this.l2ManagerId = l2ManagerId; }
  
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }

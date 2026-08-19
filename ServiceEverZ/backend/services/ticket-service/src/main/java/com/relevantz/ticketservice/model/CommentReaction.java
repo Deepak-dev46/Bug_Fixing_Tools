@@ -31,7 +31,7 @@ public class CommentReaction {
     private Long commentId;
 
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private String userId;
 
     /** One of: LIKE, ACKNOWLEDGED, THANKS */
     @Column(name = "emoji", length = 20, nullable = false)
@@ -53,8 +53,8 @@ public class CommentReaction {
     public Long getCommentId() { return commentId; }
     public void setCommentId(Long commentId) { this.commentId = commentId; }
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public String getEmoji() { return emoji; }
     public void setEmoji(String emoji) { this.emoji = emoji; }

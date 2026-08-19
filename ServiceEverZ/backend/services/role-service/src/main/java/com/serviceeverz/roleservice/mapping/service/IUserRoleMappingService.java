@@ -13,10 +13,10 @@ import com.serviceeverz.roleservice.entity.UserRole; // adjust package as needed
  
 
 public interface IUserRoleMappingService {
-    void assignRole(MapRoleRequest req, Long assignedById);
-    void revokeRole(Long userId, Long roleId);
-    List<String> getRolesForUser(Long userId);
-	void assignSingleRole(@Valid MapRoleRequest req, long l);
+    void assignRole(MapRoleRequest req, String assignedById);
+    void revokeRole(String userId, Long roleId);
+    List<String> getRolesForUser(String userId);
+	void assignSingleRole(@Valid MapRoleRequest req, String l);
     List<Map<String, Object>> getRoleDistributionReport();
  
 }

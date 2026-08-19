@@ -59,7 +59,7 @@ public class BackupSchedule {
 
     /** Support Personnel who created this schedule. */
     @Column
-    private Long createdBySpId;
+    private String createdBySpId;
 
     @CreationTimestamp
     private LocalDateTime createdAt;
@@ -94,8 +94,8 @@ public class BackupSchedule {
     public LocalDate getNextBackupDate() { return nextBackupDate; }
     public void setNextBackupDate(LocalDate nextBackupDate) { this.nextBackupDate = nextBackupDate; }
 
-    public Long getCreatedBySpId() { return createdBySpId; }
-    public void setCreatedBySpId(Long createdBySpId) { this.createdBySpId = createdBySpId; }
+    public String getCreatedBySpId() { return createdBySpId; }
+    public void setCreatedBySpId(String createdBySpId) { this.createdBySpId = createdBySpId; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

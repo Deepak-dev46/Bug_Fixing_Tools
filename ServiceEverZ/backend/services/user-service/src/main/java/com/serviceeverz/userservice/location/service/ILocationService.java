@@ -18,7 +18,7 @@ public interface ILocationService {
     // NEW: assign location to a user
    
 
-	void assignLocationToUser(Long userId, MapUserLocationRequest request);
+	void assignLocationToUser(String userId, MapUserLocationRequest request);
 	
 
 	 

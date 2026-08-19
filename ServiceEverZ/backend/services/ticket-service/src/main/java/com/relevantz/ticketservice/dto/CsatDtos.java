@@ -23,7 +23,7 @@ public class CsatDtos {
         private Long ticketId;
         private String ticketNumber;
         private String requesterName;
-        private Long requesterUserId;
+        private String requesterUserId;
         private Long resolvedById;
         private String resolvedByName;
         private String categoryName;
@@ -52,8 +52,8 @@ public class CsatDtos {
         public void setTicketNumber(String ticketNumber) { this.ticketNumber = ticketNumber; }
         public String getRequesterName() { return requesterName; }
         public void setRequesterName(String requesterName) { this.requesterName = requesterName; }
-        public Long getRequesterUserId() { return requesterUserId; }
-        public void setRequesterUserId(Long requesterUserId) { this.requesterUserId = requesterUserId; }
+        public String getRequesterUserId() { return requesterUserId; }
+        public void setRequesterUserId(String requesterUserId) { this.requesterUserId = requesterUserId; }
         public Long getResolvedById() { return resolvedById; }
         public void setResolvedById(Long resolvedById) { this.resolvedById = resolvedById; }
         public String getResolvedByName() { return resolvedByName; }

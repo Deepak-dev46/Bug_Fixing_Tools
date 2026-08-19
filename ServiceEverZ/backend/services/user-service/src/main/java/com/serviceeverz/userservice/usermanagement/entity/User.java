@@ -14,10 +14,9 @@ import java.time.LocalDateTime;
 		@UniqueConstraint(columnNames = "employeeId") })
 public class User {
 	@Id
-	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
+	private String id;
 	@Column(nullable = false, unique = true)
-	private Long employeeId;
+	private String employeeId;
 	@Column(nullable = false)
 	private String firstName;
 	@Column(nullable = false)
@@ -45,7 +44,7 @@ public class User {
 	private LocalDateTime createdAt;
 	@UpdateTimestamp
 	private LocalDateTime updatedAt;
-	private Long createdBy;
+	private String createdBy;
 	@Column(nullable = false)
 	private int failedAttempts = 0;
 
@@ -62,7 +61,7 @@ public class User {
     private String profilePicture;
 
 	   @Column(name = "manager_id")
-    private Long managerId;
+    private String managerId;
 	   
 	   
 	   @Column(name = "is_temporary", nullable = false)
@@ -86,11 +85,11 @@ public class User {
  
 // ADD getter and setter anywhere in the getters/setters block:
  
-    public Long getManagerId() {
+    public String getManagerId() {
         return managerId;
     }
  
-    public void setManagerId(Long managerId) {
+    public void setManagerId(String managerId) {
         this.managerId = managerId;
     }
     
@@ -141,17 +140,15 @@ public class User {
 	    this.location = location;
 	}
 	 
-
-
-	public Long getId() {
+	public String getId() {
 		return id;
 	}
 
-	public Long getEmployeeId() {
+	public String getEmployeeId() {
 		return employeeId;
 	}
 
-	public void setEmployeeId(Long v) {
+	public void setEmployeeId(String v) {
 		this.employeeId = v;
 	}
 
@@ -220,11 +217,11 @@ public class User {
 		return updatedAt;
 	}
 
-	public Long getCreatedBy() {
+	public String getCreatedBy() {
 		return createdBy;
 	}
 
-	public void setCreatedBy(Long v) {
+	public void setCreatedBy(String v) {
 		this.createdBy = v;
 	}
 	public int getFailedAttempts() { return failedAttempts; }

@@ -48,13 +48,13 @@ class AssignmentServiceImplTest {
         ReflectionTestUtils.setField(assignmentService, "ackTimeoutMinutes", 30L);
 
         p1 = new SupportPersonnelCapacity();
-        p1.setSupportPersonId(1L);
+        p1.setSupportPersonId("1");
         p1.setSupportPersonName("Alice Kumar");
         p1.setActive(true);
         p1.setTotalResponseTimeHours(2.0);
 
         p2 = new SupportPersonnelCapacity();
-        p2.setSupportPersonId(2L);
+        p2.setSupportPersonId("2");
         p2.setSupportPersonName("Bob Raj");
         p2.setActive(true);
         p2.setTotalResponseTimeHours(5.0);
@@ -62,7 +62,7 @@ class AssignmentServiceImplTest {
         assignment = new TicketAssignment();
         assignment.setAssignmentId(1L);
         assignment.setTicketId(101L);
-        assignment.setSupportPersonId(1L);
+        assignment.setSupportPersonId("1");
         assignment.setSupportPersonName("Alice Kumar");
         assignment.setStatus("ASSIGNED");
         assignment.setAssignedAt(LocalDateTime.now().minusMinutes(40));

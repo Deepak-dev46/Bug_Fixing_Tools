@@ -10,5 +10,5 @@ import java.util.Map;
 public interface MasterDataClient {
 
     @GetMapping("/api/master/users/{userId}")
-    Map<String, Object> getUserById(@PathVariable("userId") Long userId);
+    Map<String, Object> getUserById(@PathVariable("userId") String userId);
 }

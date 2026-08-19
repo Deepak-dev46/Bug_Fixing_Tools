@@ -46,7 +46,7 @@ public class SlaEvaluation {
     @Column(length = 255)
     private String subject;
  
-    private Long raisedByUserId;
+    private String raisedByUserId;
  
     @Column(length = 120)
     private String raisedByName;
@@ -133,7 +133,7 @@ public class SlaEvaluation {
     private int escalationLevel = 0;
  
     /** User ID this ticket was escalated to (from SlaEscalationLevel config). */
-    private Long escalatedToUserId;
+    private String escalatedToUserId;
  
     /** Display name of the escalation target (denormalized). */
     @Column(length = 120)
@@ -163,8 +163,8 @@ public class SlaEvaluation {
     public String getSubject() { return subject; }
     public void setSubject(String subject) { this.subject = subject; }
  
-    public Long getRaisedByUserId() { return raisedByUserId; }
-    public void setRaisedByUserId(Long raisedByUserId) { this.raisedByUserId = raisedByUserId; }
+    public String getRaisedByUserId() { return raisedByUserId; }
+    public void setRaisedByUserId(String raisedByUserId) { this.raisedByUserId = raisedByUserId; }
  
     public String getRaisedByName() { return raisedByName; }
     public void setRaisedByName(String raisedByName) { this.raisedByName = raisedByName; }
@@ -217,8 +217,8 @@ public class SlaEvaluation {
     public int getEscalationLevel() { return escalationLevel; }
     public void setEscalationLevel(int escalationLevel) { this.escalationLevel = escalationLevel; }
  
-    public Long getEscalatedToUserId() { return escalatedToUserId; }
-    public void setEscalatedToUserId(Long escalatedToUserId) { this.escalatedToUserId = escalatedToUserId; }
+    public String getEscalatedToUserId() { return escalatedToUserId; }
+    public void setEscalatedToUserId(String escalatedToUserId) { this.escalatedToUserId = escalatedToUserId; }
  
     public String getEscalatedToName() { return escalatedToName; }
     public void setEscalatedToName(String escalatedToName) { this.escalatedToName = escalatedToName; }

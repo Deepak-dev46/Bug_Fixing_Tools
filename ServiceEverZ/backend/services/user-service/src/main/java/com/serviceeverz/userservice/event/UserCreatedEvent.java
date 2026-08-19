@@ -14,8 +14,8 @@ import java.time.LocalDateTime;
 public class UserCreatedEvent implements Serializable {
 
     private String eventType = "USER_CREATED";
-    private Long userId;
-    private Long employeeId;
+    private String userId;
+    private String employeeId;
     private String firstName;
     private String lastName;
     private String email;
@@ -24,15 +24,15 @@ public class UserCreatedEvent implements Serializable {
     private Long designationId;
     private String designationName;
     private String status;
-    private Long createdBy;
+    private String createdBy;
     private LocalDateTime createdAt;
 
     public UserCreatedEvent() {
     }
 
-    public UserCreatedEvent(Long userId, Long employeeId, String firstName, String lastName, String email,
+    public UserCreatedEvent(String userId, String employeeId, String firstName, String lastName, String email,
             Long departmentId, String departmentName, Long designationId, String designationName,
-            String status, Long createdBy, LocalDateTime createdAt) {
+            String status, String createdBy, LocalDateTime createdAt) {
         this.userId = userId;
         this.employeeId = employeeId;
         this.firstName = firstName;
@@ -47,7 +47,8 @@ public class UserCreatedEvent implements Serializable {
         this.createdAt = createdAt;
     }
 
-    public String getEventType() {
+
+	public String getEventType() {
         return eventType;
     }
 
@@ -55,19 +56,19 @@ public class UserCreatedEvent implements Serializable {
         this.eventType = eventType;
     }
 
-    public Long getUserId() {
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(Long userId) {
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 
-    public Long getEmployeeId() {
+    public String getEmployeeId() {
         return employeeId;
     }
 
-    public void setEmployeeId(Long employeeId) {
+    public void setEmployeeId(String employeeId) {
         this.employeeId = employeeId;
     }
 
@@ -135,11 +136,11 @@ public class UserCreatedEvent implements Serializable {
         this.status = status;
     }
 
-    public Long getCreatedBy() {
+    public String getCreatedBy() {
         return createdBy;
     }
 
-    public void setCreatedBy(Long createdBy) {
+    public void setCreatedBy(String createdBy) {
         this.createdBy = createdBy;
     }
 

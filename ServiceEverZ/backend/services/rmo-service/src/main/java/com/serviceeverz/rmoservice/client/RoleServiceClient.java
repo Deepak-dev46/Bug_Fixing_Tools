@@ -14,16 +14,16 @@ public interface RoleServiceClient {
     List<RoleResponse> getAllRoles();
  
     @GetMapping("/api/v1/internal/roles/user/{userId}")
-    List<String> getRolesForUser(@PathVariable("userId") Long userId);
+    List<String> getRolesForUser(@PathVariable("userId") String userId);
  
     @PostMapping("/api/v1/internal/roles/assign")
     String assignRole(@RequestBody MapRoleRequest req);
  
     @DeleteMapping("/api/v1/internal/roles/user/{userId}/role/{roleId}")
-    void revokeRole(@PathVariable("userId") Long userId,
+    void revokeRole(@PathVariable("userId") String userId,
                     @PathVariable("roleId") Long roleId);
  // Check if a user has a specific role name
     @GetMapping("/api/v1/internal/roles/user/{userId}/has-role/{roleName}")
-    boolean userHasRole(@PathVariable("userId") Long userId,
+    boolean userHasRole(@PathVariable("userId") String userId,
                         @PathVariable("roleName") String roleName);
 }

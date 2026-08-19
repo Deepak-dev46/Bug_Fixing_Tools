@@ -5,8 +5,8 @@ import com.serviceeverz.userservice.usermanagement.entity.User;
 import java.time.LocalDateTime;
  
 public class UserResponse {
-    public Long id;
-    public Long employeeId;
+    public String id;
+    public String employeeId;
     public String firstName;
     public String lastName;
     public String fullName;
@@ -26,7 +26,7 @@ public class UserResponse {
     public String locationName;
  
     // ── NEW: manager info ─────────────────────────────────────────────────────
-    public Long managerId;
+    public String managerId;
     
     public boolean isTemporary;
     public LocalDateTime accountExpiryDate;

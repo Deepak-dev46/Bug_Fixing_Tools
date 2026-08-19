@@ -2,8 +2,8 @@ package com.serviceeverz.userservice.usermanagement.service;
  
 public interface IPasswordHistoryService {
  
-    void savePassword(Long userId, String passwordHash);
+    void savePassword(String userId, String passwordHash);
  
-    void validatePasswordReuse(Long userId, String rawPassword, String currentPasswordHash);
+    void validatePasswordReuse(String userId, String rawPassword, String currentPasswordHash);
 }
- 
+  

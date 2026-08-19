@@ -231,10 +231,10 @@ public class TicketResponse {
 	private Priority priority;
 	private TicketStatus status;
 
-	private Long requesterId;
+	private String requesterId;
 	private String requesterName;
 
-	private Long assigneeId;
+	private String assigneeId;
 	private String assigneeName;
 
 	private String resolutionNotes;
@@ -374,12 +374,12 @@ public class TicketResponse {
 	public void setPriority(Priority priority) { this.priority = priority; }
 	public TicketStatus getStatus() { return status; }
 	public void setStatus(TicketStatus status) { this.status = status; }
-	public Long getRequesterId() { return requesterId; }
-	public void setRequesterId(Long requesterId) { this.requesterId = requesterId; }
+	public String getRequesterId() { return requesterId; }
+	public void setRequesterId(String  requesterId) { this.requesterId = requesterId; }
 	public String getRequesterName() { return requesterName; }
 	public void setRequesterName(String requesterName) { this.requesterName = requesterName; }
-	public Long getAssigneeId() { return assigneeId; }
-	public void setAssigneeId(Long assigneeId) { this.assigneeId = assigneeId; }
+	public String getAssigneeId() { return assigneeId; }
+	public void setAssigneeId(String assigneeId) { this.assigneeId = assigneeId; }
 	public String getAssigneeName() { return assigneeName; }
 	public void setAssigneeName(String assigneeName) { this.assigneeName = assigneeName; }
 	public String getResolutionNotes() { return resolutionNotes; }

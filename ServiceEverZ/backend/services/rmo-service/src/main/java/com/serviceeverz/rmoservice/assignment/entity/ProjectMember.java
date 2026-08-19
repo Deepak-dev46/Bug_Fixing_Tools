@@ -20,14 +20,14 @@ public class ProjectMember {
     private Long projectId;
 
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private String userId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "membership_type", nullable = false)
     private MembershipType membershipType;
 
     @Column(name = "assigned_by")
-    private Long assignedBy;
+    private String assignedBy;
 
     @CreationTimestamp
     private LocalDateTime assignedAt;
@@ -37,7 +37,7 @@ public class ProjectMember {
 
     public ProjectMember() {}
 
-    public ProjectMember(Long projectId, Long userId, MembershipType membershipType, Long assignedBy) {
+    public ProjectMember(Long projectId, String userId, MembershipType membershipType, String assignedBy) {
         this.projectId = projectId;
         this.userId = userId;
         this.membershipType = membershipType;
@@ -47,12 +47,12 @@ public class ProjectMember {
     public Long getId() { return id; }
     public Long getProjectId() { return projectId; }
     public void setProjectId(Long v) { this.projectId = v; }
-    public Long getUserId() { return userId; }
-    public void setUserId(Long v) { this.userId = v; }
+    public String getUserId() { return userId; }
+    public void setUserId(String v) { this.userId = v; }
     public MembershipType getMembershipType() { return membershipType; }
     public void setMembershipType(MembershipType v) { this.membershipType = v; }
-    public Long getAssignedBy() { return assignedBy; }
-    public void setAssignedBy(Long v) { this.assignedBy = v; }
+    public String getAssignedBy() { return assignedBy; }
+    public void setAssignedBy(String v) { this.assignedBy = v; }
     public LocalDateTime getAssignedAt() { return assignedAt; }
     public boolean isActive() { return active; }
     public void setActive(boolean v) { this.active = v; }

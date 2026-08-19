@@ -31,7 +31,7 @@ public class CreateRetentionPolicyRequest {
     private Integer retentionDays;
 
     @NotNull(message = "Manager ID is required")
-    private Long createdByManagerId;
+    private String createdByManagerId;
 
     public String getPolicyName() { return policyName; }
     public void setPolicyName(String policyName) { this.policyName = policyName; }
@@ -54,6 +54,6 @@ public class CreateRetentionPolicyRequest {
     public Integer getRetentionDays() { return retentionDays; }
     public void setRetentionDays(Integer retentionDays) { this.retentionDays = retentionDays; }
 
-    public Long getCreatedByManagerId() { return createdByManagerId; }
-    public void setCreatedByManagerId(Long createdByManagerId) { this.createdByManagerId = createdByManagerId; }
+    public String getCreatedByManagerId() { return createdByManagerId; }
+    public void setCreatedByManagerId(String createdByManagerId) { this.createdByManagerId = createdByManagerId; }
 }

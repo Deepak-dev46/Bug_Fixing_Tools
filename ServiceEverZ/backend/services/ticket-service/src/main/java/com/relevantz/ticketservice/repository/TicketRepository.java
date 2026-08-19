@@ -13,15 +13,15 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
  
     // ✅ End User: get tickets by USER ID (FIXED)
     @Query("SELECT t FROM Ticket t WHERE t.userId = :userId ORDER BY t.updatedAt DESC")
-    List<Ticket> findByUserIdOrderByUpdatedAtDesc(@Param("userId") Long userId);
+    List<Ticket> findByUserIdOrderByUpdatedAtDesc(@Param("userId") String userId);
  
     // ✅ Support: assigned tickets (CORRECT ✅)
     @Query("SELECT t FROM Ticket t WHERE t.assigneeId = :assigneeId ORDER BY t.updatedAt DESC")
-    List<Ticket> findByAssigneeIdOrderByUpdatedAtDesc(@Param("assigneeId") Long assigneeId);
+    List<Ticket> findByAssigneeIdOrderByUpdatedAtDesc(@Param("assigneeId") String assigneeId);
  
-    List<Ticket> findByUserIdAndDraftTrueOrderByUpdatedAtDesc(@Param("userId") Long userId);
+    List<Ticket> findByUserIdAndDraftTrueOrderByUpdatedAtDesc(@Param("userId") String userId);
  
-    List<Ticket> findByUserIdAndDraftTrue(Long userId);
+    List<Ticket> findByUserIdAndDraftTrue(String userId);
     // ✅ Count by status (CORRECT ✅)
     @Query("SELECT COUNT(t) FROM Ticket t WHERE t.status = :status")
     long countByStatus(@Param("status") TicketStatus status);

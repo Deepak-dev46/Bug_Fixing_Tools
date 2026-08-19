@@ -243,7 +243,7 @@ public class BackupScheduleService {
         }
     }
 
-    private String resolveUserName(Long userId) {
+    private String resolveUserName(String userId) {
         if (userId == null) return "Support Personnel";
         try {
             UserSummaryResponse user = userServiceClient.getUserById(userId);

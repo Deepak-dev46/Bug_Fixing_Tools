@@ -64,7 +64,7 @@ public class UserCreatedEventListener {
             return;
         }
 
-        Long assignedBy = event.getCreatedBy() != null ? event.getCreatedBy() : 0L;
+        String assignedBy = event.getCreatedBy() != null ? event.getCreatedBy() : "0";
         mappingRepository.save(new UserRoleMapping(event.getUserId(), defaultRole, assignedBy));
 
         log.info("Initialized default role '{}' for new userId={} (email={})",

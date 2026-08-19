@@ -203,7 +203,7 @@ public class RetentionPolicyService {
      * Resolves the manager's full name from UMS.
      * Falls back to "Manager #<id>" if UMS is unreachable or name is blank.
      */
-    private String resolveManagerName(Long managerId) {
+    private String resolveManagerName(String managerId) {
         if (managerId == null) return "—";
         try {
             UserSummaryResponse user = userServiceClient.getUserById(managerId);

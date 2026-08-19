@@ -9,20 +9,20 @@ package com.rvz.assignmentservice.solver;
  */
 public class Technician {
 
-    private Long supportPersonId;
+    private String supportPersonId;
     private String supportPersonName;
     private int currentWorkload;
 
     public Technician() {}
 
-    public Technician(Long supportPersonId, String supportPersonName, int currentWorkload) {
+    public Technician(String supportPersonId, String supportPersonName, int currentWorkload) {
         this.supportPersonId = supportPersonId;
         this.supportPersonName = supportPersonName;
         this.currentWorkload = currentWorkload;
     }
 
-    public Long getSupportPersonId() { return supportPersonId; }
-    public void setSupportPersonId(Long supportPersonId) { this.supportPersonId = supportPersonId; }
+    public String getSupportPersonId() { return supportPersonId; }
+    public void setSupportPersonId(String supportPersonId) { this.supportPersonId = supportPersonId; }
 
     public String getSupportPersonName() { return supportPersonName; }
     public void setSupportPersonName(String supportPersonName) { this.supportPersonName = supportPersonName; }

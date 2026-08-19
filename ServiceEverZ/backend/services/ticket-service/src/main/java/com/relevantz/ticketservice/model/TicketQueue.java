@@ -22,7 +22,7 @@ public class TicketQueue {
 
     private Long ticketId;
 
-    private Long approverId;
+    private String approverId;
     private String approverName;
 
     public String getApproverName() {
@@ -72,11 +72,11 @@ public class TicketQueue {
 		this.ticketId = ticketId;
 	}
 
-	public Long getApproverId() {
+	public String getApproverId() {
 		return approverId;
 	}
 
-	public void setApproverId(Long approverId) {
+	public void setApproverId(String approverId) {
 		this.approverId = approverId;
 	}
 

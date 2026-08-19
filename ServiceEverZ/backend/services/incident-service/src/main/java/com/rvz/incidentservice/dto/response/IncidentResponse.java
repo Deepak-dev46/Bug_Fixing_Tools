@@ -27,7 +27,7 @@ public class IncidentResponse {
     private String ticketType;
 
     // Requester
-    private Long   userId;
+    private String   userId;
     private String requesterName;
     private String email;
 
@@ -54,7 +54,7 @@ public class IncidentResponse {
 public List<AttachmentDto> getAttachments()         { return attachments; }
 public void setAttachments(List<AttachmentDto> v)   { this.attachments = v; }
     // Assignment
-    private Long   assignedTo;
+    private String   assignedTo;
     private String assignedToName;
 
     private String resolutionNotes;
@@ -78,8 +78,8 @@ public void setAttachments(List<AttachmentDto> v)   { this.attachments = v; }
     public String getTicketType() { return ticketType; }
     public void setTicketType(String ticketType) { this.ticketType = ticketType; }
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public String getRequesterName() { return requesterName; }
     public void setRequesterName(String requesterName) { this.requesterName = requesterName; }
@@ -129,8 +129,8 @@ public void setAttachments(List<AttachmentDto> v)   { this.attachments = v; }
     public String getAttachmentPath() { return attachmentPath; }
     public void setAttachmentPath(String attachmentPath) { this.attachmentPath = attachmentPath; }
 
-    public Long getAssignedTo() { return assignedTo; }
-    public void setAssignedTo(Long assignedTo) { this.assignedTo = assignedTo; }
+    public String getAssignedTo() { return assignedTo; }
+    public void setAssignedTo(String assignedTo) { this.assignedTo = assignedTo; }
 
     public String getAssignedToName() { return assignedToName; }
     public void setAssignedToName(String assignedToName) { this.assignedToName = assignedToName; }

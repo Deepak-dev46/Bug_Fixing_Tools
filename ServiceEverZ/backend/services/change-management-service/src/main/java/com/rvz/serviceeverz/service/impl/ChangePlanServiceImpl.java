@@ -49,7 +49,7 @@ public class ChangePlanServiceImpl implements ChangePlanService {
     private final WorkflowEngineService workflowEngineService;
 
     @Value("${notification.manager.user-id}")
-    private Long notificationManagerUserId;
+    private String notificationManagerUserId;
 
     public ChangePlanServiceImpl(ChangePlanRepository changePlanRepository,
                                   ChangeAuditLogRepository auditLogRepository,
@@ -121,7 +121,7 @@ public class ChangePlanServiceImpl implements ChangePlanService {
 
     @Override
     @Transactional
-    public ChangePlanResponse submitForApproval(Long id, Long spId) {
+    public ChangePlanResponse submitForApproval(Long id, String spId) {
         ChangePlan plan = findById(id);
         if (plan.getStatus() != ChangeStatus.DRAFT && plan.getStatus() != ChangeStatus.REVISION_REQUESTED) {
             throw new ChangeManagementException("Cannot submit plan with status: " + plan.getStatus());
@@ -147,7 +147,7 @@ public class ChangePlanServiceImpl implements ChangePlanService {
         return toResponse(saved);
     }
 
-    private void notifyManagerOfSubmission(ChangePlan plan, Long spId) {
+    private void notifyManagerOfSubmission(ChangePlan plan, String spId) {
         try {
             UserEmailResponse manager = userServiceClient.getUserById(notificationManagerUserId).getData();
             if (manager == null || manager.getEmail() == null || manager.getEmail().isBlank()) {
@@ -268,7 +268,7 @@ public class ChangePlanServiceImpl implements ChangePlanService {
 
     @Override
     @Transactional
-    public ChangePlanResponse markImplemented(Long id, Long actorId) {
+    public ChangePlanResponse markImplemented(Long id, String actorId) {
         ChangePlan plan = findById(id);
         if (plan.getStatus() != ChangeStatus.APPROVED) {
             throw new ChangeManagementException("Only APPROVED plans can be marked as implemented. Current: " + plan.getStatus());
@@ -285,7 +285,7 @@ public class ChangePlanServiceImpl implements ChangePlanService {
 
     @Override
     @Transactional
-    public ChangePlanResponse closeChange(Long id, Long actorId, String comment) {
+    public ChangePlanResponse closeChange(Long id, String actorId, String comment) {
         ChangePlan plan = findById(id);
         if (plan.getStatus() != ChangeStatus.IMPLEMENTED) {
             throw new ChangeManagementException("Only IMPLEMENTED plans can be closed. Current: " + plan.getStatus());
@@ -303,7 +303,7 @@ public class ChangePlanServiceImpl implements ChangePlanService {
 
     @Override public ChangePlanResponse getChangePlanById(Long id) { return toResponse(findById(id)); }
     @Override public List<ChangePlanResponse> getAllChangePlans() { return changePlanRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList()); }
-    @Override public List<ChangePlanResponse> getChangePlansBySpId(Long spId) { return changePlanRepository.findAllByCreatedBySpId(spId).stream().map(this::toResponse).collect(Collectors.toList()); }
+    @Override public List<ChangePlanResponse> getChangePlansBySpId(String spId) { return changePlanRepository.findAllByCreatedBySpId(spId).stream().map(this::toResponse).collect(Collectors.toList()); }
     @Override public List<ChangePlanResponse> getChangePlansByStatus(ChangeStatus status) { return changePlanRepository.findAllByStatus(status).stream().map(this::toResponse).collect(Collectors.toList()); }
     @Override public List<ChangeAuditLogResponse> getAuditLogs(Long changePlanId) {
         findById(changePlanId);
@@ -318,7 +318,7 @@ public class ChangePlanServiceImpl implements ChangePlanService {
         return "CHANGE-" + changePlanId;
     }
 
-    private void addAuditLog(ChangePlan plan, ChangeStatus from, ChangeStatus to, Long userId, String role, String comment) {
+    private void addAuditLog(ChangePlan plan, ChangeStatus from, ChangeStatus to, String userId, String role, String comment) {
         ChangeAuditLog log = new ChangeAuditLog();
         log.setChangePlan(plan);
         log.setFromStatus(from != null ? from : to);

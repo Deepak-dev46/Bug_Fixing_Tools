@@ -27,9 +27,9 @@ public class ProjectController {
     @PostMapping
     public ResponseEntity<ProjectResponse> create(
             @Valid @RequestBody CreateProjectRequest req,
-            @RequestAttribute(value = "userId", required = false) Long rmoId) {
+            @RequestAttribute(value = "userId", required = false) String rmoId) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(projectService.createProject(req, rmoId == null ? 0L : rmoId));
+                .body(projectService.createProject(req, rmoId == null ? "0" : rmoId));
     }
  
     @GetMapping

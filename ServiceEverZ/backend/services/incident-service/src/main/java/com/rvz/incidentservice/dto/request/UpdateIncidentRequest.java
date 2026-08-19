@@ -8,7 +8,7 @@ public class UpdateIncidentRequest {
 
     private String status;          // In Progress, Resolved, Closed
     private String priority;
-    private Long   assignedTo;
+    private String   assignedTo;
     private String assignedToName;
     private String breachByUser;
     private String incidentLocation;
@@ -26,8 +26,8 @@ public class UpdateIncidentRequest {
     public String getPriority() { return priority; }
     public void setPriority(String priority) { this.priority = priority; }
 
-    public Long getAssignedTo() { return assignedTo; }
-    public void setAssignedTo(Long assignedTo) { this.assignedTo = assignedTo; }
+    public String getAssignedTo() { return assignedTo; }
+    public void setAssignedTo(String assignedTo) { this.assignedTo = assignedTo; }
 
     public String getAssignedToName() { return assignedToName; }
     public void setAssignedToName(String assignedToName) { this.assignedToName = assignedToName; }

@@ -19,10 +19,10 @@ public interface AssignmentService {
     AssignmentResponse acknowledgeTicket(AcknowledgeRequest request);
     AssignmentResponse checkAndReassignIfTimeout(Long ticketId);
     AssignmentResponse getAssignment(Long ticketId);
-    List<AssignmentResponse> getAssignmentsBySupportPerson(Long supportPersonId);
+    List<AssignmentResponse> getAssignmentsBySupportPerson(String supportPersonId);
 
     // Called when admin assigns SUPPORT_PERSONNEL role to a user
-    void addSupportPersonnelCapacity(Long userId, String fullName);
+    void addSupportPersonnelCapacity(String userId, String fullName);
 
     // ── Monitor / ITSM endpoints ─────────────────────────────────────────────
     // Returns all assignment records as maps (for monitor page)

@@ -13,7 +13,7 @@ public class CreateIncidentRequest {
 
     // ── Requester (auto-filled from logged-in user) ───────────────────────────
     @NotNull(message = "User ID is required")
-    private Long userId;
+    private String userId;
 
     @NotBlank(message = "Requester name is required")
     private String requesterName;
@@ -64,8 +64,8 @@ public class CreateIncidentRequest {
 
     // ── Getters / Setters ─────────────────────────────────────────────────────
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public String getRequesterName() { return requesterName; }
     public void setRequesterName(String requesterName) { this.requesterName = requesterName; }

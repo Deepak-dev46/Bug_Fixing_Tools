@@ -70,7 +70,7 @@ public class CsatController {
      */
     @GetMapping("/dashboard")
     public ResponseEntity<CsatDashboardSummary> getDashboard(
-            @RequestParam(required = false) Long agentId,
+            @RequestParam(required = false) String agentId,
             @RequestParam(required = false) String category,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,

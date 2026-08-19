@@ -14,17 +14,17 @@ import com.serviceeverz.userservice.usermanagement.dto.UpdateUserRequest;
 import com.serviceeverz.userservice.usermanagement.dto.UserResponse;
  
 public interface IUserService {
-    UserResponse createUser(CreateUserRequest req, Long adminId, String adminEmail);
+    UserResponse createUser(CreateUserRequest req, String adminId, String adminEmail);
     List<UserResponse> getAllUsers();
-    UserResponse getUserById(Long id);
+    UserResponse getUserById(String id);
     InternalUserDetailDto getUserByEmail(String email);
-    UserResponse updateUser(Long id, UpdateUserRequest req, String adminEmail);
-    void disableUser(Long id, String adminEmail);
-    boolean isUserActive(Long id);
-    List<UserResponse> createBulkUsers(List<CreateUserRequest> requests, Long adminId, String adminEmail);
-    CsvUploadResponse createUsersFromCsv(MultipartFile file, Long adminId, String adminEmail);
-    String deleteUserById(Long id);
-    UserResponse mapLocation(Long userId, Long locationId, String adminEmail);
+    UserResponse updateUser(String id, UpdateUserRequest req, String adminEmail);
+    void disableUser(String id, String adminEmail);
+    boolean isUserActive(String id);
+    List<UserResponse> createBulkUsers(List<CreateUserRequest> requests, String adminId, String adminEmail);
+    CsvUploadResponse createUsersFromCsv(MultipartFile file, String adminId, String adminEmail);
+    String deleteUserById(String id);
+    UserResponse mapLocation(String userId, Long locationId, String adminEmail);
     void incrementFailedAttempts(String email);
     void resetFailedAttempts(String email);
     void resetPasswordAfterOtp(String email, String newPassword);
@@ -39,9 +39,9 @@ public interface IUserService {
     List<UserResponse> getEligibleManagers(String role);
  
     // Returns all END_USERs assigned to the given managerId
-    List<UserResponse> getUsersByManager(Long managerId);
+    List<UserResponse> getUsersByManager(String managerId);
 	String setActive(String email);
-	UserResponse extendUserExpiry(Long id, LocalDateTime newExpiryDate, String adminEmail);
+	UserResponse extendUserExpiry(String id, LocalDateTime newExpiryDate, String adminEmail);
 	 
 }
  

@@ -91,8 +91,8 @@ public class IncidentController {
      */
     @GetMapping
     public ResponseEntity<ApiResponse<List<IncidentResponse>>> getIncidents(
-            @RequestParam(required = false) Long userId,
-            @RequestParam(required = false) Long assignedTo) {
+            @RequestParam(required = false) String userId,
+            @RequestParam(required = false) String assignedTo) {
 
         List<IncidentResponse> data;
         if (userId != null) {

@@ -6,7 +6,7 @@ import com.relevantz.ticketservice.model.TicketQueue;
 
 public class QueueResponse {
 
-    private Long approverId;
+    private String approverId;
     private String status;
 
     public static QueueResponse from(TicketQueue q) {
@@ -16,6 +16,6 @@ public class QueueResponse {
         return r;
     }
 
-    public Long getApproverId() { return approverId; }
+    public String getApproverId() { return approverId; }
     public String getStatus() { return status; }
 }

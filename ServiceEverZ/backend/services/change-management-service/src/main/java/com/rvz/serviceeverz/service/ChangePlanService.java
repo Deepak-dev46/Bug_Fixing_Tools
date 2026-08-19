@@ -15,7 +15,7 @@ public interface ChangePlanService {
     void deleteChangePlan(Long id);
 
     /** Starts the jBPM "cabProcess" and parks it at the ManagerReview node. */
-    ChangePlanResponse submitForApproval(Long id, Long spId);
+    ChangePlanResponse submitForApproval(Long id, String spId);
 
     /** Signals the ManagerReview node. May advance straight to APPROVED/REJECTED/
      *  REVISION_REQUESTED, or — for an APPROVED decision — run the automatic
@@ -27,14 +27,14 @@ public interface ChangePlanService {
     ChangePlanResponse resolveFreezeConflict(Long id, ManualOverrideDecisionRequest request);
 
     /** Signals the Implement node once the SP confirms the change has been carried out. */
-    ChangePlanResponse markImplemented(Long id, Long actorId);
+    ChangePlanResponse markImplemented(Long id, String actorId);
 
     /** Signals the Close node, completing the CAB process. */
-    ChangePlanResponse closeChange(Long id, Long actorId, String comment);
+    ChangePlanResponse closeChange(Long id, String actorId, String comment);
 
     ChangePlanResponse getChangePlanById(Long id);
     List<ChangePlanResponse> getAllChangePlans();
-    List<ChangePlanResponse> getChangePlansBySpId(Long spId);
+    List<ChangePlanResponse> getChangePlansBySpId(String spId);
     List<ChangePlanResponse> getChangePlansByStatus(ChangeStatus status);
     List<ChangeAuditLogResponse> getAuditLogs(Long changePlanId);
 }

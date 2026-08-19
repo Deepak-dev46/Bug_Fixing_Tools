@@ -26,7 +26,7 @@ import com.rvz.incidentservice.repository.IncidentAttachmentRepository;
 import com.rvz.incidentservice.repository.IncidentRepository;
 import com.rvz.incidentservice.service.IncidentService;
 
-@Service
+@Service 
 public class IncidentServiceImpl implements IncidentService {
 
     private final IncidentRepository incidentRepository;
@@ -125,7 +125,7 @@ public class IncidentServiceImpl implements IncidentService {
     }
 
     @Override
-    public List<IncidentResponse> getIncidentsByUser(Long userId) {
+    public List<IncidentResponse> getIncidentsByUser(String userId) {
         return incidentRepository.findByUserIdOrderByCreatedAtDesc(userId)
                 .stream()
                 .map(i -> {
@@ -136,7 +136,7 @@ public class IncidentServiceImpl implements IncidentService {
     }
 
     @Override
-    public List<IncidentResponse> getIncidentsByAssignee(Long assignedTo) {
+    public List<IncidentResponse> getIncidentsByAssignee(String assignedTo) {
         return incidentRepository.findByAssignedToOrderByCreatedAtDesc(assignedTo)
                 .stream()
                 .map(i -> {

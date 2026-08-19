@@ -66,8 +66,8 @@ public class SupportResourceServiceImpl implements SupportResourceService {
             for (Map<String, Object> u : users) {
                 if (u == null) continue;
 
-                Long userId = u.get("id") != null
-                        ? Long.valueOf(u.get("id").toString()) : null;
+                String userId = u.get("id") != null
+                        ? String.valueOf(u.get("id").toString()) : null;
                 if (userId == null) continue;
 
                 // Already tracked → skip (preserve existing status)
@@ -153,7 +153,7 @@ public class SupportResourceServiceImpl implements SupportResourceService {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean isUserAvailable(Long userId) {
+    public boolean isUserAvailable(String userId) {
         if (userId == null) return true;
         return supportResourceRepository.findByUserId(userId)
                 .map(r -> r.getStatus() == ResourceStatus.AVAILABLE)

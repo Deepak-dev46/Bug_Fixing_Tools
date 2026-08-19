@@ -9,9 +9,9 @@ public class ProjectMemberResponse {
 
     private Long id;
     private Long projectId;
-    private Long userId;
+    private String userId;
     private MembershipType membershipType;
-    private Long assignedBy;
+    private String assignedBy;
     private LocalDateTime assignedAt;
     private boolean active;
 
@@ -29,9 +29,9 @@ public class ProjectMemberResponse {
 
     public Long getId() { return id; }
     public Long getProjectId() { return projectId; }
-    public Long getUserId() { return userId; }
+    public String getUserId() { return userId; }
     public MembershipType getMembershipType() { return membershipType; }
-    public Long getAssignedBy() { return assignedBy; }
+    public String getAssignedBy() { return assignedBy; }
     public LocalDateTime getAssignedAt() { return assignedAt; }
     public boolean isActive() { return active; }
 }

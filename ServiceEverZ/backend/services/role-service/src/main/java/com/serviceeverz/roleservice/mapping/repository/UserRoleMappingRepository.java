@@ -13,12 +13,12 @@ import com.serviceeverz.roleservice.mapping.entity.UserRoleMapping;
 
 @Repository
 public interface UserRoleMappingRepository extends JpaRepository<UserRoleMapping, Long> {
-    List<UserRoleMapping> findByUserIdAndActiveTrue(Long userId);
-    boolean existsByUserIdAndRoleIdAndActiveTrue(Long userId, Long roleId);
-    Optional<UserRoleMapping> findByUserIdAndRole_IdAndActiveTrue(Long userId, Long roleId);
+    List<UserRoleMapping> findByUserIdAndActiveTrue(String userId);
+    boolean existsByUserIdAndRoleIdAndActiveTrue(String userId, Long roleId);
+    Optional<UserRoleMapping> findByUserIdAndRole_IdAndActiveTrue(String userId, Long roleId);
     @Modifying
     @Query("DELETE FROM UserRoleMapping u WHERE u.userId = :userId")
-    void deleteByUserId(@Param("userId") Long userId);
+    void deleteByUserId(@Param("userId") String userId);
     List<UserRoleMapping> findByRole_IdAndActiveTrue(Long roleId);
     List<UserRoleMapping> findByActiveTrue();
 

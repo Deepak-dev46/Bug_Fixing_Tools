@@ -53,7 +53,7 @@ public class RetentionPolicy {
 	private Boolean isActive;
 
 	@Column(nullable = false)
-	private Long createdByManagerId;
+	private String createdByManagerId;
 
 	@CreationTimestamp
 	private LocalDateTime createdAt;
@@ -133,11 +133,11 @@ public class RetentionPolicy {
 		this.isActive = isActive;
 	}
 
-	public Long getCreatedByManagerId() {
+	public String getCreatedByManagerId() {
 		return createdByManagerId;
 	}
 
-	public void setCreatedByManagerId(Long createdByManagerId) {
+	public void setCreatedByManagerId(String createdByManagerId) {
 		this.createdByManagerId = createdByManagerId;
 	}
 

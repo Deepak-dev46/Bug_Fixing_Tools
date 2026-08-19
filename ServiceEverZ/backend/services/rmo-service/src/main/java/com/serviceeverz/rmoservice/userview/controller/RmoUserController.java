@@ -43,7 +43,7 @@ public class RmoUserController {
  
     // ── View single user ──
     @GetMapping("/{userId}")
-    public ResponseEntity<UserResponse> getUserById(@PathVariable Long userId) {
+    public ResponseEntity<UserResponse> getUserById(@PathVariable String userId) {
         return ResponseEntity.ok(userServiceClient.getUserById(userId));
     }
  
@@ -55,14 +55,14 @@ public class RmoUserController {
  
     // ── Get roles for a specific user ──
     @GetMapping("/{userId}/roles")
-    public ResponseEntity<List<String>> getRolesForUser(@PathVariable Long userId) {
+    public ResponseEntity<List<String>> getRolesForUser(@PathVariable String userId) {
         return ResponseEntity.ok(roleServiceClient.getRolesForUser(userId));
     }
  
     // ── RMO assigns role to user ──
     // Only RESOURCE_OWNER, APPROVAL_MANAGER_L1, APPROVAL_MANAGER_L2 allowed
     @PostMapping("/{userId}/roles/{roleId}")
-    public ResponseEntity<String> assignRole(@PathVariable Long userId,
+    public ResponseEntity<String> assignRole(@PathVariable String userId,
                                              @PathVariable Long roleId) {
  
         // Fetch role name to validate against whitelist
@@ -86,7 +86,7 @@ public class RmoUserController {
  
     // ── RMO revokes role from user ──
     @DeleteMapping("/{userId}/roles/{roleId}")
-    public ResponseEntity<Void> revokeRole(@PathVariable Long userId,
+    public ResponseEntity<Void> revokeRole(@PathVariable String userId,
                                            @PathVariable Long roleId) {
         roleServiceClient.revokeRole(userId, roleId);
         return ResponseEntity.noContent().build();

@@ -142,7 +142,7 @@ public class AssignmentController {
 
     @GetMapping("/by-person/{supportPersonId}")
     public ResponseEntity<ApiResponse<List<AssignmentResponse>>> getByPerson(
-            @PathVariable Long supportPersonId) {
+            @PathVariable String supportPersonId) {
         List<AssignmentResponse> data = assignmentService.getAssignmentsBySupportPerson(supportPersonId);
         ApiResponse<List<AssignmentResponse>> response = new ApiResponse<>();
         response.setSuccess(true);
@@ -162,9 +162,9 @@ public class AssignmentController {
     public ResponseEntity<ApiResponse<Void>> addToCapacity(
             @RequestBody Map<String, Object> body) {
 
-        Long personId = body.get("supportPersonId") instanceof Number n
-                ? n.longValue()
-                : Long.parseLong(body.get("supportPersonId").toString());
+        String personId = body.get("supportPersonId") instanceof String n
+                ? n
+                : (body.get("supportPersonId").toString());
         String personName = body.getOrDefault("supportPersonName", "").toString();
 
         assignmentService.addSupportPersonnelCapacity(personId, personName);

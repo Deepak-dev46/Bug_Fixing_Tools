@@ -21,8 +21,8 @@ public class OrganizationAdminController {
     @PostMapping("/departments")
     public ResponseEntity<DepartmentResponse> createDepartment(
             @Valid @RequestBody DepartmentRequest req,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId) {
-        return ResponseEntity.ok(service.createDepartment(req, adminId == null ? 0L : adminId));
+            @RequestHeader(value = "X-User-Id", required = false) String adminId) {
+        return ResponseEntity.ok(service.createDepartment(req, adminId == null ? "0" : adminId));
     }
  
     @GetMapping("/departments")
@@ -46,8 +46,8 @@ public class OrganizationAdminController {
     @PostMapping("/designations")
     public ResponseEntity<DesignationResponse> createDesignation(
             @Valid @RequestBody DesignationRequest req,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId) {
-        return ResponseEntity.ok(service.createDesignation(req, adminId == null ? 0L : adminId));
+            @RequestHeader(value = "X-User-Id", required = false) String adminId) {
+        return ResponseEntity.ok(service.createDesignation(req, adminId == null ? "0" : adminId));
     }
  
     @GetMapping("/designations")

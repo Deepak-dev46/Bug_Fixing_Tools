@@ -17,13 +17,13 @@ public interface CommentReactionRepository extends JpaRepository<CommentReaction
     List<CommentReaction> findByCommentId(Long commentId);
 
     /** Reactions by a specific user on a specific comment */
-    List<CommentReaction> findByCommentIdAndUserId(Long commentId, Long userId);
+    List<CommentReaction> findByCommentIdAndUserId(Long commentId, String userId);
 
     /** All reactions for a list of comment IDs (bulk load) */
     List<CommentReaction> findByCommentIdIn(List<Long> commentIds);
 
     /** Find an exact reaction to support idempotent toggle */
-    Optional<CommentReaction> findByCommentIdAndUserIdAndEmoji(Long commentId, Long userId, String emoji);
+    Optional<CommentReaction> findByCommentIdAndUserIdAndEmoji(Long commentId, String userId, String emoji);
 
     /** Per-emoji counts for a single comment */
     @Query("""

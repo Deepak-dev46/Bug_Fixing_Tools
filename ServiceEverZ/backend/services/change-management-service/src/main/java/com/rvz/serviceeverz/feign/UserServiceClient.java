@@ -16,6 +16,6 @@ public interface UserServiceClient {
     ApiResponse<List<UserEmailResponse>> getAllUsers();
  
     @GetMapping("/api/v1/admin/users/{id}")
-    ApiResponse<UserEmailResponse> getUserById(@PathVariable("id") Long id);
+    ApiResponse<UserEmailResponse> getUserById(@PathVariable("id") String id);
 }
  

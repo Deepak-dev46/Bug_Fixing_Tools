@@ -102,7 +102,7 @@ public class AssetController {
 	}
 
 	@GetMapping("/user/{userId}")
-	public ResponseEntity<ApiResponse<List<AssetResponse>>> byUser(@PathVariable Long userId) {
+	public ResponseEntity<ApiResponse<List<AssetResponse>>> byUser(@PathVariable String userId) {
 		return ResponseEntity.ok(ok("User assets", assetService.getAssetsByUser(userId)));
 	}
 
@@ -138,7 +138,7 @@ public class AssetController {
 
 	@PostMapping(value = "/bulk-import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public ResponseEntity<ApiResponse<BulkImportResult>> bulkImport(@RequestParam("file") MultipartFile file,
-			@RequestParam("spId") Long spId) {
+			@RequestParam("spId") String spId) {
 		return ResponseEntity.ok(ok("Bulk import completed", assetService.bulkImport(file, spId)));
 	}
 
@@ -233,7 +233,7 @@ public class AssetController {
 	 */
 	@GetMapping("/tickets/hardware-inprogress/{spUserId}")
 	public ResponseEntity<ApiResponse<List<TicketSummaryResponse>>> hardwareInProgressTickets(
-			@PathVariable Long spUserId, @RequestParam(required = false) String keyword) {
+			@PathVariable String spUserId, @RequestParam(required = false) String keyword) {
 		return ResponseEntity.ok(
 				ok("Hardware IN_PROGRESS tickets", assetService.getHardwareInProgressTicketsForSp(spUserId, keyword)));
 	}

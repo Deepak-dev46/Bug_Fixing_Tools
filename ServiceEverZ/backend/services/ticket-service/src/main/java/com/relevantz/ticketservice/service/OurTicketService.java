@@ -32,12 +32,12 @@ public interface OurTicketService {
 
     TicketResponse submitDraft(SubmitTicketRequest request);
 
-    List<TicketResponse> getTicketsByUser(Long userId);
+    List<TicketResponse> getTicketsByUser(String userId);
 
     // ✅ FIX: Added supportPersonName parameter so history records real agent name
-    TicketResponse resolveTicket(Long ticketId, String resolutionMessage, Long supportPersonId, String supportPersonName);
+    TicketResponse resolveTicket(Long ticketId, String resolutionMessage, String supportPersonId, String supportPersonName);
 
-    TicketResponse userAcknowledge(Long ticketId, Long userId);
+    TicketResponse userAcknowledge(Long ticketId, String userId);
 
     // ✅ No-login acknowledgement via the button link in the resolution email
     TicketResponse acknowledgeByToken(String token);

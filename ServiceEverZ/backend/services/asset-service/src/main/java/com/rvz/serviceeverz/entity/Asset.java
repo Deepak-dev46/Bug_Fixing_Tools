@@ -52,14 +52,14 @@ public class Asset {
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 30)
-	private AssetStatus status = AssetStatus.AVAILABLE;
+	private AssetStatus status = AssetStatus.AVAILABLE; 
 
 	@Column(name = "assigned_to_user_id")
-	private Long assignedToUserId;
+	private String assignedToUserId;
 	@Column(columnDefinition = "TEXT")
 	private String notes;
 	@Column(name = "added_by_sp_id")
-	private Long addedBySpId;
+	private String addedBySpId;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "ownership_type", nullable = false, length = 20)
@@ -259,11 +259,11 @@ public class Asset {
 		status = v;
 	}
 
-	public Long getAssignedToUserId() {
+	public String getAssignedToUserId() {
 		return assignedToUserId;
 	}
 
-	public void setAssignedToUserId(Long v) {
+	public void setAssignedToUserId(String v) {
 		assignedToUserId = v;
 	}
 
@@ -275,11 +275,11 @@ public class Asset {
 		notes = v;
 	}
 
-	public Long getAddedBySpId() {
+	public String getAddedBySpId() {
 		return addedBySpId;
 	}
 
-	public void setAddedBySpId(Long v) {
+	public void setAddedBySpId(String v) {
 		addedBySpId = v;
 	}
 

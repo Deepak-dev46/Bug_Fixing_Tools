@@ -23,7 +23,7 @@ public class RentalExpiryScheduler {
  
     // Manager userId — email resolved from UMS DB at runtime
     @Value("${notification.manager.user-id}")
-    private Long managerUserId;
+    private String managerUserId;
  
     public RentalExpiryScheduler(AssetRepository assetRepo,
                                   AssetNotificationService notifService) {

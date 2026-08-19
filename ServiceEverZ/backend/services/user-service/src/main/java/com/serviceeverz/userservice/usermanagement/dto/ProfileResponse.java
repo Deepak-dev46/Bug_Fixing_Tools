@@ -4,8 +4,8 @@ import com.serviceeverz.userservice.usermanagement.entity.User;
  
 public class ProfileResponse {
  
-    private Long   id;
-    private Long   employeeId;
+    private String   id;
+    private String   employeeId;
     private String firstName;
     private String lastName;
     private String email;
@@ -56,8 +56,8 @@ public class ProfileResponse {
     }
  
     // Getters
-    public Long    getId()              { return id; }
-    public Long    getEmployeeId()      { return employeeId; }
+    public String    getId()              { return id; }
+    public String    getEmployeeId()      { return employeeId; }
     public String  getFirstName()       { return firstName; }
     public String  getLastName()        { return lastName; }
     public String  getEmail()           { return email; }

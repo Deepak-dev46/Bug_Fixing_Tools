@@ -38,7 +38,7 @@ public class ChangePlan {
 	@Column(name = "planned_end_time", nullable = false)
 	private LocalDateTime plannedEndTime;
 	@Column(name = "created_by_sp_id", nullable = false)
-	private Long createdBySpId;
+	private String createdBySpId;
 	@Column(name = "submitted_at")
 	private LocalDateTime submittedAt;
 	@Column(name = "decision_at")
@@ -144,11 +144,11 @@ public class ChangePlan {
 		this.plannedEndTime = v;
 	}
 
-	public Long getCreatedBySpId() {
+	public String getCreatedBySpId() {
 		return createdBySpId;
 	}
 
-	public void setCreatedBySpId(Long v) {
+	public void setCreatedBySpId(String v) {
 		this.createdBySpId = v;
 	}
 

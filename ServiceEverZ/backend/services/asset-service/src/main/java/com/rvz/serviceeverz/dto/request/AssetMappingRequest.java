@@ -6,9 +6,9 @@ public class AssetMappingRequest {
 	@NotNull(message = "Asset ID is required")
 	private Long assetId;
 	private Long ticketId;
-	private Long requestedByUserId;
+	private String requestedByUserId;
 	@NotNull(message = "Assigned SP ID is required")
-	private Long assignedBySpId;
+	private String assignedBySpId;
 	private String spRemarks;
 
 	public Long getAssetId() {
@@ -27,19 +27,19 @@ public class AssetMappingRequest {
 		ticketId = v;
 	}
 
-	public Long getRequestedByUserId() {
+	public String getRequestedByUserId() {
 		return requestedByUserId;
 	}
 
-	public void setRequestedByUserId(Long v) {
+	public void setRequestedByUserId(String v) {
 		requestedByUserId = v;
 	}
 
-	public Long getAssignedBySpId() {
+	public String getAssignedBySpId() {
 		return assignedBySpId;
 	}
 
-	public void setAssignedBySpId(Long v) {
+	public void setAssignedBySpId(String v) {
 		assignedBySpId = v;
 	}
 

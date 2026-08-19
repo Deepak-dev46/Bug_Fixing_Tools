@@ -112,7 +112,7 @@ public class ProjectStatusReportServiceImpl implements IProjectStatusReportServi
                 return "projectName";
         }
     }
- 
+  
     private List<ProjectStatusReportRow> buildRows(List<Project> projects) {
         Map<Long, UserResponse> usersById = resolveUserLookup();
  

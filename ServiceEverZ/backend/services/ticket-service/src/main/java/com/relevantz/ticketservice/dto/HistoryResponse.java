@@ -10,7 +10,7 @@ public class HistoryResponse {
     private Long id;
     private Long ticketId;
     private TicketStatus status;
-    private Long changedBy;
+    private String changedBy;
     private String remarks;
     private LocalDateTime createdAt;
     private String createdByName;
@@ -52,7 +52,7 @@ public class HistoryResponse {
 		this.status = status;
 	}
 
-	public void setChangedBy(Long changedBy) {
+	public void setChangedBy(String changedBy) {
 		this.changedBy = changedBy;
 	}
 
@@ -66,7 +66,7 @@ public class HistoryResponse {
 
 	public Long getTicketId() { return ticketId; }
     public TicketStatus getStatus() { return status; }
-    public Long getChangedBy() { return changedBy; }
+    public String getChangedBy() { return changedBy; }
     public String getRemarks() { return remarks; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 }

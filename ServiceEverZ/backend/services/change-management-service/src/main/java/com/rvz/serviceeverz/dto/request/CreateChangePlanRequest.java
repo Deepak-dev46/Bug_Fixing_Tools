@@ -18,7 +18,7 @@ public class CreateChangePlanRequest {
 	@NotNull(message = "Planned end time is required")
 	private LocalDateTime plannedEndTime;
 	@NotNull(message = "SP ID is required")
-	private Long createdBySpId;
+	private String createdBySpId;
 
 	public CreateChangePlanRequest() {}
 
@@ -34,6 +34,6 @@ public class CreateChangePlanRequest {
 	public void setPlannedStartTime(LocalDateTime v) { plannedStartTime = v; }
 	public LocalDateTime getPlannedEndTime() { return plannedEndTime; }
 	public void setPlannedEndTime(LocalDateTime v) { plannedEndTime = v; }
-	public Long getCreatedBySpId() { return createdBySpId; }
-	public void setCreatedBySpId(Long v) { createdBySpId = v; }
+	public String getCreatedBySpId() { return createdBySpId; }
+	public void setCreatedBySpId(String v) { createdBySpId = v; }
 }

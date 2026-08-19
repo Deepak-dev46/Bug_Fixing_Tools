@@ -21,14 +21,14 @@ public class TicketComment {
     @Column(name = "ticket_id")
     private Long ticketId;
 
-    private Long userId;
+    private String userId;
 
     @Column(columnDefinition = "TEXT")
     private String comment;
 
     private LocalDateTime createdAt;
 
-    private Long createdBy;
+    private String createdBy;
     private String authorName;
     private String authorRole;
 
@@ -76,8 +76,8 @@ public class TicketComment {
     public Long getTicketId() { return ticketId; }
     public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public String getComment() { return comment; }
     public void setComment(String comment) { this.comment = comment; }
@@ -85,6 +85,6 @@ public class TicketComment {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
-    public Long getCreatedBy() { return createdBy; }
-    public void setCreatedBy(Long createdBy) { this.createdBy = createdBy; }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
 }

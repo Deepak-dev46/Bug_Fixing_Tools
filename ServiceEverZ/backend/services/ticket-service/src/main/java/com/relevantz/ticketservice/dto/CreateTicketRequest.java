@@ -21,8 +21,8 @@ public class CreateTicketRequest {
     // ── Requester ─────────────────────────────────────────────────────────────
     // Our frontend sends requestedById; their frontend sends requesterId.
     // getEffectiveRequesterId() returns whichever is set.
-    private Long   requestedById;   // our frontend
-    private Long   requesterId;     // their frontend (backward compat)
+    private String   requestedById;   // our frontend
+    private String   requesterId;     // their frontend (backward compat)
     private String requestedByName; // our frontend
     private String requesterName;   // their frontend (backward compat)
 
@@ -67,7 +67,7 @@ public class CreateTicketRequest {
 
     // ── Helpers: resolve the correct requester fields ────────────────────────
     /** Returns requestedById if set, otherwise requesterId (their field). */
-    public Long getEffectiveRequesterId() {
+    public String getEffectiveRequesterId() {
         return requestedById != null ? requestedById : requesterId;
     }
     /** Returns requestedByName if set, otherwise requesterName. */
@@ -84,10 +84,10 @@ public class CreateTicketRequest {
     }
 
     // ── Getters / Setters ─────────────────────────────────────────────────────
-    public Long    getRequestedById()            { return requestedById; }
-    public void    setRequestedById(Long v)      { this.requestedById = v; }
-    public Long    getRequesterId()              { return requesterId; }
-    public void    setRequesterId(Long v)        { this.requesterId = v; }
+    public String    getRequestedById()            { return requestedById; }
+    public void    setRequestedById(String v)      { this.requestedById = v; }
+    public String    getRequesterId()              { return requesterId; }
+    public void    setRequesterId(String v)        { this.requesterId = v; }
     public String  getRequestedByName()          { return requestedByName; }
     public void    setRequestedByName(String v)  { this.requestedByName = v; }
     public String  getRequesterName()            { return requesterName; }

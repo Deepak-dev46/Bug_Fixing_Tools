@@ -74,7 +74,7 @@ public class UserServiceImpl implements IUserService {
     private final RoleServiceClient roleServiceClient;
     private final KeycloakAdminService keycloakAdminService;
     private static final Logger log = LoggerFactory.getLogger(UserServiceImpl.class);
-    private final UserEventPublisher userEventPublisher;
+    private final UserEventPublisher userEventPublisher; 
 
  
     public UserServiceImpl(
@@ -90,7 +90,7 @@ public class UserServiceImpl implements IUserService {
             IPasswordPolicyService passwordPolicyService,
             RoleServiceClient roleServiceClient,
 
-            KeycloakAdminService keycloakAdminService
+            KeycloakAdminService keycloakAdminService,
 
             UserEventPublisher userEventPublisher
     ) {
@@ -114,12 +114,12 @@ public class UserServiceImpl implements IUserService {
  
     // ── Helpers ──────────────────────────────────────────────────────────────
  
-    private synchronized Long nextEmployeeId() {
-        return repo.findAll()
-                .stream()
-                .mapToLong(User::getEmployeeId)
-                .max()
-                .orElse(10000L) + 1;
+    private synchronized String nextEmployeeId() {
+        List<User> users=  repo.findAll();
+        User currentUser=users.get(users.size()-1);
+        String currentId=currentUser.getId();
+        String nextId = currentId.substring(0,currentId.length()-1)+(currentId.charAt(currentId.length()-1)+1);
+        return nextId;
     }
  
     private DepartmentEntity getDepartmentOrThrow(Long departmentId) {
@@ -229,7 +229,7 @@ public class UserServiceImpl implements IUserService {
     // ── Create ────────────────────────────────────────────────────────────────
  
     @Override
-    public UserResponse createUser(CreateUserRequest req, Long adminId, String adminEmail) {
+    public UserResponse createUser(CreateUserRequest req, String adminId, String adminEmail) {
         if (repo.existsByEmail(req.getEmail())) {
             throw new BusinessException("Email already exists");
         }
@@ -244,7 +244,7 @@ public class UserServiceImpl implements IUserService {
             location = getLocationOrThrow(req.getLocationId());
         }
  
-        long empId = nextEmployeeId();
+        String empId = nextEmployeeId();
         String tempPassword = generateTempPassword();
  
         User u = new User();
@@ -258,7 +258,7 @@ public class UserServiceImpl implements IUserService {
         u.setLocation(location);
         u.setFirstLogin(true);
         u.setStatus(UserStatus.PENDINGACTIVATION);
-        u.setCreatedBy(adminId == null ? 0L : adminId);
+        u.setCreatedBy(adminId == null ? "0" : adminId);
  
         // ── Set temporary user / expiry ─────────────────────────────────────
         u.setTemporary(Boolean.TRUE.equals(req.getIsTemporary()));
@@ -301,7 +301,7 @@ public class UserServiceImpl implements IUserService {
     }
  
     @Override
-    public List<UserResponse> createBulkUsers(List<CreateUserRequest> requests, Long adminId, String adminEmail) {
+    public List<UserResponse> createBulkUsers(List<CreateUserRequest> requests, String adminId, String adminEmail) {
         List<UserResponse> responses = new ArrayList<>();
         for (CreateUserRequest req : requests) {
             try {
@@ -313,7 +313,7 @@ public class UserServiceImpl implements IUserService {
     }
  
    @Override
-    public CsvUploadResponse createUsersFromCsv(MultipartFile file, Long adminId, String adminEmail) {
+    public CsvUploadResponse createUsersFromCsv(MultipartFile file, String adminId, String adminEmail) {
         List<UserResponse> created = new ArrayList<>();
         List<String> failed = new ArrayList<>();
  
@@ -389,7 +389,7 @@ public class UserServiceImpl implements IUserService {
                         continue;
                     }
  
-                    long empId = nextEmployeeId();
+                    String empId = nextEmployeeId();
                     String tempPw = generateTempPassword();
  
                     User u = new User();
@@ -403,7 +403,7 @@ public class UserServiceImpl implements IUserService {
                     u.setLocation(location);
                     u.setFirstLogin(true);
                     u.setStatus(UserStatus.PENDINGACTIVATION);
-                    u.setCreatedBy(adminId == null ? 0L : adminId);
+                    u.setCreatedBy(adminId == null ? "0" : adminId);
  
                     User saved = repo.save(u);
 
@@ -453,7 +453,7 @@ public class UserServiceImpl implements IUserService {
     }
  
     @Override
-    public UserResponse getUserById(Long id) {
+    public UserResponse getUserById(String id) {
         return UserResponse.fromUser(
                 repo.findById(id)
                         .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id))
@@ -473,7 +473,7 @@ public class UserServiceImpl implements IUserService {
     public Page<UserResponse> getUsers(String search, String department, UserStatus status,
                                        Long roleId, Boolean hasNoRole, Pageable pageable) {
  
-        Set<Long> roleUserIds = null;
+        Set<String> roleUserIds = null;
         if (roleId != null) {
             try {
                 roleUserIds = new HashSet<>(roleServiceClient.getUserIdsByRole(roleId));
@@ -482,7 +482,7 @@ public class UserServiceImpl implements IUserService {
             }
         }
  
-        Set<Long> usersWithAnyRole = null;
+        Set<String> usersWithAnyRole = null;
         if (Boolean.TRUE.equals(hasNoRole)) {
             try {
                 usersWithAnyRole = new HashSet<>(roleServiceClient.getAllAssignedUserIds());
@@ -491,8 +491,8 @@ public class UserServiceImpl implements IUserService {
             }
         }
  
-        final Set<Long> finalRoleUserIds = roleUserIds;
-        final Set<Long> finalUsersWithRole = usersWithAnyRole;
+        final Set<String> finalRoleUserIds = roleUserIds;
+        final Set<String> finalUsersWithRole = usersWithAnyRole;
  
         List<User> allUsers = repo.findByFilters(search, department, status, Pageable.unpaged()).getContent();
  
@@ -517,7 +517,7 @@ public class UserServiceImpl implements IUserService {
  // ── Update ────────────────────────────────────────────────────────────────
  
     @Override
-    public UserResponse updateUser(Long id, UpdateUserRequest req, String adminEmail) {
+    public UserResponse updateUser(String id, UpdateUserRequest req, String adminEmail) {
         User u = repo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
  
@@ -593,7 +593,7 @@ public class UserServiceImpl implements IUserService {
     }
  
     @Override
-    public UserResponse mapLocation(Long userId, Long locationId, String adminEmail) {
+    public UserResponse mapLocation(String userId, Long locationId, String adminEmail) {
         User user = repo.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
         user.setLocation(getLocationOrThrow(locationId));
@@ -602,7 +602,7 @@ public class UserServiceImpl implements IUserService {
  
     // ── NEW: extend a temporary user's expiry and re-enable if disabled ───────
     @Override
-    public UserResponse extendUserExpiry(Long id, LocalDateTime newExpiryDate, String adminEmail) {
+    public UserResponse extendUserExpiry(String id, LocalDateTime newExpiryDate, String adminEmail) {
         User u = repo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
  
@@ -643,10 +643,10 @@ public class UserServiceImpl implements IUserService {
                 : List.of("ITSM_MANAGER", "APPROVAL_MANAGER_L1", "APPROVAL_MANAGER_L2", "RESOURCE_OWNER");
  
         try {
-            Set<Long> managerUserIds = new java.util.HashSet<>();
+            Set<String> managerUserIds = new java.util.HashSet<>();
  
             for (String roleName : managerRoles) {
-                List<Long> ids = roleServiceClient.getUserIdsByRoleName(roleName);
+                List<String> ids = roleServiceClient.getUserIdsByRoleName(roleName);
                 managerUserIds.addAll(ids);
             }
  
@@ -666,7 +666,7 @@ public class UserServiceImpl implements IUserService {
     // ── NEW: get all users whose managerId = given managerId ──────────────────
  
     @Override
-    public List<UserResponse> getUsersByManager(Long managerId) {
+    public List<UserResponse> getUsersByManager(String managerId) {
         return repo.findByManagerId(managerId)
                 .stream()
                 .map(UserResponse::fromUser)
@@ -676,7 +676,7 @@ public class UserServiceImpl implements IUserService {
     // ── Status / security ─────────────────────────────────────────────────────
  
     @Override
-    public void disableUser(Long id, String adminEmail) {
+    public void disableUser(String id, String adminEmail) {
         User u = repo.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
         u.setStatus(UserStatus.DISABLED);
@@ -693,7 +693,7 @@ public class UserServiceImpl implements IUserService {
     }
  
     @Override
-    public boolean isUserActive(Long id) {
+    public boolean isUserActive(String id) {
         return repo.findById(id)
                 .map(u -> {
                     boolean statusOk = u.getStatus() == UserStatus.ACTIVE
@@ -743,7 +743,7 @@ public class UserServiceImpl implements IUserService {
     // ── Delete ────────────────────────────────────────────────────────────────
  
     @Override
-    public String deleteUserById(Long id) {
+    public String deleteUserById(String id) {
         User u = repo.findById(id).orElse(null);
         if (u == null) return "No User Found";
         String email = u.getEmail();

@@ -28,7 +28,7 @@ public class CreateUserTask {
     @SuppressWarnings("unchecked")
     public void execute(ProcessContext kcontext) {
         CreateUserRequest request = (CreateUserRequest) kcontext.getVariable("createUserRequest");
-        Long adminId = (Long) kcontext.getVariable("adminId");
+        String adminId = (String) kcontext.getVariable("adminId");
         String adminEmail = (String) kcontext.getVariable("adminEmail");
         Map<String, Object> results = (Map<String, Object>) kcontext.getVariable("resultHolder");
 

@@ -30,7 +30,7 @@ public class FreezeWindow {
     @Column(name = "freeze_end", nullable = false)
     private LocalDateTime freezeEnd;
     @Column(name = "created_by_manager_id", nullable = false)
-    private Long createdByManagerId;
+    private String createdByManagerId;
     @Column(name = "notification_sent")
     private Boolean notificationSent;
     @Column(name = "created_at", updatable = false)
@@ -92,11 +92,11 @@ public class FreezeWindow {
         this.freezeEnd = v;
     }
 
-    public Long getCreatedByManagerId() {
+    public String getCreatedByManagerId() {
         return createdByManagerId;
     }
 
-    public void setCreatedByManagerId(Long v) {
+    public void setCreatedByManagerId(String v) {
         this.createdByManagerId = v;
     }
 

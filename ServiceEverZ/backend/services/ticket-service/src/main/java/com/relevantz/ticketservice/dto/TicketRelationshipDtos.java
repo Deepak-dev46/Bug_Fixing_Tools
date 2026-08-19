@@ -32,7 +32,7 @@ public final class TicketRelationshipDtos {
         private Long targetTicketId;
         private RelationshipType relationshipType;
         private String notes;
-        private Long createdBy;
+        private String createdBy;
 
         public Long getTargetTicketId()              { return targetTicketId; }
         public void setTargetTicketId(Long v)        { this.targetTicketId = v; }
@@ -40,8 +40,8 @@ public final class TicketRelationshipDtos {
         public void setRelationshipType(RelationshipType v) { this.relationshipType = v; }
         public String getNotes()                     { return notes; }
         public void setNotes(String v)               { this.notes = v; }
-        public Long getCreatedBy()                   { return createdBy; }
-        public void setCreatedBy(Long v)             { this.createdBy = v; }
+        public String getCreatedBy()                   { return createdBy; }
+        public void setCreatedBy(String v)             { this.createdBy = v; }
     }
 
     /** Response returned for a single relationship record. */
@@ -200,14 +200,14 @@ public final class TicketRelationshipDtos {
         /** The ticket to be closed as a duplicate. */
         private Long duplicateTicketId;
         /** Support agent user id. */
-        private Long mergedBy;
+        private String mergedBy;
 
         public Long getOriginalTicketId()    { return originalTicketId; }
         public void setOriginalTicketId(Long v) { this.originalTicketId = v; }
         public Long getDuplicateTicketId()   { return duplicateTicketId; }
         public void setDuplicateTicketId(Long v) { this.duplicateTicketId = v; }
-        public Long getMergedBy()            { return mergedBy; }
-        public void setMergedBy(Long v)      { this.mergedBy = v; }
+        public String getMergedBy()            { return mergedBy; }
+        public void setMergedBy(String v)      { this.mergedBy = v; }
     }
 
     // =========================================================================
@@ -231,12 +231,12 @@ public final class TicketRelationshipDtos {
     /** Request body for POST /api/tickets/{id}/split */
     public static class SplitTicketRequest {
         private List<ChildTicketSpec> children;
-        private Long splitBy;
+        private String splitBy;
 
         public List<ChildTicketSpec> getChildren() { return children; }
         public void setChildren(List<ChildTicketSpec> v) { this.children = v; }
-        public Long getSplitBy()                   { return splitBy; }
-        public void setSplitBy(Long v)             { this.splitBy = v; }
+        public String getSplitBy()                   { return splitBy; }
+        public void setSplitBy(String v)             { this.splitBy = v; }
     }
 
     // =========================================================================

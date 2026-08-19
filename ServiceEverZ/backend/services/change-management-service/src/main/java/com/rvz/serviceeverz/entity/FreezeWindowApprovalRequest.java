@@ -36,14 +36,14 @@ public class FreezeWindowApprovalRequest {
     private LocalDateTime freezeEnd;
 
     @Column(name = "requested_by_manager_id", nullable = false)
-    private Long requestedByManagerId;
+    private String requestedByManagerId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private FreezeApprovalStatus status;
 
     @Column(name = "decided_by_manager_id")
-    private Long decidedByManagerId;
+    private String decidedByManagerId;
 
     @Column(name = "decision_comment", columnDefinition = "TEXT")
     private String decisionComment;
@@ -85,14 +85,14 @@ public class FreezeWindowApprovalRequest {
     public LocalDateTime getFreezeEnd() { return freezeEnd; }
     public void setFreezeEnd(LocalDateTime v) { this.freezeEnd = v; }
 
-    public Long getRequestedByManagerId() { return requestedByManagerId; }
-    public void setRequestedByManagerId(Long v) { this.requestedByManagerId = v; }
+    public String getRequestedByManagerId() { return requestedByManagerId; }
+    public void setRequestedByManagerId(String v) { this.requestedByManagerId = v; }
 
     public FreezeApprovalStatus getStatus() { return status; }
     public void setStatus(FreezeApprovalStatus v) { this.status = v; }
 
-    public Long getDecidedByManagerId() { return decidedByManagerId; }
-    public void setDecidedByManagerId(Long v) { this.decidedByManagerId = v; }
+    public String getDecidedByManagerId() { return decidedByManagerId; }
+    public void setDecidedByManagerId(String v) { this.decidedByManagerId = v; }
 
     public String getDecisionComment() { return decisionComment; }
     public void setDecisionComment(String v) { this.decisionComment = v; }

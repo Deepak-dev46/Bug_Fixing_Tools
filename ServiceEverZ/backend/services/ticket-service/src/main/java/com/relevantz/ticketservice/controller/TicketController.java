@@ -76,7 +76,7 @@ public class TicketController {
     }
  
     @GetMapping("/my-drafts")
-    public ResponseEntity<?> getDraftsByUser(@RequestParam Long userId) {
+    public ResponseEntity<?> getDraftsByUser(@RequestParam String userId) {
         List<Ticket> drafts = ticketRepository.findByUserIdAndDraftTrue(userId);
         return ResponseEntity.ok(drafts);
     }
@@ -107,7 +107,7 @@ public class TicketController {
     }
 
     @GetMapping("/user-tickets")
-    public ResponseEntity<ApiResponse<List<TicketResponse>>> getUserTickets(@RequestParam Long userId) {
+    public ResponseEntity<ApiResponse<List<TicketResponse>>> getUserTickets(@RequestParam String userId) {
         List<TicketResponse> data = ourService.getTicketsByUser(userId);
         return ResponseEntity.ok(ok("Tickets fetched", data));
     }
@@ -117,8 +117,8 @@ public class TicketController {
             @PathVariable Long id,
             @RequestBody Map<String, Object> body) {
         String resolutionMessage = (String) body.get("resolutionMessage");
-        Long supportPersonId = body.get("supportPersonId") != null
-                ? Long.parseLong(body.get("supportPersonId").toString()) : null;
+        String supportPersonId = body.get("supportPersonId") != null
+                ? (body.get("supportPersonId").toString()) : null;
         String supportPersonName = body.get("supportPersonName") != null
                 ? body.get("supportPersonName").toString() : null;
         if (resolutionMessage == null || resolutionMessage.isBlank()) {
@@ -135,8 +135,8 @@ public class TicketController {
     public ResponseEntity<ApiResponse<TicketResponse>> userAcknowledge(
             @PathVariable Long id,
             @RequestBody Map<String, Object> body) {
-        Long userId = body.get("userId") != null
-                ? Long.parseLong(body.get("userId").toString()) : null;
+        String userId = body.get("userId") != null
+                ? (body.get("userId").toString()) : null;
         TicketResponse data = ourService.userAcknowledge(id, userId);
         return ResponseEntity.ok(ok("Acknowledgement recorded — support notified", data));
     }
@@ -180,12 +180,12 @@ public class TicketController {
     }
      
     @GetMapping("/my")
-    public ResponseEntity<List<TicketResponse>> getMyTickets(@RequestParam Long userId) {
+    public ResponseEntity<List<TicketResponse>> getMyTickets(@RequestParam String userId) {
         return ResponseEntity.ok(service.getMyTickets(userId));
     }
  
     @GetMapping("/assigned")
-    public ResponseEntity<List<TicketResponse>> getAssignedTickets(@RequestParam Long assigneeId) {
+    public ResponseEntity<List<TicketResponse>> getAssignedTickets(@RequestParam String assigneeId) {
         return ResponseEntity.ok(service.getAssignedTickets(assigneeId));
     }
  
@@ -236,7 +236,7 @@ public class TicketController {
             status = TicketStatus.OPEN;
         }
 
-        Long changedBy = body.get("changedBy") instanceof Number n ? n.longValue() : 0L;
+        String changedBy = body.get("changedBy") instanceof String n ? n : "0";
         String changedByName = body.get("changedByName") != null
                 ? body.get("changedByName").toString() : "System";
         String remarks = body.get("remarks") != null
@@ -255,7 +255,7 @@ public class TicketController {
  
     @PutMapping("/{id}/assign")
     public ResponseEntity<?> assignTicket(@PathVariable Long id, @RequestBody Map<String, Object> body) {
-        Long assigneeId       = Long.valueOf(body.get("assigneeId").toString());
+        String assigneeId       = String.valueOf(body.get("assigneeId").toString());
         String name           = body.getOrDefault("assigneeName", "").toString();
         String assignedByName = body.get("assignedByName") != null
                 ? body.get("assignedByName").toString() : null;

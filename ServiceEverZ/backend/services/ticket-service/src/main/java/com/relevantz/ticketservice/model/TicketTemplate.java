@@ -24,7 +24,7 @@ public class TicketTemplate {
     private Long templateId;
  
     // ── Owner — templates are visible only to the requester who saved them ──
-    private Long requesterId;
+    private String requesterId;
  
     private String templateName;
  
@@ -63,8 +63,8 @@ public class TicketTemplate {
  
     public Long getTemplateId()                    { return templateId; }
     public void setTemplateId(Long v)               { this.templateId = v; }
-    public Long getRequesterId()                    { return requesterId; }
-    public void setRequesterId(Long v)              { this.requesterId = v; }
+    public String getRequesterId()                    { return requesterId; }
+    public void setRequesterId(String v)              { this.requesterId = v; }
     public String getTemplateName()                 { return templateName; }
     public void setTemplateName(String v)           { this.templateName = v; }
     public Long getTypeId()                         { return typeId; }

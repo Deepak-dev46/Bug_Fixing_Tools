@@ -31,7 +31,7 @@ public class HistoryService {
     public void saveHistory(Long ticketId,
                             TicketStatus status,
                             String remarks,
-                            Long changedBy) {
+                            String changedBy) {
 
         TicketHistory history = new TicketHistory();
         history.setTicketId(ticketId);

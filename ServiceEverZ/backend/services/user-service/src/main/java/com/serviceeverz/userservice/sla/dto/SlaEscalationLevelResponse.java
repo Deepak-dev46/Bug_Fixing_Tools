@@ -12,7 +12,7 @@ public class SlaEscalationLevelResponse {
     private TicketPriority priority;
     private int escalationLevel;
     private String escalationLevelLabel; // "L1 — First Escalation"
-    private Long userId;
+    private String userId;
     private String userName;
     private String userEmail;
     private String role;
@@ -41,7 +41,7 @@ public class SlaEscalationLevelResponse {
     public TicketPriority getPriority() { return priority; }
     public int getEscalationLevel() { return escalationLevel; }
     public String getEscalationLevelLabel() { return escalationLevelLabel; }
-    public Long getUserId() { return userId; }
+    public String getUserId() { return userId; }
     public String getUserName() { return userName; }
     public String getUserEmail() { return userEmail; }
     public String getRole() { return role; }

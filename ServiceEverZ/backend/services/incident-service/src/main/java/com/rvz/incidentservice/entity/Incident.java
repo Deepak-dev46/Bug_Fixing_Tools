@@ -27,7 +27,7 @@ public class Incident {
 
     // ── Requester ─────────────────────────────────────────────────────────────
     @Column(name = "user_id")
-    private Long userId;
+    private String userId;
 
     @Column(name = "requester_name")
     private String requesterName;
@@ -76,7 +76,7 @@ public class Incident {
 
     // ── Assignment ────────────────────────────────────────────────────────────
     @Column(name = "assigned_to")
-    private Long assignedTo;      // support_personnel user_id (direct, no L1/L2)
+    private String assignedTo;      // support_personnel user_id (direct, no L1/L2)
 
     @Column(name = "assigned_to_name")
     private String assignedToName;
@@ -110,8 +110,8 @@ public class Incident {
     public String getTicketType() { return ticketType; }
     public void setTicketType(String ticketType) { this.ticketType = ticketType; }
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public String getRequesterName() { return requesterName; }
     public void setRequesterName(String requesterName) { this.requesterName = requesterName; }
@@ -155,8 +155,8 @@ public class Incident {
     public String getAttachmentPath() { return attachmentPath; }
     public void setAttachmentPath(String attachmentPath) { this.attachmentPath = attachmentPath; }
 
-    public Long getAssignedTo() { return assignedTo; }
-    public void setAssignedTo(Long assignedTo) { this.assignedTo = assignedTo; }
+    public String getAssignedTo() { return assignedTo; }
+    public void setAssignedTo(String assignedTo) { this.assignedTo = assignedTo; }
 
     public String getAssignedToName() { return assignedToName; }
     public void setAssignedToName(String assignedToName) { this.assignedToName = assignedToName; }

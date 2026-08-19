@@ -10,12 +10,12 @@ import java.util.Optional;
 @Repository
 public interface TicketAssignmentRepository extends JpaRepository<TicketAssignment, Long> {
     Optional<TicketAssignment> findByTicketId(Long ticketId);
-    List<TicketAssignment> findBySupportPersonId(Long supportPersonId);
+    List<TicketAssignment> findBySupportPersonId(String supportPersonId);
     List<TicketAssignment> findByStatus(String status);
-    List<TicketAssignment> findBySupportPersonIdAndStatusNot(Long supportPersonId, String status);
+    List<TicketAssignment> findBySupportPersonIdAndStatusNot(String supportPersonId, String status);
     Optional<TicketAssignment> findByTicketIdAndTicketType(Long ticketId, String ticketType);
     List<TicketAssignment> findBySupportPersonIdAndStatusNotAndTicketType(
-            Long supportPersonId, String status, String ticketType);
+            String supportPersonId, String status, String ticketType);
      
 }
 

@@ -87,7 +87,7 @@ public byte[] generateRolesReport(String format, String sheetParam) throws Excep
     }
  
     List<User> users = userRepository.findAll();
-    Map<Long, User> userMap = new HashMap<>();
+    Map<String, User> userMap = new HashMap<>();
     for (User u : users) userMap.put(u.getId(), u);
  
     Map<String, Integer> roleCountMap = new LinkedHashMap<>();

@@ -169,7 +169,7 @@ public class TicketService {
 		return response;
 	}
  
-	public List<TicketResponse> getDraftsByUser(Long userId) {
+	public List<TicketResponse> getDraftsByUser(String userId) {
 		return ticketRepository.findByUserIdAndDraftTrueOrderByUpdatedAtDesc(userId).stream()
 				.map(ticket -> TicketResponse.from(ticket, List.of(), List.of(), List.of(), List.of(), null)).toList();
 	}
@@ -222,14 +222,14 @@ public class TicketService {
 	// ✅ NEW — called from TicketController POST /{id}/history
 	// Allows assignment-service and approval-service to write history rows
 	// without duplicating the TicketHistory entity
-	public void addHistoryEntry(Long ticketId, TicketStatus status, String remarks, Long changedBy,
+	public void addHistoryEntry(Long ticketId, TicketStatus status, String remarks, String changedBy,
 			String changedByName) {
 		try {
 			TicketHistory h = new TicketHistory();
 			h.setTicketId(ticketId);
 			h.setStatus(status);
 			h.setRemarks(remarks);
-			h.setChangedBy(changedBy != null ? changedBy : 0L);
+			h.setChangedBy(changedBy != null ? changedBy : "0");
 			h.setChangedByName(changedByName != null ? changedByName : "System");
 			h.setCreatedAt(LocalDateTime.now());
 			historyRepository.save(h);
@@ -332,7 +332,7 @@ public class TicketService {
 	 * via user-service. Falls back to a default if not found.
 	 * =========================================================
 	 */
-	private String resolveRequesterEmail(Long userId) {
+	private String resolveRequesterEmail(String userId) {
 		if (userId == null) {
 			return FALLBACK_REQUESTER_EMAIL;
 		}
@@ -402,7 +402,7 @@ public class TicketService {
 	 * ========================================================= ASSIGN
 	 * =========================================================
 	 */
- 	public TicketResponse assignTicket(Long id, Long assigneeId, String name, String assignedByName, boolean isManual) {
+ 	public TicketResponse assignTicket(Long id, String assigneeId, String name, String assignedByName, boolean isManual) {
  
  		Ticket ticket = findTicketOrThrow(id);
  		String agentLabel = (name != null && !name.isBlank()) ? name : "Agent";
@@ -417,8 +417,8 @@ public class TicketService {
  				ticket.setStatus(TicketStatus.IN_PROGRESS);
  				Ticket saved = ticketRepository.save(ticket);
  				recordHistory(saved, TicketStatus.ASSIGNED,
- 						"Ticket assigned to " + agentLabel + " by ITSM Manager " + assignedByName, 0L, assignedByName);
- 				recordHistory(saved, TicketStatus.IN_PROGRESS, "Status changed to In Progress", 0L, "System");
+ 						"Ticket assigned to " + agentLabel + " by ITSM Manager " + assignedByName, "0", assignedByName);
+ 				recordHistory(saved, TicketStatus.IN_PROGRESS, "Status changed to In Progress", "0", "System");
  				return TicketResponse.from(saved, List.of(), List.of(), List.of(), List.of(), null);
  			}
  		} else {
@@ -431,8 +431,8 @@ public class TicketService {
  				ticket.setStatus(TicketStatus.IN_PROGRESS);
  				Ticket saved = ticketRepository.save(ticket);
  				recordHistory(saved, TicketStatus.ASSIGNED,
- 						"Ticket acknowledged and assigned to " + agentLabel, 0L, agentLabel);
- 				recordHistory(saved, TicketStatus.IN_PROGRESS, "Status changed to In Progress", 0L, agentLabel);
+ 						"Ticket acknowledged and assigned to " + agentLabel, "0", agentLabel);
+ 				recordHistory(saved, TicketStatus.IN_PROGRESS, "Status changed to In Progress", "0", agentLabel);
  				return TicketResponse.from(saved, List.of(), List.of(), List.of(), List.of(), null);
  			}
  		}
@@ -484,13 +484,13 @@ public class TicketService {
 	 * (FIXED) =========================================================
 	 */
  
-	private void recordHistory(Ticket t, TicketStatus status, String msg, Long userId, String userName) {
+	private void recordHistory(Ticket t, TicketStatus status, String msg, String userId, String userName) {
 	    try {
 	        TicketHistory h = new TicketHistory();
 	        h.setTicketId(t.getTicketId());
 	        h.setStatus(status);
 	        h.setRemarks(msg);
-	        h.setChangedBy(userId != null ? userId : 0L);
+	        h.setChangedBy(userId != null ? userId : "0");
 	        h.setChangedByName(userName != null ? userName : "System");
 	        h.setCreatedAt(LocalDateTime.now());
 	        historyRepository.save(h);
@@ -502,7 +502,7 @@ public class TicketService {
  
 	// ✅ Backward compatibility
 	private void recordHistory(Ticket t, TicketStatus status, String msg) {
-		recordHistory(t, status, msg, 0L, "System");
+		recordHistory(t, status, msg, "0", "System");
 	}
  
 	public TicketResponse pauseTicket(Long id, UpdateTicketStatusRequest req) {
@@ -601,7 +601,7 @@ public class TicketService {
 	 * =========================================================
 	 */
 	@Transactional(readOnly = true)
-	public List<TicketResponse> getMyTickets(Long userId) {
+	public List<TicketResponse> getMyTickets(String userId) {
  
 		return ticketRepository.findByUserIdOrderByUpdatedAtDesc(userId).stream()
 				.map(ticket -> TicketResponse.from(ticket, List.of(), // attachments not needed
@@ -617,7 +617,7 @@ public class TicketService {
 	 * =========================================================
 	 */
 	@Transactional(readOnly = true)
-	public List<TicketResponse> getAssignedTickets(Long assigneeId) {
+	public List<TicketResponse> getAssignedTickets(String assigneeId) {
  
 		return ticketRepository.findByAssigneeIdOrderByUpdatedAtDesc(assigneeId).stream()
 				.map(ticket -> TicketResponse.from(ticket, List.of(), // attachments

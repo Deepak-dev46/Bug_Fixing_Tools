@@ -67,7 +67,7 @@ public class TicketRelationshipController {
     @DeleteMapping("/duplicates/{scoreId}/dismiss")
     public ResponseEntity<ApiResponse<Void>> dismissDuplicate(
             @PathVariable Long scoreId,
-            @RequestParam(defaultValue = "0") Long reviewedBy) {
+            @RequestParam(defaultValue = "0") String reviewedBy) {
         service.dismissDuplicate(scoreId, reviewedBy);
         return ResponseEntity.ok(ok("Suggestion dismissed", null));
     }

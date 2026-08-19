@@ -17,7 +17,7 @@ public class ProjectMemberService {
 		this.memberRepository = memberRepository;
 	}
 
-	public List<Long> getProjectIdByUserId(Long userId) {
+	public List<Long> getProjectIdByUserId(String userId) {
 		List<ProjectMember> projects=memberRepository.findByUserIdAndActiveTrue(userId);
 		List<Long> ids= new ArrayList<>();
 		for (ProjectMember projectMember : projects) {

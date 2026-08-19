@@ -27,9 +27,9 @@ public class CreateProjectRequest {
     private String costGroup;
     private String division;
  
-    private Long resourceOwnerId;
-    private Long l1ManagerId;
-    private Long l2ManagerId;
+    private String resourceOwnerId;
+    private String l1ManagerId;
+    private String l2ManagerId;
  
     private String clientOwner;
     private String reportingDetails;
@@ -100,14 +100,14 @@ public class CreateProjectRequest {
     public String getDivision() { return division; }
     public void setDivision(String v) { this.division = v; }
  
-    public Long getResourceOwnerId() { return resourceOwnerId; }
-    public void setResourceOwnerId(Long v) { this.resourceOwnerId = v; }
+    public String getResourceOwnerId() { return resourceOwnerId; }
+    public void setResourceOwnerId(String v) { this.resourceOwnerId = v; }
  
-    public Long getL1ManagerId() { return l1ManagerId; }
-    public void setL1ManagerId(Long v) { this.l1ManagerId = v; }
+    public String getL1ManagerId() { return l1ManagerId; }
+    public void setL1ManagerId(String v) { this.l1ManagerId = v; }
  
-    public Long getL2ManagerId() { return l2ManagerId; }
-    public void setL2ManagerId(Long v) { this.l2ManagerId = v; }
+    public String getL2ManagerId() { return l2ManagerId; }
+    public void setL2ManagerId(String v) { this.l2ManagerId = v; }
  
     public String getClientOwner() { return clientOwner; }
     public void setClientOwner(String v) { this.clientOwner = v; }

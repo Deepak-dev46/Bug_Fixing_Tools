@@ -33,7 +33,7 @@ public class UserOnboardingWorkflowService {
     }
 
     public WorkflowResult startOnboarding(CreateUserRequest userDetails, Long roleId,
-                                           Long adminId, String adminEmail) {
+                                           String adminId, String adminEmail) {
 
         Map<String, Object> resultHolder = new ConcurrentHashMap<>();
 

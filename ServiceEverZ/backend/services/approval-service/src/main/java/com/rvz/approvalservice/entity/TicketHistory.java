@@ -26,7 +26,7 @@ public class TicketHistory {
     @Enumerated(EnumType.STRING)
     private TicketStatus status;
 
-    private Long changedBy;
+    private String changedBy;
 
     @Column(name = "changed_by_name")   // ✅ ADD THIS
     private String changedByName;
@@ -68,11 +68,11 @@ public class TicketHistory {
 		this.status = status;
 	}
 
-	public Long getChangedBy() {
+	public String getChangedBy() {
 		return changedBy;
 	}
 
-	public void setChangedBy(Long changedBy) {
+	public void setChangedBy(String changedBy) {
 		this.changedBy = changedBy;
 	}
 

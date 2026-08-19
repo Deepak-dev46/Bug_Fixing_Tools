@@ -41,7 +41,7 @@ public class SlaEscalationLevel {
  
     /** User ID who receives this escalation (from user-service). */
     @Column(nullable = false)
-    private Long userId;
+    private String userId;
  
     /** Display name (denormalized for fast lookup). */
     @Column(nullable = false, length = 120)
@@ -68,8 +68,8 @@ public class SlaEscalationLevel {
     public int getEscalationLevel() { return escalationLevel; }
     public void setEscalationLevel(int escalationLevel) { this.escalationLevel = escalationLevel; }
  
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
  
     public String getUserName() { return userName; }
     public void setUserName(String userName) { this.userName = userName; }

@@ -27,5 +27,5 @@ public interface SupportResourceService {
     /** Used by ticket auto-assignment to filter out unavailable resources. */
     List<Long> getUserIdsOnLeave();
 
-    boolean isUserAvailable(Long userId);
+    boolean isUserAvailable(String userId);
 }

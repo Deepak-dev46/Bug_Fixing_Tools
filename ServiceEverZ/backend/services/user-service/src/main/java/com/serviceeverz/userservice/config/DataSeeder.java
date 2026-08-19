@@ -32,7 +32,7 @@ public class DataSeeder implements ApplicationRunner {
     private String adminLastName;
  
     @Value("${admin.default.employeeId:1001}")
-    private Long adminEmployeeId;
+    private String adminEmployeeId;
  
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -62,7 +62,7 @@ public class DataSeeder implements ApplicationRunner {
                     DepartmentEntity d = new DepartmentEntity();
                     d.setName("MANAGEMENT");
                     d.setActive(true);
-                    d.setCreatedBy(0L);
+                    d.setCreatedBy("0");
                     return departmentRepository.save(d);
                 });
  
@@ -73,7 +73,7 @@ public class DataSeeder implements ApplicationRunner {
                     d.setName("DIRECTOR");
                     d.setDepartment(management);
                     d.setActive(true);
-                    d.setCreatedBy(0L);
+                    d.setCreatedBy("0");
                     return designationRepository.save(d);
                 });
  
@@ -88,7 +88,7 @@ public class DataSeeder implements ApplicationRunner {
             admin.setDesignation(director);
             admin.setStatus(UserStatus.ACTIVE);
             admin.setFirstLogin(false);
-            admin.setCreatedBy(0L);
+            admin.setCreatedBy("0");
  
             userRepository.save(admin);
             System.out.println("[DataSeeder] Admin user seeded: " + adminEmail);

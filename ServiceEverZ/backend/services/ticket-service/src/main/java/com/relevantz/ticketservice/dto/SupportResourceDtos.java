@@ -8,13 +8,13 @@ public class SupportResourceDtos {
 
     /** Request body to create a new support resource. */
     public static class CreateSupportResourceRequest {
-        private Long userId;
+        private String userId;
         private String resourceName;
         private String employeeId;
         private String team;
 
-        public Long getUserId() { return userId; }
-        public void setUserId(Long userId) { this.userId = userId; }
+        public String getUserId() { return userId; }
+        public void setUserId(String userId) { this.userId = userId; }
         public String getResourceName() { return resourceName; }
         public void setResourceName(String resourceName) { this.resourceName = resourceName; }
         public String getEmployeeId() { return employeeId; }
@@ -40,7 +40,7 @@ public class SupportResourceDtos {
     /** Response shape returned to the frontend. */
     public static class SupportResourceResponse {
         private Long resourceId;
-        private Long userId;
+        private String userId;
         private String resourceName;
         private String employeeId;
         private String team;
@@ -52,8 +52,8 @@ public class SupportResourceDtos {
 
         public Long getResourceId() { return resourceId; }
         public void setResourceId(Long resourceId) { this.resourceId = resourceId; }
-        public Long getUserId() { return userId; }
-        public void setUserId(Long userId) { this.userId = userId; }
+        public String getUserId() { return userId; }
+        public void setUserId(String userId) { this.userId = userId; }
         public String getResourceName() { return resourceName; }
         public void setResourceName(String resourceName) { this.resourceName = resourceName; }
         public String getEmployeeId() { return employeeId; }

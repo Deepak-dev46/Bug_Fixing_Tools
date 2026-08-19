@@ -5,7 +5,7 @@ import com.rvz.serviceeverz.enums.FreezeReason;
  
 public class FreezeWindowResponse {
     private Long id;
-    private Long createdByManagerId;
+    private String createdByManagerId;
     private String createdByManagerName;
     private FreezeReason reasonCode;
     private String reasonLabel;
@@ -20,8 +20,8 @@ public class FreezeWindowResponse {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
  
-    public Long getCreatedByManagerId() { return createdByManagerId; }
-    public void setCreatedByManagerId(Long createdByManagerId) { this.createdByManagerId = createdByManagerId; }
+    public String getCreatedByManagerId() { return createdByManagerId; }
+    public void setCreatedByManagerId(String createdByManagerId) { this.createdByManagerId = createdByManagerId; }
  
     public String getCreatedByManagerName() { return createdByManagerName; }
     public void setCreatedByManagerName(String createdByManagerName) { this.createdByManagerName = createdByManagerName; }

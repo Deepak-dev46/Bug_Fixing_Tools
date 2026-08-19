@@ -215,7 +215,7 @@ ds.setDuplicateTicketId(second);
     }
 
     /** Dismisses a duplicate suggestion without merging. */
-    public void dismissDuplicate(Long scoreId, Long reviewedBy) {
+    public void dismissDuplicate(Long scoreId, String reviewedBy) {
         DuplicateScore ds = duplicateScoreRepo.findById(scoreId)
                 .orElseThrow(() -> new ResourceNotFoundException("Score record not found: " + scoreId));
         ds.setDismissed(true);
@@ -339,7 +339,7 @@ ds.setDuplicateTicketId(second);
             parent.setResolutionNotes("Auto-resolved: all child tickets resolved.");
             ticketRepo.save(parent);
             recordHistory(parent, TicketStatus.RESOLVED,
-                    "Auto-resolved — all child tickets are done.", 0L, "System");
+                    "Auto-resolved — all child tickets are done.", "0", "System");
         }
     }
 
@@ -425,7 +425,7 @@ ds.setDuplicateTicketId(second);
                 ticketRepo.save(dependent);
                 recordHistory(dependent, TicketStatus.OPEN,
                         "Blocking ticket resolved — this ticket is now unblocked.",
-                        0L, "System");
+                        "0", "System");
             }
         }
     }
@@ -495,7 +495,7 @@ ds.setDuplicateTicketId(second);
 
     private TicketRelationship ensureRelationship(Long sourceId, Long targetId,
                                                    RelationshipType type,
-                                                   Long createdBy, String notes) {
+                                                   String createdBy, String notes) {
         if (relationshipRepo.existsBySourceTicketIdAndTargetTicketIdAndRelationshipType(
                 sourceId, targetId, type)) {
             // Already exists — return existing row
@@ -515,12 +515,12 @@ ds.setDuplicateTicketId(second);
     }
 
     private void recordHistory(Ticket t, TicketStatus status, String remarks,
-                                Long userId, String userName) {
+                                String userId, String userName) {
         TicketHistory h = new TicketHistory();
         h.setTicketId(t.getTicketId());
         h.setStatus(status);
         h.setRemarks(remarks);
-        h.setChangedBy(userId != null ? userId : 0L);
+        h.setChangedBy(userId != null ? userId : "");
         h.setChangedByName(userName != null ? userName : "System");
         historyRepo.save(h);
     }

@@ -43,7 +43,7 @@ public class CollaborationController {
         List<AgentMentionDto> mentionedAgents = new ArrayList<>();
  
         if (request.getMentionedAgentIds() != null) {
-            for (Long agentId : request.getMentionedAgentIds()) {
+            for (String agentId : request.getMentionedAgentIds()) {
                 try {
                     Map<String, Object> user = userServiceClient.getUserById(agentId);
  

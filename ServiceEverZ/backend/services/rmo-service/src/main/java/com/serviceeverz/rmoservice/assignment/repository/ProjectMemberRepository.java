@@ -13,15 +13,15 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Lo
  
     List<ProjectMember> findByProjectIdAndActiveTrue(Long projectId);
  
-    List<ProjectMember> findByUserIdAndActiveTrue(Long userId);
+    List<ProjectMember> findByUserIdAndActiveTrue(String userId);
  
-    Optional<ProjectMember> findByProjectIdAndUserIdAndActiveTrue(Long projectId, Long userId);
+    Optional<ProjectMember> findByProjectIdAndUserIdAndActiveTrue(Long projectId, String userId);
  
     // Used for duplicate assignment check
-    boolean existsByProjectIdAndUserIdAndActiveTrue(Long projectId, Long userId);
+    boolean existsByProjectIdAndUserIdAndActiveTrue(Long projectId, String userId);
  
     // Used for primary project uniqueness check
-    boolean existsByUserIdAndMembershipTypeAndActiveTrue(Long userId, MembershipType membershipType);
+    boolean existsByUserIdAndMembershipTypeAndActiveTrue(String userId, MembershipType membershipType);
 
 	void deleteByProjectId(Long projectId);
 }

@@ -29,7 +29,7 @@ public interface AssetRepository extends JpaRepository<Asset, Long> {
 
 	List<Asset> findAllByOwnershipTypeAndIsDeletedFalse(AssetOwnershipType ownershipType);
 
-	List<Asset> findAllByAssignedToUserIdAndIsDeletedFalse(Long userId);
+	List<Asset> findAllByAssignedToUserIdAndIsDeletedFalse(String userId);
 
 	boolean existsByAssetTagAndIsDeletedFalse(String assetTag);
 

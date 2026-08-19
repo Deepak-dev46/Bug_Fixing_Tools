@@ -26,7 +26,7 @@ public class AssetNotificationService {
 	private final AssetNotificationLogRepository logRepo;
 
 	@Value("${notification.manager.user-id}")
-	private Long configManagerUserId;
+	private String configManagerUserId;
 
 	public AssetNotificationService(MailServiceClient mailClient, UserServiceClient userClient,
 			AssetNotificationLogRepository logRepo) {
@@ -35,7 +35,7 @@ public class AssetNotificationService {
 		this.logRepo = logRepo;
 	}
 
-	private UserSummaryResponse fetchUser(Long userId) {
+	private UserSummaryResponse fetchUser(String userId) {
 		if (userId == null) return null;
 		try {
 			return userClient.getUserById(userId);
@@ -45,7 +45,7 @@ public class AssetNotificationService {
 		}
 	}
 
-	private String resolveEmail(Long userId) {
+	private String resolveEmail(String userId) {
 		if (userId == null) return null;
 		UserSummaryResponse user = fetchUser(userId);
 		if (user != null && user.getEmail() != null && !user.getEmail().isBlank()) {
@@ -55,7 +55,7 @@ public class AssetNotificationService {
 		return null;
 	}
 
-	private String resolveName(Long userId) {
+	private String resolveName(String userId) {
 		if (userId == null) return "Team Member";
 		UserSummaryResponse user = fetchUser(userId);
 		if (user != null && user.getFullName() != null && !user.getFullName().isBlank()) {
@@ -65,7 +65,7 @@ public class AssetNotificationService {
 	}
 
 	@Async("notificationExecutor")
-	public void send(Long mappingId, NotificationType type, Long recipientId, String subject, String body) {
+	public void send(Long mappingId, NotificationType type, String recipientId, String subject, String body) {
 		String to = resolveEmail(recipientId);
 
 		AssetNotificationLog entry = new AssetNotificationLog();
@@ -179,7 +179,7 @@ public class AssetNotificationService {
 						row("Asset", m.getAsset().getName()), row("Reason", orDash(m.getSpRemarks()))));
 	}
 
-	public void notifyRentalExpiryWarning(Asset asset, Long managerUserId, int daysLeft) {
+	public void notifyRentalExpiryWarning(Asset asset, String managerUserId, int daysLeft) {
 		send(null, NotificationType.RENTAL_EXPIRY_WARNING, managerUserId,
 				"[Rental Alert] Contract expiring in " + daysLeft + " days — " + asset.getAssetTag(),
 				buildHtml("Rental Contract Expiry Warning",

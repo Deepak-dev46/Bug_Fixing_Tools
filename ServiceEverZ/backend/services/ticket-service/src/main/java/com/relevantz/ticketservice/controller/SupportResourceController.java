@@ -115,7 +115,7 @@ public class SupportResourceController {
 
     /** Quick eligibility check for a single user before auto-assigning a ticket. */
     @GetMapping("/{userId}/eligible")
-    public ResponseEntity<ApiResponse<Boolean>> isEligibleForAssignment(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<Boolean>> isEligibleForAssignment(@PathVariable String userId) {
         return ResponseEntity.ok(success("Eligibility checked", supportResourceService.isUserAvailable(userId)));
     }
 

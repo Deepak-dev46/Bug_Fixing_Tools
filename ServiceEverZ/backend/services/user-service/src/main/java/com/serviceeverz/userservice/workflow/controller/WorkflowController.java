@@ -40,13 +40,13 @@ public class WorkflowController {
     @PostMapping("/users/onboard")
     public ResponseEntity<ApiResponse<WorkflowResult>> onboardUser(
             @Valid @RequestBody UserOnboardingRequest request,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId,
+            @RequestHeader(value = "X-User-Id", required = false) String adminId,
             @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
 
         WorkflowResult result = onboardingWorkflowService.startOnboarding(
                 request.getUserDetails(),
                 request.getRoleId(),
-                adminId == null ? 0L : adminId,
+                adminId == null ? "0" : adminId,
                 adminEmail);
 
         return ResponseEntity.ok(result.isSuccess()

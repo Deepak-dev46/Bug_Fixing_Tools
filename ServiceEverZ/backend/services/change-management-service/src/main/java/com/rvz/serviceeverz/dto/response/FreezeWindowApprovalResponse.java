@@ -12,10 +12,10 @@ public class FreezeWindowApprovalResponse {
     private String reasonDetail;
     private LocalDateTime freezeStart;
     private LocalDateTime freezeEnd;
-    private Long requestedByManagerId;
+    private String requestedByManagerId;
     private String requestedByManagerName;
     private FreezeApprovalStatus status;
-    private Long decidedByManagerId;
+    private String decidedByManagerId;
     private String decidedByManagerName;
     private String decisionComment;
     private LocalDateTime decisionAt;
@@ -30,10 +30,10 @@ public class FreezeWindowApprovalResponse {
     public String getReasonDetail() { return reasonDetail; } public void setReasonDetail(String v) { reasonDetail = v; }
     public LocalDateTime getFreezeStart() { return freezeStart; } public void setFreezeStart(LocalDateTime v) { freezeStart = v; }
     public LocalDateTime getFreezeEnd() { return freezeEnd; } public void setFreezeEnd(LocalDateTime v) { freezeEnd = v; }
-    public Long getRequestedByManagerId() { return requestedByManagerId; } public void setRequestedByManagerId(Long v) { requestedByManagerId = v; }
+    public String getRequestedByManagerId() { return requestedByManagerId; } public void setRequestedByManagerId(String v) { requestedByManagerId = v; }
     public String getRequestedByManagerName() { return requestedByManagerName; } public void setRequestedByManagerName(String v) { requestedByManagerName = v; }
     public FreezeApprovalStatus getStatus() { return status; } public void setStatus(FreezeApprovalStatus v) { status = v; }
-    public Long getDecidedByManagerId() { return decidedByManagerId; } public void setDecidedByManagerId(Long v) { decidedByManagerId = v; }
+    public String getDecidedByManagerId() { return decidedByManagerId; } public void setDecidedByManagerId(String v) { decidedByManagerId = v; }
     public String getDecidedByManagerName() { return decidedByManagerName; } public void setDecidedByManagerName(String v) { decidedByManagerName = v; }
     public String getDecisionComment() { return decisionComment; } public void setDecisionComment(String v) { decisionComment = v; }
     public LocalDateTime getDecisionAt() { return decisionAt; } public void setDecisionAt(LocalDateTime v) { decisionAt = v; }

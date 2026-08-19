@@ -23,26 +23,26 @@ public class UserRoleMapping {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Column(name = "user_id", nullable = false)
-    private Long userId;
+    private String userId;
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "role_id", nullable = false)
     private Role role;
     @Column(nullable = false)
-    private Long assignedBy;
+    private String assignedBy;
     @CreationTimestamp
     private LocalDateTime assignedAt;
     private LocalDateTime revokedAt;
     @Column(nullable = false)
     private boolean active = true;
     public UserRoleMapping() {}
-    public UserRoleMapping(Long userId, Role role, Long assignedBy) { this.userId = userId; this.role = role; this.assignedBy = assignedBy; }
+    public UserRoleMapping(String userId, Role role, String assignedBy) { this.userId = userId; this.role = role; this.assignedBy = assignedBy; }
     public Long getId() { return id; }
-    public Long getUserId() { return userId; }
-    public void setUserId(Long v) { this.userId = v; }
+    public String getUserId() { return userId; }
+    public void setUserId(String v) { this.userId = v; }
     public Role getRole() { return role; }
     public void setRole(Role v) { this.role = v; }
-    public Long getAssignedBy() { return assignedBy; }
-    public void setAssignedBy(Long v) { this.assignedBy = v; }
+    public String getAssignedBy() { return assignedBy; }
+    public void setAssignedBy(String v) { this.assignedBy = v; }
     public LocalDateTime getAssignedAt() { return assignedAt; }
     public LocalDateTime getRevokedAt() { return revokedAt; }
     public void setRevokedAt(LocalDateTime v) { this.revokedAt = v; }

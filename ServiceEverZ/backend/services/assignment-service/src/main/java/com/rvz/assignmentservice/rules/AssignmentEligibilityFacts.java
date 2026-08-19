@@ -11,7 +11,7 @@ package com.rvz.assignmentservice.rules;
 public class AssignmentEligibilityFacts {
 
     // ---- INPUT ----
-    private Long supportPersonId;
+    private String supportPersonId;
     private boolean onLeave;
 
     // ---- OUTPUT ----
@@ -21,16 +21,16 @@ public class AssignmentEligibilityFacts {
     public AssignmentEligibilityFacts() {
     }
 
-    public AssignmentEligibilityFacts(Long supportPersonId, boolean onLeave) {
+    public AssignmentEligibilityFacts(String supportPersonId, boolean onLeave) {
         this.supportPersonId = supportPersonId;
         this.onLeave = onLeave;
     }
 
-    public Long getSupportPersonId() {
+    public String getSupportPersonId() {
         return supportPersonId;
     }
 
-    public void setSupportPersonId(Long supportPersonId) {
+    public void setSupportPersonId(String supportPersonId) {
         this.supportPersonId = supportPersonId;
     }
 

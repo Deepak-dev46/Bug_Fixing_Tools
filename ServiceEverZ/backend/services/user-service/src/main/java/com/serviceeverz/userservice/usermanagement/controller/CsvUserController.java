@@ -19,7 +19,7 @@ public class CsvUserController {
     @PostMapping("/upload-csv")
     public ResponseEntity<CsvUploadResponse> uploadCsv(
             @RequestParam("file") MultipartFile file,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId,
+            @RequestHeader(value = "X-User-Id", required = false) String adminId,
             @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
  
         if (file == null || file.isEmpty()) {
@@ -32,7 +32,7 @@ public class CsvUserController {
         }
  
         return ResponseEntity.ok(
-                service.createUsersFromCsv(file, adminId == null ? 0L : adminId, adminEmail)
+                service.createUsersFromCsv(file, adminId == null ? "0" : adminId, adminEmail)
         );
     }
 }

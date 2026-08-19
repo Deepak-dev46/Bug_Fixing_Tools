@@ -18,7 +18,7 @@ public interface SupportResourceRepository extends JpaRepository<SupportResource
 
     Optional<SupportResource> findByEmployeeId(String employeeId);
 
-    Optional<SupportResource> findByUserId(Long userId);
+    Optional<SupportResource> findByUserId(String userId);
 
     @Query("SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END " +
            "FROM SupportResource r WHERE r.userId = :userId AND r.status = 'AVAILABLE'")

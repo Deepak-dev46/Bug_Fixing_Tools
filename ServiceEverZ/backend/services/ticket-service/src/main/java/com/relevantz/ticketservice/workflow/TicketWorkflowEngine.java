@@ -70,7 +70,7 @@ public class TicketWorkflowEngine {
     private void registerGuards() {
         guards.put("requireAssignee", (ticket, params) -> {
             Object assigneeId = params.get("assigneeId");
-            Long existing = ticket.getAssigneeId();
+            String existing = ticket.getAssigneeId();
             if (assigneeId == null && existing == null) {
                 return "An assignee is required to assign this ticket";
             }

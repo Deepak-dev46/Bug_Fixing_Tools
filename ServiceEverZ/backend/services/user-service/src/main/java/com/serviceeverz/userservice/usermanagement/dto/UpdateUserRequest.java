@@ -13,10 +13,10 @@ public class UpdateUserRequest {
     private Long locationId;
  
     // ── NEW ───────────────────────────────────────────────────────────────────
-    private Long managerId;
+    private String managerId;
  
-    public Long getManagerId() { return managerId; }
-    public void setManagerId(Long managerId) { this.managerId = managerId; }
+    public String getManagerId() { return managerId; }
+    public void setManagerId(String managerId) { this.managerId = managerId; }
  
     // ── NEW: temporary user support ────────────────────────────────────────
     private Boolean isTemporary;

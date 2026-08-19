@@ -30,22 +30,22 @@ public class AdminUserController {
  
     @PostMapping
     public ResponseEntity<UserResponse> create(@Valid @RequestBody CreateUserRequest req,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId,
+            @RequestHeader(value = "X-User-Id", required = false) String adminId,
             @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
-        return ResponseEntity.ok(service.createUser(req, adminId == null ? 0L : adminId, adminEmail));
+        return ResponseEntity.ok(service.createUser(req, adminId == null ? "0" : adminId, adminEmail));
     }
  
     @PostMapping("/bulk")
     public ResponseEntity<List<UserResponse>> createBulk(
             @Valid @RequestBody List<CreateUserRequest> requests,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId,
+            @RequestHeader(value = "X-User-Id", required = false) String adminId,
             @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
         return ResponseEntity.ok(
-            service.createBulkUsers(requests, adminId == null ? 0L : adminId, adminEmail));
+            service.createBulkUsers(requests, adminId == null ? "0" : adminId, adminEmail));
     }
     
     @PatchMapping("/{id}/extend-expiry")
-    public ResponseEntity<UserResponse> extendExpiry(@PathVariable Long id,
+    public ResponseEntity<UserResponse> extendExpiry(@PathVariable String id,
             @Valid @RequestBody ExtendExpiryRequest request,
             @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
         return ResponseEntity.ok(service.extendUserExpiry(id, request.getAccountExpiryDate(), adminEmail));
@@ -75,31 +75,31 @@ public class AdminUserController {
     }
  
     @GetMapping("/{id}")
-    public ResponseEntity<UserResponse> one(@PathVariable Long id) {
+    public ResponseEntity<UserResponse> one(@PathVariable String id) {
         return ResponseEntity.ok(service.getUserById(id));
     }
  
     @PutMapping("/{id}")
-    public ResponseEntity<UserResponse> update(@PathVariable Long id,
+    public ResponseEntity<UserResponse> update(@PathVariable String id,
             @RequestBody UpdateUserRequest req,
             @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
         return ResponseEntity.ok(service.updateUser(id, req, adminEmail));
     }
  
     @PatchMapping("/{id}/disable")
-    public ResponseEntity<Void> disable(@PathVariable Long id,
+    public ResponseEntity<Void> disable(@PathVariable String id,
             @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
         service.disableUser(id, adminEmail);
         return ResponseEntity.noContent().build();
     }
  
     @DeleteMapping("{id}")
-    public ResponseEntity<String> deleteUserById(@PathVariable Long id) {
+    public ResponseEntity<String> deleteUserById(@PathVariable String id) {
         return ResponseEntity.ok(service.deleteUserById(id));
     }
  
     @PatchMapping("/{id}/location")
-    public ResponseEntity<UserResponse> mapLocation(@PathVariable Long id,
+    public ResponseEntity<UserResponse> mapLocation(@PathVariable String id,
             @Valid @RequestBody MapUserLocationRequest request,
             @RequestHeader(value = "X-User-Email", required = false) String adminEmail) {
         return ResponseEntity.ok(service.mapLocation(id, request.getLocationId(), adminEmail));
@@ -115,7 +115,7 @@ public class AdminUserController {
  
     // ── NEW: Get all users assigned to a specific manager ─────────────────────
     @GetMapping("/by-manager/{managerId}")
-    public ResponseEntity<List<UserResponse>> getUsersByManager(@PathVariable Long managerId) {
+    public ResponseEntity<List<UserResponse>> getUsersByManager(@PathVariable String  managerId) {
         return ResponseEntity.ok(service.getUsersByManager(managerId));
     }
 }

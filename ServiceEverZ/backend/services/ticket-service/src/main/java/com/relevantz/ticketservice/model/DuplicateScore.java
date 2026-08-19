@@ -53,7 +53,7 @@ public class DuplicateScore {
 
     /** Who confirmed or dismissed (support agent user id). */
     @Column(name = "reviewed_by")
-    private Long reviewedBy;
+    private String reviewedBy;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -79,8 +79,8 @@ public class DuplicateScore {
     public void setMergeConfirmed(boolean v)     { this.mergeConfirmed = v; }
     public boolean isDismissed()                 { return dismissed; }
     public void setDismissed(boolean v)          { this.dismissed = v; }
-    public Long getReviewedBy()                  { return reviewedBy; }
-    public void setReviewedBy(Long v)            { this.reviewedBy = v; }
+    public String getReviewedBy()                  { return reviewedBy; }
+    public void setReviewedBy(String v)            { this.reviewedBy = v; }
     public LocalDateTime getCreatedAt()          { return createdAt; }
     public LocalDateTime getReviewedAt()         { return reviewedAt; }
     public void setReviewedAt(LocalDateTime v)   { this.reviewedAt = v; }

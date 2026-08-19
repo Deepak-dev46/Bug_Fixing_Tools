@@ -21,7 +21,7 @@ public interface TicketFeignClient {
     @GetMapping("/api/tickets/{id}")
     TicketResponse getTicketById(@PathVariable("id") Long id);
     @GetMapping("/api/tickets/assigned")
-    List<TicketSummaryResponse> getTicketsByAssignee(@RequestParam("assigneeId") Long assigneeId);
+    List<TicketSummaryResponse> getTicketsByAssignee(@RequestParam("assigneeId") String assigneeId);
      
      
 }

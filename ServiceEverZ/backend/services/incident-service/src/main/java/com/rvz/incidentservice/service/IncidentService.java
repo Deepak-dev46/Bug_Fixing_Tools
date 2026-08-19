@@ -18,10 +18,10 @@ public interface IncidentService {
     IncidentResponse getIncident(Long incidentId);
 
     /** All incidents raised by a user (powers My Tickets) */
-    List<IncidentResponse> getIncidentsByUser(Long userId);
+    List<IncidentResponse> getIncidentsByUser(String userId);
 
     /** All incidents assigned to a support person */
-    List<IncidentResponse> getIncidentsByAssignee(Long assignedTo);
+    List<IncidentResponse> getIncidentsByAssignee(String assignedTo);
 
     /** Update status, priority, or assignment of an incident */
     IncidentResponse updateIncident(Long incidentId, UpdateIncidentRequest request);

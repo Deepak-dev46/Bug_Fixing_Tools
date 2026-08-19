@@ -29,7 +29,7 @@ public class CreateUserRequest {
     // ── NEW: optional manager assignment (for END_USER) ───────────────────────
     // managerId must be a user who holds ITSM_MANAGER, APPROVAL_MANAGER_L1,
     // APPROVAL_MANAGER_L2, or RESOURCE_OWNER role
-    private Long managerId;
+    private String managerId;
  
     
     private Boolean isTemporary = Boolean.FALSE;
@@ -41,8 +41,8 @@ public class CreateUserRequest {
     public LocalDateTime getAccountExpiryDate() { return accountExpiryDate; }
     public void setAccountExpiryDate(LocalDateTime accountExpiryDate) { this.accountExpiryDate = accountExpiryDate; }
      
-    public Long getManagerId() { return managerId; }
-    public void setManagerId(Long managerId) { this.managerId = managerId; }
+    public String getManagerId() { return managerId; }
+    public void setManagerId(String managerId) { this.managerId = managerId; }
  
     public Long getLocationId() { return locationId; }
     public void setLocationId(Long locationId) { this.locationId = locationId; }

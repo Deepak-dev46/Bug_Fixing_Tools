@@ -28,7 +28,7 @@ public class CreateBackupScheduleRequest {
 
     /** Support Personnel who creates this schedule — required for mail notifications. */
     @NotNull(message = "Created-by SP ID is required")
-    private Long createdBySpId;
+    private String createdBySpId;
 
     public String getScheduleName() { return scheduleName; }
     public void setScheduleName(String scheduleName) { this.scheduleName = scheduleName; }
@@ -48,6 +48,6 @@ public class CreateBackupScheduleRequest {
     public LocalDate getScheduledDate() { return scheduledDate; }
     public void setScheduledDate(LocalDate scheduledDate) { this.scheduledDate = scheduledDate; }
 
-    public Long getCreatedBySpId() { return createdBySpId; }
-    public void setCreatedBySpId(Long createdBySpId) { this.createdBySpId = createdBySpId; }
+    public String  getCreatedBySpId() { return createdBySpId; }
+    public void setCreatedBySpId(String createdBySpId) { this.createdBySpId = createdBySpId; }
 }

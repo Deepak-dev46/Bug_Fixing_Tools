@@ -8,7 +8,7 @@ public class CancelTicketRequest {
     private String reason;
 
     private String cancelledBy;
-    private Long cancelledById;
+    private String cancelledById;
 
     public String getReason() { return reason; }
     public void setReason(String reason) { this.reason = reason; }
@@ -16,6 +16,6 @@ public class CancelTicketRequest {
     public String getCancelledBy() { return cancelledBy; }
     public void setCancelledBy(String cancelledBy) { this.cancelledBy = cancelledBy; }
 
-    public Long getCancelledById() { return cancelledById; }
-    public void setCancelledById(Long cancelledById) { this.cancelledById = cancelledById; }
+    public String getCancelledById() { return cancelledById; }
+    public void setCancelledById(String cancelledById) { this.cancelledById = cancelledById; }
 }

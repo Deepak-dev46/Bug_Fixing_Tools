@@ -15,7 +15,7 @@ public class SlaEvaluationResponse {
     private Long ticketId;
     private String ticketNumber;
     private String subject;
-    private Long raisedByUserId;
+    private String raisedByUserId;
     private String raisedByName;
     private TicketPriority priority;
     private TicketStatus ticketStatus;
@@ -61,7 +61,7 @@ public class SlaEvaluationResponse {
  
     // Escalation
     private int escalationLevel;
-    private Long escalatedToUserId;
+    private String escalatedToUserId;
     private String escalatedToName;
     private LocalDateTime escalatedAt;
  
@@ -140,7 +140,7 @@ public class SlaEvaluationResponse {
     public Long getTicketId()                          { return ticketId; }
     public String getTicketNumber()                    { return ticketNumber; }
     public String getSubject()                         { return subject; }
-    public Long getRaisedByUserId()                    { return raisedByUserId; }
+    public String getRaisedByUserId()                    { return raisedByUserId; }
     public String getRaisedByName()                    { return raisedByName; }
     public TicketPriority getPriority()                { return priority; }
     public TicketStatus getTicketStatus()              { return ticketStatus; }
@@ -167,7 +167,7 @@ public class SlaEvaluationResponse {
     public Long getActualResolutionTimeSeconds()       { return actualResolutionTimeSeconds; }
     public Long getTimeToCloseSeconds()                { return timeToCloseSeconds; }
     public int getEscalationLevel()                    { return escalationLevel; }
-    public Long getEscalatedToUserId()                 { return escalatedToUserId; }
+    public String getEscalatedToUserId()                 { return escalatedToUserId; }
     public String getEscalatedToName()                 { return escalatedToName; }
     public LocalDateTime getEscalatedAt()              { return escalatedAt; }
     public LocalDateTime getCreatedAt()                { return createdAt; }

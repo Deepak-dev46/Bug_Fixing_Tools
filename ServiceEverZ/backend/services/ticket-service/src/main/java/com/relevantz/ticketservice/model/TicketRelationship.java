@@ -41,7 +41,7 @@ public class TicketRelationship {
 
     /** Who created this relationship (support personnel user id). */
     @Column(name = "created_by")
-    private Long createdBy;
+    private String createdBy;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
@@ -68,8 +68,8 @@ public class TicketRelationship {
     public String getNotes()                       { return notes; }
     public void setNotes(String notes)             { this.notes = notes; }
 
-    public Long getCreatedBy()                     { return createdBy; }
-    public void setCreatedBy(Long v)               { this.createdBy = v; }
+    public String getCreatedBy()                     { return createdBy; }
+    public void setCreatedBy(String v)               { this.createdBy = v; }
 
     public LocalDateTime getCreatedAt()            { return createdAt; }
     public void setCreatedAt(LocalDateTime v)      { this.createdAt = v; }

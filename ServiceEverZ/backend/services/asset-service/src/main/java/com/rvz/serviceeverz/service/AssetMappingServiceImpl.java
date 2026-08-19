@@ -57,7 +57,7 @@ public class AssetMappingServiceImpl implements AssetMappingService {
 	// User-service helpers (unchanged)
 	// -------------------------------------------------------------------------
 
-	private UserSummaryResponse fetchUser(Long userId) {
+	private UserSummaryResponse fetchUser(String userId) {
 		if (userId == null) return null;
 		try {
 			return userClient.getUserById(userId);
@@ -67,7 +67,7 @@ public class AssetMappingServiceImpl implements AssetMappingService {
 		}
 	}
 
-	private String resolveName(Long userId) {
+	private String resolveName(String userId) {
 		if (userId == null) return null;
 		UserSummaryResponse user = fetchUser(userId);
 		return user != null ? user.getFullName() : null;
@@ -99,7 +99,7 @@ public class AssetMappingServiceImpl implements AssetMappingService {
 	 * Resolves the requesting user's ID from the ticket's requesterId field.
 	 * Replaces the old Map-based approach that used "createdByUserId".
 	 */
-	private Long resolveUserIdFromTicket(Long ticketId) {
+	private String resolveUserIdFromTicket(Long ticketId) {
 		if (ticketId == null) return null;
 		TicketResponse ticket = fetchTicket(ticketId);
 		if (ticket == null) return null;
@@ -206,7 +206,7 @@ public class AssetMappingServiceImpl implements AssetMappingService {
 			throw new AssetNotAvailableException("Asset already has an active or pending mapping.");
 		}
 
-		Long requestedByUserId = req.getRequestedByUserId();
+		String requestedByUserId = req.getRequestedByUserId();
 		if (requestedByUserId == null && req.getTicketId() != null) {
 			requestedByUserId = resolveUserIdFromTicket(req.getTicketId());
 			if (requestedByUserId == null) {

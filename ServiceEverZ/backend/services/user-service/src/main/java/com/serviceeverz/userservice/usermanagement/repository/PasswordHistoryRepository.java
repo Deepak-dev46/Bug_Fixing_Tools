@@ -7,6 +7,6 @@ import java.util.List;
  
 public interface PasswordHistoryRepository extends JpaRepository<PasswordHistory, Long> {
  
-    List<PasswordHistory> findByUserIdOrderByCreatedAtDesc(Long userId);
+    List<PasswordHistory> findByUserIdOrderByCreatedAtDesc(String userId);
 }
  

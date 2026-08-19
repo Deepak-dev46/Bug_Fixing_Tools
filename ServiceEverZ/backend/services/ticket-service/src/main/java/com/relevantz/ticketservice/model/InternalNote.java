@@ -21,7 +21,7 @@ public class InternalNote {
  
     /** Agent who authored this note */
     @Column(name = "author_id", nullable = false)
-    private Long authorId;
+    private String authorId;
  
     @Column(name = "author_name")
     private String authorName;
@@ -49,8 +49,8 @@ public class InternalNote {
     public Long getTicketId() { return ticketId; }
     public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
  
-    public Long getAuthorId() { return authorId; }
-    public void setAuthorId(Long authorId) { this.authorId = authorId; }
+    public String getAuthorId() { return authorId; }
+    public void setAuthorId(String authorId) { this.authorId = authorId; }
  
     public String getAuthorName() { return authorName; }
     public void setAuthorName(String authorName) { this.authorName = authorName; }

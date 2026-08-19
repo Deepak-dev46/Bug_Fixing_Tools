@@ -23,7 +23,7 @@ public class DepartmentEntity {
     private boolean active = true;
  
     @Column(nullable = false)
-    private Long createdBy = 0L;
+    private String createdBy = "0";
  
     @CreationTimestamp
     private LocalDateTime createdAt;
@@ -34,13 +34,13 @@ public class DepartmentEntity {
     public Long getId() { return id; }
     public String getName() { return name; }
     public boolean isActive() { return active; }
-    public Long getCreatedBy() { return createdBy; }
+    public String getCreatedBy() { return createdBy; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
  
     public void setId(Long id) { this.id = id; }
     public void setName(String name) { this.name = name; }
     public void setActive(boolean active) { this.active = active; }
-    public void setCreatedBy(Long createdBy) { this.createdBy = createdBy; }
+    public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
 }
  

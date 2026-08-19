@@ -54,7 +54,7 @@ public class Ticket {
     private Priority priority;
 
     // ✅ USER
-    private Long userId;
+    private String userId;
     private String requesterName;
 
     @Enumerated(EnumType.STRING)
@@ -139,10 +139,10 @@ public class Ticket {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    private Long createdBy;
-    private Long updatedBy;
+    private String createdBy;
+    private String updatedBy;
 
-    private Long assigneeId;
+    private String assigneeId;
     private String assigneeName;
 
     // ✅ LIFECYCLE
@@ -218,11 +218,11 @@ public Long getTicketId() { return ticketId; }
     public TicketMode getMode() { return mode; }
     public void setMode(TicketMode mode) { this.mode = mode; }
 
-    public Long getUserId() {
+    public String getUserId() {
 		return userId;
 	}
 
-	public void setUserId(Long userId) {
+	public void setUserId(String userId) {
 		this.userId = userId;
 	}
 
@@ -306,27 +306,27 @@ public Long getTicketId() { return ticketId; }
 		this.resolutionTimeMinutes = resolutionTimeMinutes;
 	}
 
-	public Long getCreatedBy() {
+	public String getCreatedBy() {
 		return createdBy;
 	}
 
-	public void setCreatedBy(Long createdBy) {
+	public void setCreatedBy(String createdBy) {
 		this.createdBy = createdBy;
 	}
 
-	public Long getUpdatedBy() {
+	public String getUpdatedBy() {
 		return updatedBy;
 	}
 
-	public void setUpdatedBy(Long updatedBy) {
+	public void setUpdatedBy(String updatedBy) {
 		this.updatedBy = updatedBy;
 	}
 
-	public Long getAssigneeId() {
+	public String getAssigneeId() {
 		return assigneeId;
 	}
 
-	public void setAssigneeId(Long assigneeId) {
+	public void setAssigneeId(String assigneeId) {
 		this.assigneeId = assigneeId;
 	}
 

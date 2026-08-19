@@ -322,7 +322,7 @@ public class SlaServiceImpl implements ISlaService {
             .orElse(new SlaEscalationLevel());
         esc.setPriority(req.getPriority());
         esc.setEscalationLevel(req.getEscalationLevel());
-        esc.setUserId(req.getUserId());
+        esc.setUserId(req.getUserId()); 
         esc.setUserName(req.getUserName());
         esc.setUserEmail(req.getUserEmail());
         esc.setRole(req.getRole());

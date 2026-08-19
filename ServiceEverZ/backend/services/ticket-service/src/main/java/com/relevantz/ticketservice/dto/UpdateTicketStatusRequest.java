@@ -14,7 +14,7 @@ public class UpdateTicketStatusRequest {
     private String changedBy;
 
     // ✅ ADD THIS (IMPORTANT)
-    private Long changedById;
+    private String changedById;
 
     // ✅ Reason for holding/pausing the SLA timer (support person supplied)
     private String reason;
@@ -37,8 +37,8 @@ public class UpdateTicketStatusRequest {
         this.changedBy = changedBy;
     }
 
-    public Long getChangedById() { return changedById; }
-    public void setChangedById(Long changedById) {
+    public String getChangedById() { return changedById; }
+    public void setChangedById(String changedById) {
         this.changedById = changedById;
     }
 }

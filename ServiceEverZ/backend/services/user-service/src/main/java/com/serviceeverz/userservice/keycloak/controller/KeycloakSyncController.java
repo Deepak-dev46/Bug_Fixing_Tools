@@ -84,7 +84,7 @@ public class KeycloakSyncController {
      * a role mapping (see role-service UserRoleMappingServiceImpl).
      */
     @PostMapping("/sync-roles/{userId}")
-    public Map<String, Object> syncRolesForUser(@PathVariable Long userId) {
+    public Map<String, Object> syncRolesForUser(@PathVariable String userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
  

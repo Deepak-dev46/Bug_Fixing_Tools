@@ -8,6 +8,7 @@ import java.util.Optional;
 
 @Repository
 public interface UserRoleRepository extends JpaRepository<UserRole, Long> {
-    Optional<UserRole> findByUserId(Long userId);
-    void deleteByUserId(Long userId);
+    Optional<UserRole> findByUserId(String userId);
+    void deleteByUserId(String userId);
 }
+

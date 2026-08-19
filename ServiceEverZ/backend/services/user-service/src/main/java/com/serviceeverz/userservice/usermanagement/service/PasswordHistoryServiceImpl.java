@@ -26,12 +26,12 @@ public class PasswordHistoryServiceImpl implements IPasswordHistoryService {
     }
  
     @Override
-    public void savePassword(Long userId, String passwordHash) {
+    public void savePassword(String userId, String passwordHash) {
         passwordHistoryRepository.save(new PasswordHistory(userId, passwordHash));
     }
  
     @Override
-    public void validatePasswordReuse(Long userId, String rawPassword, String currentPasswordHash) {
+    public void validatePasswordReuse(String userId, String rawPassword, String currentPasswordHash) {
         if (passwordEncoder.matches(rawPassword, currentPasswordHash)) {
             throw new RuntimeException("New password must be different from current password");
         }

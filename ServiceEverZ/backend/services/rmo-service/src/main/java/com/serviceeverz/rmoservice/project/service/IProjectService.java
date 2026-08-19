@@ -9,7 +9,7 @@ import java.util.List;
  
 public interface IProjectService {
  
-    ProjectResponse createProject(CreateProjectRequest req, Long createdBy);
+    ProjectResponse createProject(CreateProjectRequest req, String createdBy);
  
     List<ProjectResponse> getAllProjects();
  

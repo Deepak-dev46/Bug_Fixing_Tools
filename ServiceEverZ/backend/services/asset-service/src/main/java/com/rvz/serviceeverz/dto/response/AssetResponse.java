@@ -15,7 +15,7 @@ public class AssetResponse {
 	private AssetCategory category;
 	private AssetStatus status;
 	private AssetOwnershipType ownershipType;
-	private Long assignedToUserId, addedBySpId;
+	private String assignedToUserId, addedBySpId;
 	private String assignedToUserName, addedBySpName;
 	private LocalDateTime createdAt, updatedAt;
 	private LocalDate purchaseDate, warrantyExpiryDate;
@@ -163,11 +163,11 @@ public class AssetResponse {
 		ownershipType = v;
 	}
 
-	public Long getAssignedToUserId() {
+	public String getAssignedToUserId() {
 		return assignedToUserId;
 	}
 
-	public void setAssignedToUserId(Long v) {
+	public void setAssignedToUserId(String v) {
 		assignedToUserId = v;
 	}
 
@@ -179,11 +179,11 @@ public class AssetResponse {
 		assignedToUserName = v;
 	}
 
-	public Long getAddedBySpId() {
+	public String getAddedBySpId() {
 		return addedBySpId;
 	}
 
-	public void setAddedBySpId(Long v) {
+	public void setAddedBySpId(String v) {
 		addedBySpId = v;
 	}
 

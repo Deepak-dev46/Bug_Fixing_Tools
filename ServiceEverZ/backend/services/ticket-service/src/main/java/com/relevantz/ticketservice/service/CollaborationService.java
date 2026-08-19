@@ -115,8 +115,8 @@ public class CollaborationService {
  
             return users.stream()
                 .map(u -> {
-                    Long   uid  = u.get("id") != null
-                                  ? Long.valueOf(u.get("id").toString()) : null;
+                    String   uid  = u.get("id") != null
+                                  ? String.valueOf(u.get("id").toString()) : null;
                     String name = (String) u.getOrDefault("fullName", "");
                     if (name.isBlank()) {
                         name = ((String) u.getOrDefault("firstName", "")

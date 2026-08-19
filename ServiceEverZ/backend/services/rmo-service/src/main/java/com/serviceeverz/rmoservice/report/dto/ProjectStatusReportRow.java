@@ -10,13 +10,13 @@ public class ProjectStatusReportRow {
     private String projectName;
     private String client;
  
-    private Long resourceOwnerId;
+    private String resourceOwnerId;
     private String resourceOwnerName;
  
-    private Long l1ManagerId;
+    private String l1ManagerId;
     private String l1ManagerName;
  
-    private Long l2ManagerId;
+    private String l2ManagerId;
     private String l2ManagerName;
  
     private String status;
@@ -48,20 +48,20 @@ public class ProjectStatusReportRow {
     public String getClient() { return client; }
     public void setClient(String client) { this.client = client; }
  
-    public Long getResourceOwnerId() { return resourceOwnerId; }
-    public void setResourceOwnerId(Long resourceOwnerId) { this.resourceOwnerId = resourceOwnerId; }
+    public String getResourceOwnerId() { return resourceOwnerId; }
+    public void setResourceOwnerId(String resourceOwnerId) { this.resourceOwnerId = resourceOwnerId; }
  
     public String getResourceOwnerName() { return resourceOwnerName; }
     public void setResourceOwnerName(String resourceOwnerName) { this.resourceOwnerName = resourceOwnerName; }
  
-    public Long getL1ManagerId() { return l1ManagerId; }
-    public void setL1ManagerId(Long l1ManagerId) { this.l1ManagerId = l1ManagerId; }
+    public String getL1ManagerId() { return l1ManagerId; }
+    public void setL1ManagerId(String l1ManagerId) { this.l1ManagerId = l1ManagerId; }
  
     public String getL1ManagerName() { return l1ManagerName; }
     public void setL1ManagerName(String l1ManagerName) { this.l1ManagerName = l1ManagerName; }
  
-    public Long getL2ManagerId() { return l2ManagerId; }
-    public void setL2ManagerId(Long l2ManagerId) { this.l2ManagerId = l2ManagerId; }
+    public String getL2ManagerId() { return l2ManagerId; }
+    public void setL2ManagerId(String l2ManagerId) { this.l2ManagerId = l2ManagerId; }
  
     public String getL2ManagerName() { return l2ManagerName; }
     public void setL2ManagerName(String l2ManagerName) { this.l2ManagerName = l2ManagerName; }

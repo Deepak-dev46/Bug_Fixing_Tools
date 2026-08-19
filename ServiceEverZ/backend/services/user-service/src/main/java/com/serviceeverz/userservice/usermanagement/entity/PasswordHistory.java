@@ -14,7 +14,7 @@ public class PasswordHistory {
     private Long id;
  
     @Column(nullable = false)
-    private Long userId;
+    private String userId;
  
     @Column(nullable = false)
     private String passwordHash;
@@ -26,16 +26,33 @@ public class PasswordHistory {
     public PasswordHistory() {
     }
  
-    public PasswordHistory(Long userId, String passwordHash) {
+    public PasswordHistory(String userId, String passwordHash) {
         this.userId = userId;
         this.passwordHash = passwordHash;
     }
  
-    public Long getId() {
-        return id;
-    }
- 
-    public Long getUserId() {
+   
+    public void setUserId(String userId) {
+		this.userId = userId;
+	}
+
+	public void setPasswordHash(String passwordHash) {
+		this.passwordHash = passwordHash;
+	}
+
+	public void setCreatedAt(LocalDateTime createdAt) {
+		this.createdAt = createdAt;
+	}
+
+	public Long getId() {
+		return id;
+	}
+
+	public void setId(Long id) {
+		this.id = id;
+	}
+
+	public String getUserId() {
         return userId;
     }
  

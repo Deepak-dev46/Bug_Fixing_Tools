@@ -33,7 +33,7 @@ public class ProjectAssignmentServiceImpl implements IProjectAssignmentService {
     }
  
     // ── Validates user is active ──
-    private void validateUserActive(Long userId, String label) {
+    private void validateUserActive(String userId, String label) {
         try {
             boolean active = userServiceClient.isUserActive(userId);
             if (!active)
@@ -49,7 +49,7 @@ public class ProjectAssignmentServiceImpl implements IProjectAssignmentService {
     @Override
     public List<ProjectMemberResponse> assignMembers(Long projectId,
                                                      AssignMembersRequest req,
-                                                     Long assignedBy) {
+                                                     String assignedBy) {
  
         if (!projectRepository.existsById(projectId))
             throw new ResourceNotFoundException("Project not found: " + projectId);
@@ -97,7 +97,7 @@ public class ProjectAssignmentServiceImpl implements IProjectAssignmentService {
  
     @Override
     @Transactional(readOnly = true)
-    public List<ProjectMemberResponse> getProjectsForUser(Long userId) {
+    public List<ProjectMemberResponse> getProjectsForUser(String userId) {
         return memberRepository.findByUserIdAndActiveTrue(userId)
                 .stream()
                 .map(ProjectMemberResponse::from)
@@ -105,7 +105,7 @@ public class ProjectAssignmentServiceImpl implements IProjectAssignmentService {
     }
  
     @Override
-    public ProjectMemberResponse updateAssignment(Long projectId, Long userId,
+    public ProjectMemberResponse updateAssignment(Long projectId, String userId,
                                                   UpdateAssignmentRequest req) {
         ProjectMember pm = memberRepository
                 .findByProjectIdAndUserIdAndActiveTrue(projectId, userId)
@@ -132,7 +132,7 @@ public class ProjectAssignmentServiceImpl implements IProjectAssignmentService {
     }
  
     @Override
-    public void removeMember(Long projectId, Long userId) {
+    public void removeMember(Long projectId, String userId) {
         ProjectMember pm = memberRepository
                 .findByProjectIdAndUserIdAndActiveTrue(projectId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException(

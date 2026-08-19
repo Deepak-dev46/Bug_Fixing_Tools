@@ -57,7 +57,7 @@ public class AssignmentServiceImpl implements AssignmentService {
     private final SlaClient slaClient;
  
     @Value("${itsm.manager.user.id:0}")
-    private Long itsmManagerUserId;
+    private String itsmManagerUserId;
 
     // Use case #8 fallback SLA windows (minutes), applied only when a ticket
     // has no responseTimeHours set. Mirrors the priority buckets already
@@ -98,10 +98,10 @@ public class AssignmentServiceImpl implements AssignmentService {
                           || AssignmentConstants.STATUS_OPEN.equals(a.getStatus()))
                 .collect(Collectors.toList());
  
-        Map<Long, Long> countMap = allActive.stream()
+        Map<String, Long> countMap = allActive.stream()
                 .collect(Collectors.groupingBy(TicketAssignment::getSupportPersonId, Collectors.counting()));
  
-        Map<Long, LocalDateTime> lastAssigned = ticketRepo.findAll().stream()
+        Map<String, LocalDateTime> lastAssigned = ticketRepo.findAll().stream()
                 .filter(a -> a.getAssignedAt() != null)
                 .collect(Collectors.toMap(
                         TicketAssignment::getSupportPersonId,
@@ -130,7 +130,7 @@ public class AssignmentServiceImpl implements AssignmentService {
     // and strictly better once more than one ticket is being solved jointly.
 
     /** Same active-ticket count query selectNextPerson() uses, exposed for reuse. */
-    private Map<Long, Long> computeActiveTicketCounts() {
+    private Map<String, Long> computeActiveTicketCounts() {
         return ticketRepo.findAll().stream()
                 .filter(a -> AssignmentConstants.STATUS_ASSIGNED.equals(a.getStatus())
                           || AssignmentConstants.STATUS_OPEN.equals(a.getStatus()))
@@ -138,8 +138,8 @@ public class AssignmentServiceImpl implements AssignmentService {
     }
 
     /** Builds the TimeFold technician fact list from eligible active personnel. */
-    private List<Technician> buildTechnicianFacts(List<SupportPersonnelCapacity> eligible, Long excludePersonId) {
-        Map<Long, Long> countMap = computeActiveTicketCounts();
+    private List<Technician> buildTechnicianFacts(List<SupportPersonnelCapacity> eligible, String excludePersonId) {
+        Map<String, Long> countMap = computeActiveTicketCounts();
         List<Technician> technicians = new ArrayList<>();
         for (SupportPersonnelCapacity p : eligible) {
             if (excludePersonId != null && p.getSupportPersonId().equals(excludePersonId)) {
@@ -152,7 +152,7 @@ public class AssignmentServiceImpl implements AssignmentService {
     }
 
     /** Looks up an eligible SupportPersonnelCapacity by id after the solver picks a Technician. */
-    private SupportPersonnelCapacity findEligibleById(List<SupportPersonnelCapacity> eligible, Long supportPersonId) {
+    private SupportPersonnelCapacity findEligibleById(List<SupportPersonnelCapacity> eligible, String supportPersonId) {
         return eligible.stream()
                 .filter(p -> p.getSupportPersonId().equals(supportPersonId))
                 .findFirst()
@@ -489,7 +489,7 @@ public class AssignmentServiceImpl implements AssignmentService {
         }
  
         List<SupportPersonnelCapacity> active = capacityRepo.findByActiveTrue();
-        Long currentPersonId = assignment.getSupportPersonId();
+        String currentPersonId = assignment.getSupportPersonId();
         String previousName  = assignment.getSupportPersonName();
  
         // TimeFold reassignment — same solver as the auto-assign path, with the
@@ -559,13 +559,13 @@ public class AssignmentServiceImpl implements AssignmentService {
  
     @Override
     @Transactional(readOnly = true)
-    public List<AssignmentResponse> getAssignmentsBySupportPerson(Long supportPersonId) {
+    public List<AssignmentResponse> getAssignmentsBySupportPerson(String supportPersonId) {
         return ticketRepo.findBySupportPersonId(supportPersonId)
                 .stream().map(mapper::toResponse).collect(Collectors.toList());
     }
  
     @Override
-    public void addSupportPersonnelCapacity(Long userId, String fullName) {
+    public void addSupportPersonnelCapacity(String userId, String fullName) {
         boolean exists = capacityRepo.findByActiveTrue()
                 .stream()
                 .anyMatch(c -> c.getSupportPersonId().equals(userId));
@@ -625,7 +625,7 @@ public class AssignmentServiceImpl implements AssignmentService {
      *   ASSIGNED  → "Ticket assigned to Muthu by ITSM Manager Santhosh"
      *   IN_PROGRESS → "Status changed to In Progress"
      */
-    private void updateTicketAssignee(Long ticketId, Long assigneeId, String assigneeName,
+    private void updateTicketAssignee(Long ticketId, String assigneeId, String assigneeName,
                                        String assignedByName, boolean isManual) {
         Map<String, Object> body = new HashMap<>();
         body.put("assigneeId",    assigneeId);
@@ -731,8 +731,8 @@ public class AssignmentServiceImpl implements AssignmentService {
     }
  
     @SuppressWarnings("unchecked")
-    private String resolveUserEmail(Long userId) {
-        if (userId == null || userId <= 0) return null;
+    private String resolveUserEmail(String userId) {
+        if (userId == null ) return null;
         try {
             Map<String, Object> body = masterDataClient.getUserById(userId);
             if (body != null && body.get("data") instanceof Map) {
@@ -756,7 +756,7 @@ public class AssignmentServiceImpl implements AssignmentService {
             if (body != null && body.get("data") instanceof Map) {
                 Map<String, Object> data = (Map<String, Object>) body.get("data");
                 Object userId = data.get("requestedById");
-                if (userId != null) return resolveUserEmail(Long.parseLong(userId.toString()));
+                if (userId != null) return resolveUserEmail((userId.toString()));
             }
         } catch (Exception ex) {
             log.warn("Could not resolve requester email for ticketId={}: {}", ticketId, ex.getMessage());

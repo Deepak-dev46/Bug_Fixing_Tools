@@ -21,7 +21,7 @@ public class RmoUserProjectsController {
 
     // ── View all projects a user is assigned to ──
     @GetMapping
-    public ResponseEntity<List<ProjectMemberResponse>> getUserProjects(@PathVariable Long userId) {
+    public ResponseEntity<List<ProjectMemberResponse>> getUserProjects(@PathVariable String userId) {
         return ResponseEntity.ok(assignmentService.getProjectsForUser(userId));
     }
 }

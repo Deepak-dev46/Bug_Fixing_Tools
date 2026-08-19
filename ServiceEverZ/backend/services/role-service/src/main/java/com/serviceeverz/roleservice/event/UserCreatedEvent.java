@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 public class UserCreatedEvent implements Serializable {
 
     private String eventType;
-    private Long userId;
+    private String userId;
     private Long employeeId;
     private String firstName;
     private String lastName;
@@ -21,7 +21,7 @@ public class UserCreatedEvent implements Serializable {
     private Long designationId;
     private String designationName;
     private String status;
-    private Long createdBy;
+    private String createdBy;
     private LocalDateTime createdAt;
 
     public UserCreatedEvent() {
@@ -35,11 +35,11 @@ public class UserCreatedEvent implements Serializable {
         this.eventType = eventType;
     }
 
-    public Long getUserId() {
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(Long userId) {
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 
@@ -115,11 +115,11 @@ public class UserCreatedEvent implements Serializable {
         this.status = status;
     }
 
-    public Long getCreatedBy() {
+    public String getCreatedBy() {
         return createdBy;
     }
 
-    public void setCreatedBy(Long createdBy) {
+    public void setCreatedBy(String createdBy) {
         this.createdBy = createdBy;
     }
 

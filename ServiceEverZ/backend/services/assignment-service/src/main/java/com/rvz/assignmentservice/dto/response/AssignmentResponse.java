@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 public class AssignmentResponse {
     private Long assignmentId;
     private Long ticketId;
-    private Long supportPersonId;
+    private String supportPersonId;
     private String supportPersonName;
     private String priority;
     private Double estimatedHours;
@@ -21,8 +21,8 @@ public class AssignmentResponse {
     public void setAssignmentId(Long assignmentId) { this.assignmentId = assignmentId; }
     public Long getTicketId() { return ticketId; }
     public void setTicketId(Long ticketId) { this.ticketId = ticketId; }
-    public Long getSupportPersonId() { return supportPersonId; }
-    public void setSupportPersonId(Long supportPersonId) { this.supportPersonId = supportPersonId; }
+    public String getSupportPersonId() { return supportPersonId; }
+    public void setSupportPersonId(String supportPersonId) { this.supportPersonId = supportPersonId; }
     public String getSupportPersonName() { return supportPersonName; }
     public void setSupportPersonName(String supportPersonName) { this.supportPersonName = supportPersonName; }
     public String getPriority() { return priority; }

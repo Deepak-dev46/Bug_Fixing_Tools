@@ -14,7 +14,7 @@ public class SlaEscalationLevelRequest {
     private int escalationLevel;
  
     @NotNull(message = "User ID is required")
-    private Long userId;
+    private String userId;
  
     @NotBlank(message = "User name is required")
     @Size(max = 120)
@@ -32,8 +32,8 @@ public class SlaEscalationLevelRequest {
     public int getEscalationLevel() { return escalationLevel; }
     public void setEscalationLevel(int escalationLevel) { this.escalationLevel = escalationLevel; }
  
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
  
     public String getUserName() { return userName; }
     public void setUserName(String userName) { this.userName = userName; }

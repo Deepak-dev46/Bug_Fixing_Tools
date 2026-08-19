@@ -19,7 +19,7 @@ public class AssetRequest {
 	private AssetCategory category;
 	private String brand, model, serialNumber, location, notes;
 	@NotNull(message = "SP ID is required")
-	private Long addedBySpId;
+	private String addedBySpId;
 	@NotNull(message = "Ownership type is required")
 	private AssetOwnershipType ownershipType;
 
@@ -146,11 +146,11 @@ public class AssetRequest {
 		notes = v;
 	}
 
-	public Long getAddedBySpId() {
+	public String getAddedBySpId() {
 		return addedBySpId;
 	}
 
-	public void setAddedBySpId(Long v) {
+	public void setAddedBySpId(String v) {
 		addedBySpId = v;
 	}
 

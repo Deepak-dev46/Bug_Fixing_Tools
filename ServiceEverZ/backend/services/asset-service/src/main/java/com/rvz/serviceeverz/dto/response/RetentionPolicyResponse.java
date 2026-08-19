@@ -22,7 +22,7 @@ public class RetentionPolicyResponse {
     @JsonProperty("isActive")
     private Boolean isActive;
 
-    private Long createdByManagerId;
+    private String createdByManagerId;
 
     // Frontend renders policy.createdByManagerName — expose the manager id
     // as a display-friendly string until a user-service lookup is wired in.
@@ -67,8 +67,8 @@ public class RetentionPolicyResponse {
     public Boolean getIsActive() { return isActive; }
     public void setIsActive(Boolean isActive) { this.isActive = isActive; }
 
-    public Long getCreatedByManagerId() { return createdByManagerId; }
-    public void setCreatedByManagerId(Long createdByManagerId) { this.createdByManagerId = createdByManagerId; }
+    public String getCreatedByManagerId() { return createdByManagerId; }
+    public void setCreatedByManagerId(String createdByManagerId) { this.createdByManagerId = createdByManagerId; }
 
     public String getCreatedByManagerName() { return createdByManagerName; }
     public void setCreatedByManagerName(String createdByManagerName) { this.createdByManagerName = createdByManagerName; }

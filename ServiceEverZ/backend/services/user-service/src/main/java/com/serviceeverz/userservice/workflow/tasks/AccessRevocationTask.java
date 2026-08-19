@@ -28,7 +28,7 @@ public class AccessRevocationTask {
 
     @SuppressWarnings("unchecked")
     public void execute(ProcessContext kcontext) {
-        Long userId = (Long) kcontext.getVariable("userId");
+        String userId = (String) kcontext.getVariable("userId");
         Map<String, Object> results = (Map<String, Object>) kcontext.getVariable("resultHolder");
 
         String status;

@@ -165,7 +165,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 	 */
 	@Override
 	@Transactional(readOnly = true)
-	public List<TicketResponse> getTicketsByUser(Long userId) {
+	public List<TicketResponse> getTicketsByUser(String userId) {
 		return ticketRepo.findByUserIdOrderByUpdatedAtDesc(userId).stream().map(t -> {
 			TicketResponse r = toResponse(t);
 			List<TicketQueue> queue = queueRepo.findByTicketId(t.getTicketId());
@@ -231,7 +231,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 		Ticket t = new Ticket();
 		t.setTicketNumber("INC-" + System.currentTimeMillis() + "-" + ThreadLocalRandom.current().nextInt(100, 999));
 
-		Long requesterId = req.getEffectiveRequesterId();
+		String requesterId = req.getEffectiveRequesterId();
 		t.setUserId(requesterId);
 		t.setRequesterName(req.getEffectiveRequesterName());
 		t.setCreatedBy(requesterId);
@@ -324,9 +324,9 @@ public class OurTicketServiceImpl implements OurTicketService {
 		// Fetch real L1/L2 manager IDs and names from RMO service
 		String l1Name = "L1 Approver";
 		String l2Name = "L2 Approver";
-		Long l1Id = null;
-		Long l2Id = null;
-		Long roId = null;
+		String l1Id = null;
+		String l2Id = null;
+		String roId = null;
 		if (ticket.getProjectId() != null) {
 			try {
 				// RMO returns ProjectResponse directly (no ApiResponse wrapper)
@@ -426,9 +426,9 @@ public class OurTicketServiceImpl implements OurTicketService {
 				try {
 					Map<String, Object> proj = rmoClient.getProjectById(ticket.getProjectId());
 					if (proj != null) {
-						Long l1Id = toLong(proj.get("l1ManagerId"));
-						Long l2Id = toLong(proj.get("l2ManagerId"));
-						Long roId = toLong(proj.get("resourceOwnerId"));
+						String l1Id = toLong(proj.get("l1ManagerId"));
+						String l2Id = toLong(proj.get("l2ManagerId"));
+						String roId = toLong(proj.get("resourceOwnerId"));
 						log.warn("[APPROVAL] projectId={} -> l1={}, l2={}, ro={}", ticket.getProjectId(), l1Id, l2Id,
 								roId);
 						log.warn("[APPROVAL] l1Name={}, l2Name={}", resolveUserName(l1Id), resolveUserName(l2Id));
@@ -491,7 +491,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 				q.setApproverName(l1Name);
 				if (l1IdStr != null && !l1IdStr.isBlank()) {
 					try {
-						q.setApproverId(Long.parseLong(l1IdStr));
+						q.setApproverId((l1IdStr));
 					} catch (Exception ignored) {
 					}
 				}
@@ -499,7 +499,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 				q.setApproverName(l2Name);
 				if (l2IdStr != null && !l2IdStr.isBlank()) {
 					try {
-						q.setApproverId(Long.parseLong(l2IdStr));
+						q.setApproverId((l2IdStr));
 					} catch (Exception ignored) {
 					}
 				}
@@ -538,24 +538,24 @@ public class OurTicketServiceImpl implements OurTicketService {
 		h.setTicketId(t.getTicketId());
 		h.setStatus(t.getStatus());
 		h.setRemarks(msg);
-		h.setChangedBy(0L);
+		h.setChangedBy("0");
 		h.setChangedByName("System");
 		historyRepo.save(h);
 	}
 
 	// ✅ FIX: Overload that records the actual actor (support person / end user)
-	private void history(Ticket t, String msg, Long actorId, String actorName) {
+	private void history(Ticket t, String msg, String actorId, String actorName) {
 		TicketHistory h = new TicketHistory();
 		h.setTicketId(t.getTicketId());
 		h.setStatus(t.getStatus());
 		h.setRemarks(msg);
-		h.setChangedBy(actorId != null ? actorId : 0L);
+		h.setChangedBy(actorId != null ? actorId : "0");
 		h.setChangedByName(actorName != null && !actorName.isBlank() ? actorName : "System");
 		historyRepo.save(h);
 	}
 
 	@SuppressWarnings("unchecked")
-	private String resolveEmail(Long userId) {
+	private String resolveEmail(String userId) {
 		if (userId == null) {
 			return FALLBACK_EMAIL;
 		}
@@ -578,7 +578,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 	}
 
 	@SuppressWarnings("unchecked")
-	private String resolveUserName(Long userId) {
+	private String resolveUserName(String userId) {
 		if (userId == null) {
 			return null;
 		}
@@ -670,15 +670,15 @@ public class OurTicketServiceImpl implements OurTicketService {
 		return v instanceof String s ? s : null;
 	}
 
-	private Long toLong(Object o) {
+	private String toLong(Object o) {
 		if (o == null) {
 			return null;
 		}
 		if (o instanceof Number n) {
-			return n.longValue();
+			return n+"";
 		}
 		try {
-			return Long.parseLong(o.toString());
+			return o.toString();
 		} catch (Exception e) {
 			return null;
 		}
@@ -773,7 +773,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 	@Override
 
-	public TicketResponse resolveTicket(Long ticketId, String resolutionMessage, Long supportPersonId, String supportPersonName) {
+	public TicketResponse resolveTicket(Long ticketId, String resolutionMessage, String supportPersonId, String supportPersonName) {
 		Ticket ticket = ticketRepo.findById(ticketId)
 	            .orElseThrow(() -> new RuntimeException("Ticket not found: " + ticketId));
 	 
@@ -868,7 +868,7 @@ public class OurTicketServiceImpl implements OurTicketService {
 
 	@Override
 
-	public TicketResponse userAcknowledge(Long ticketId, Long userId) {
+	public TicketResponse userAcknowledge(Long ticketId, String userId) {
 
 		Ticket ticket = ticketRepo.findById(ticketId)
 

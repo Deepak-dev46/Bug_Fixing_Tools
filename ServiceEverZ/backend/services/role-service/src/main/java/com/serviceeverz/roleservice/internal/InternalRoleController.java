@@ -39,7 +39,7 @@ public class InternalRoleController {
     }
  
     @GetMapping("/user/{userId}")
-    public ResponseEntity<List<String>> getRolesForUser(@PathVariable Long userId) {
+    public ResponseEntity<List<String>> getRolesForUser(@PathVariable String userId) {
         return ResponseEntity.ok(mappingService.getRolesForUser(userId));
     }
  
@@ -58,39 +58,39 @@ public class InternalRoleController {
  
     @PostMapping("/assign")
     public ResponseEntity<String> assignRole(@RequestBody MapRoleRequest req) {
-        mappingService.assignRole(req, 0L);
+        mappingService.assignRole(req, "0");
         return ResponseEntity.ok("Role assigned successfully");
     }
  
     @DeleteMapping("/user/{userId}/role/{roleId}")
-    public ResponseEntity<Void> revokeRole(@PathVariable Long userId,
+    public ResponseEntity<Void> revokeRole(@PathVariable String userId,
                                            @PathVariable Long roleId) {
         mappingService.revokeRole(userId, roleId);
         return ResponseEntity.noContent().build();
     }
  
     @GetMapping("/user/{userId}/has-role/{roleName}")
-    public ResponseEntity<Boolean> userHasRole(@PathVariable Long userId,
+    public ResponseEntity<Boolean> userHasRole(@PathVariable String userId,
                                                @PathVariable String roleName) {
         List<String> roles = mappingService.getRolesForUser(userId);
         return ResponseEntity.ok(roles.contains(roleName));
     }
  
     @GetMapping("/{roleId}/user-ids")
-    public List<Long> getUserIdsByRole(@PathVariable Long roleId) {
+    public List<String> getUserIdsByRole(@PathVariable Long roleId) {
         return mappingRepo.findByRole_IdAndActiveTrue(roleId)
             .stream().map(UserRoleMapping::getUserId).collect(Collectors.toList());
     }
  
     @GetMapping("/assigned-user-ids")
-    public List<Long> getAllAssignedUserIds() {
+    public List<String> getAllAssignedUserIds() {
         return mappingRepo.findByActiveTrue()
             .stream().map(UserRoleMapping::getUserId).distinct().collect(Collectors.toList());
     }
  
     // ── NEW: get userIds by role NAME ─────────────────────────────────────────
     @GetMapping("/by-name/{roleName}/user-ids")
-    public ResponseEntity<List<Long>> getUserIdsByRoleName(@PathVariable String roleName) {
+    public ResponseEntity<List<String>> getUserIdsByRoleName(@PathVariable String roleName) {
         return roleRepository.findByNameIgnoreCase(roleName)
             .map(role -> ResponseEntity.ok(
                 mappingRepo.findByRole_IdAndActiveTrue(role.getId())

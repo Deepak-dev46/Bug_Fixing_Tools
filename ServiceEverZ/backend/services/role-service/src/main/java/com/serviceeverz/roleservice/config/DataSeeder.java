@@ -40,7 +40,7 @@ public class DataSeeder implements ApplicationRunner {
     }
  
     private void assignAdminRole() {
-        Long adminUserId = 1L;
+        String adminUserId = "1";
  
         Role adminRole = repo.findByNameIgnoreCase("ADMIN").orElse(null);
         if (adminRole == null) return;
@@ -49,7 +49,7 @@ public class DataSeeder implements ApplicationRunner {
                 .existsByUserIdAndRoleIdAndActiveTrue(adminUserId, adminRole.getId());
  
         if (!alreadyAssigned) {
-            mappingRepository.save(new UserRoleMapping(adminUserId, adminRole, 0L));
+            mappingRepository.save(new UserRoleMapping(adminUserId, adminRole, "0"));
         }
     }
 }

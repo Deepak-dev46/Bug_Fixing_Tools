@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 public class CommentReactionRequest {
 
     @NotNull(message = "UserId is required")
-    private Long userId;
+    private String userId;
 
     /**
      * Must be one of the supported values: LIKE, ACKNOWLEDGED, THANKS
@@ -14,8 +14,8 @@ public class CommentReactionRequest {
     @NotBlank(message = "Emoji is required")
     private String emoji;
 
-    public Long getUserId() { return userId; }
-    public void setUserId(Long userId) { this.userId = userId; }
+    public String getUserId() { return userId; }
+    public void setUserId(String userId) { this.userId = userId; }
 
     public String getEmoji() { return emoji; }
     public void setEmoji(String emoji) { this.emoji = emoji; }

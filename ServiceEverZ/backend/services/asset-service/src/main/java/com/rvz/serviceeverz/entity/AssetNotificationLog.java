@@ -29,7 +29,7 @@ public class AssetNotificationLog {
     @Column(name = "notification_type", length = 60)
     private NotificationType notificationType;
  
-    @Column(name = "recipient_user_id") private Long recipientUserId;
+    @Column(name = "recipient_user_id") private String recipientUserId;
     @Column(name = "recipient_email", length = 120) private String recipientEmail;
     @Column(length = 255) private String subject;
     @Column(columnDefinition = "LONGTEXT") private String body;
@@ -42,7 +42,7 @@ public class AssetNotificationLog {
     public Long getId() { return id; }
     public Long getMappingId() { return mappingId; } public void setMappingId(Long v) { mappingId = v; }
     public NotificationType getNotificationType() { return notificationType; } public void setNotificationType(NotificationType v) { notificationType = v; }
-    public Long getRecipientUserId() { return recipientUserId; } public void setRecipientUserId(Long v) { recipientUserId = v; }
+    public String getRecipientUserId() { return recipientUserId; } public void setRecipientUserId(String v) { recipientUserId = v; }
     public String getRecipientEmail() { return recipientEmail; } public void setRecipientEmail(String v) { recipientEmail = v; }
     public String getSubject() { return subject; } public void setSubject(String v) { subject = v; }
     public String getBody() { return body; } public void setBody(String v) { body = v; }

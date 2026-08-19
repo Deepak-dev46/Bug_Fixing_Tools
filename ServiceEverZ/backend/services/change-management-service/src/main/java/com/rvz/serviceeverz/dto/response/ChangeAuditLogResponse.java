@@ -6,7 +6,7 @@ import com.rvz.serviceeverz.enums.ChangeStatus;
  
 public class ChangeAuditLogResponse {
     private Long id;
-    private Long performedByUserId;
+    private String performedByUserId;
     private String performedByUserName;
     private ChangeStatus fromStatus;
     private ChangeStatus toStatus;
@@ -19,8 +19,8 @@ public class ChangeAuditLogResponse {
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
  
-    public Long getPerformedByUserId() { return performedByUserId; }
-    public void setPerformedByUserId(Long performedByUserId) { this.performedByUserId = performedByUserId; }
+    public String getPerformedByUserId() { return performedByUserId; }
+    public void setPerformedByUserId(String performedByUserId) { this.performedByUserId = performedByUserId; }
  
     public String getPerformedByUserName() { return performedByUserName; }
     public void setPerformedByUserName(String performedByUserName) { this.performedByUserName = performedByUserName; }

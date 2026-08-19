@@ -72,7 +72,7 @@ public class AssetServiceImpl implements AssetService {
 	}
 
 	// ── Name resolver via UMS Feign ──────────────────────────────
-	private UserSummaryResponse fetchUser(Long userId) {
+	private UserSummaryResponse fetchUser(String userId) {
 		if (userId == null)
 			return null;
 		try {
@@ -83,7 +83,7 @@ public class AssetServiceImpl implements AssetService {
 		}
 	}
 
-	private String resolveName(Long userId) {
+	private String resolveName(String userId) {
 		if (userId == null)
 			return null;
 		UserSummaryResponse u = fetchUser(userId);
@@ -289,7 +289,7 @@ public class AssetServiceImpl implements AssetService {
 	}
 
 	@Override
-	public List<AssetResponse> getAssetsByUser(Long userId) {
+	public List<AssetResponse> getAssetsByUser(String userId) {
 		return assetRepo.findAllByAssignedToUserIdAndIsDeletedFalse(userId).stream().map(this::toResponse).toList();
 	}
 
@@ -427,7 +427,7 @@ public class AssetServiceImpl implements AssetService {
 	 * Tickets assigned to the SP that are in IN_PROGRESS state are returned.
 	 */
 	@Override
-	public List<TicketSummaryResponse> getHardwareInProgressTicketsForSp(Long spUserId, String keyword) {
+	public List<TicketSummaryResponse> getHardwareInProgressTicketsForSp(String spUserId, String keyword) {
 		List<TicketSummaryResponse> tickets;
 		try {
 			tickets = ticketClient.getTicketsByAssignee(spUserId);
@@ -636,7 +636,7 @@ public class AssetServiceImpl implements AssetService {
 	// ── Bulk import ───────────────────────────────────────────────
 	@Override
 	@Transactional
-	public BulkImportResult bulkImport(MultipartFile file, Long spId) {
+	public BulkImportResult bulkImport(MultipartFile file, String spId) {
 		BulkImportResult result = new BulkImportResult();
 		List<String> errors = new ArrayList<>();
 		int total = 0, success = 0;

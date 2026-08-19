@@ -59,7 +59,7 @@ public class LocationServiceImpl implements ILocationService {
 
     @Override
     @Transactional
-    public void assignLocationToUser(Long userId, MapUserLocationRequest request) {
+    public void assignLocationToUser(String userId, MapUserLocationRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
 

@@ -153,10 +153,10 @@ public class KeycloakToDbSyncService {
                 });
     }
 
-    private long generateEmployeeId() {
-        long candidate;
+    private String generateEmployeeId() {
+        String candidate;
         do {
-            candidate = EMPLOYEE_ID_RANGE_START + secureRandom.nextInt(100000);
+            candidate = EMPLOYEE_ID_RANGE_START + secureRandom.nextInt(100000)+"";
         } while (userRepository.existsByEmployeeId(candidate)); // collision guard
         return candidate;
     }

@@ -32,7 +32,7 @@ public class SupportResource {
     private Long resourceId;
 
     /** Reference to the underlying user-service userId, if available. */
-    private Long userId;
+    private String userId;
 
     @Column(nullable = false)
     private String resourceName;
@@ -75,11 +75,11 @@ public class SupportResource {
         this.resourceId = resourceId;
     }
 
-    public Long getUserId() {
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(Long userId) {
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 

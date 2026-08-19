@@ -26,12 +26,12 @@ public class ProjectResponse {
     private String costGroup;
     private String division;
     private ProjectStatus status;
-    private Long resourceOwnerId;
+    private String resourceOwnerId;
     private String clientOwner;
     private String reportingDetails;
-    private Long l1ManagerId;
-    private Long l2ManagerId;
-    private Long createdBy;
+    private String l1ManagerId;
+    private String l2ManagerId;
+    private String createdBy;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
  private LocalDate projectStartDate;
@@ -107,12 +107,12 @@ public class ProjectResponse {
     public String getCostGroup() { return costGroup; }
     public String getDivision() { return division; }
     public ProjectStatus getStatus() { return status; }
-    public Long getResourceOwnerid() { return resourceOwnerId; }
+    public String getResourceOwnerid() { return resourceOwnerId; }
     public String getClientOwner() { return clientOwner; }
     public String getReportingDetails() { return reportingDetails; }
-    public Long getL1ManagerId() { return l1ManagerId; }
-    public Long getL2ManagerId() { return l2ManagerId; }
-    public Long getCreatedBy() { return createdBy; }
+    public String getL1ManagerId() { return l1ManagerId; }
+    public String getL2ManagerId() { return l2ManagerId; }
+    public String getCreatedBy() { return createdBy; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

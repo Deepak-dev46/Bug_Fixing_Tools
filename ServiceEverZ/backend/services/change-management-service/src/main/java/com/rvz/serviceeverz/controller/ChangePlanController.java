@@ -44,7 +44,7 @@ public class ChangePlanController {
     }
 
     @PostMapping("/{id}/submit")
-    public ResponseEntity<ApiResponse<ChangePlanResponse>> submit(@PathVariable Long id, @RequestParam Long spId) {
+    public ResponseEntity<ApiResponse<ChangePlanResponse>> submit(@PathVariable Long id, @RequestParam String spId) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Submitted for approval", changePlanService.submitForApproval(id, spId)));
     }
 
@@ -60,12 +60,12 @@ public class ChangePlanController {
     }
 
     @PostMapping("/{id}/implement")
-    public ResponseEntity<ApiResponse<ChangePlanResponse>> markImplemented(@PathVariable Long id, @RequestParam Long actorId) {
+    public ResponseEntity<ApiResponse<ChangePlanResponse>> markImplemented(@PathVariable Long id, @RequestParam String actorId) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Change marked as implemented", changePlanService.markImplemented(id, actorId)));
     }
 
     @PostMapping("/{id}/close")
-    public ResponseEntity<ApiResponse<ChangePlanResponse>> closeChange(@PathVariable Long id, @RequestParam Long actorId,
+    public ResponseEntity<ApiResponse<ChangePlanResponse>> closeChange(@PathVariable Long id, @RequestParam String actorId,
                                                                         @RequestParam(required = false) String comment) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Change closed", changePlanService.closeChange(id, actorId, comment)));
     }
@@ -81,7 +81,7 @@ public class ChangePlanController {
     }
 
     @GetMapping("/sp/{spId}")
-    public ResponseEntity<ApiResponse<List<ChangePlanResponse>>> getBySp(@PathVariable Long spId) {
+    public ResponseEntity<ApiResponse<List<ChangePlanResponse>>> getBySp(@PathVariable String spId) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Success", changePlanService.getChangePlansBySpId(spId)));
     }
 

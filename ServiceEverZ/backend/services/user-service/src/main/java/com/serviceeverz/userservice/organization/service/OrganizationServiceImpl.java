@@ -25,7 +25,7 @@ public class OrganizationServiceImpl implements IOrganizationService {
     }
  
     @Override
-    public DepartmentResponse createDepartment(DepartmentRequest req, Long adminId) {
+    public DepartmentResponse createDepartment(DepartmentRequest req, String adminId) {
         if (departmentRepository.existsByNameIgnoreCase(req.getName())) {
             throw new BusinessException("Department already exists: " + req.getName());
         }
@@ -62,7 +62,7 @@ public class OrganizationServiceImpl implements IOrganizationService {
     }
  
     @Override
-    public DesignationResponse createDesignation(DesignationRequest req, Long adminId) {
+    public DesignationResponse createDesignation(DesignationRequest req, String adminId) {
         DepartmentEntity department = departmentRepository.findById(req.getDepartmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Department not found"));
  

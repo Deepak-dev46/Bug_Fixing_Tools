@@ -102,7 +102,7 @@ public class CsatService {
         survey.setTicketNumber(ticket.getTicketNumber());
         survey.setRequesterName(ticket.getRequesterName());
         survey.setRequesterUserId(ticket.getUserId());
-        survey.setResolvedById(ticket.getAssigneeId());
+        survey.setResolvedById(ticket.getAssigneeId() != null ? Long.parseLong(ticket.getAssigneeId()) : null);
         survey.setResolvedByName(ticket.getAssigneeName());
         survey.setCategoryName(ticket.getCategoryName());
         survey.setSurveySent(true);
@@ -165,7 +165,7 @@ public class CsatService {
             survey = csatRepository.findByTicketId(req.getTicketId()).orElse(new CsatSurvey());
         } else {
             survey = new CsatSurvey();
-        }
+        } 
 
         survey.setResolvedById(req.getResolvedById());
         survey.setResolvedByName(req.getResolvedByName());
@@ -193,14 +193,19 @@ public class CsatService {
 
     // ── ITSM Manager Dashboard ─────────────────────────────────────────────────
 
-    public CsatDashboardSummary getDashboard(Long agentId, String category,
+    public CsatDashboardSummary getDashboard(String agentId, String category,
                                               LocalDateTime from, LocalDateTime to) {
         List<CsatSurvey> records;
 
         if (from != null && to != null) {
             records = csatRepository.findByDateRange(from, to);
         } else if (agentId != null) {
-            records = csatRepository.findByResolvedByIdAndRatingIsNotNull(agentId);
+            try {
+                String agentIdLong = (agentId);
+                records = csatRepository.findByResolvedByIdAndRatingIsNotNull(agentIdLong);
+            } catch (NumberFormatException e) {
+                records = csatRepository.findByRatingIsNotNull();
+            }
         } else if (category != null && !category.isBlank()) {
             records = csatRepository.findByCategoryNameAndRatingIsNotNull(category);
         } else {

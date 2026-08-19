@@ -29,7 +29,7 @@ public class TicketTemplateService {
         t.setRequesterId(req.getRequesterId());
         t.setTemplateName(req.getTemplateName().trim());
         t.setTypeId(req.getTypeId());
-        t.setTypeName(req.getTypeName());
+        t.setTypeName(req.getTypeName()); 
         t.setCategoryId(req.getCategoryId());
         t.setCategoryName(req.getCategoryName());
         t.setSubCategoryId(req.getSubCategoryId());

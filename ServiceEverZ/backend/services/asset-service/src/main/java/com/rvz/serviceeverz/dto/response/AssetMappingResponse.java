@@ -34,11 +34,11 @@ public class AssetMappingResponse {
 	private LocalDateTime accessRequiredTill; // ticket.accessRequiredTill (new field)
 
 	// --- People ---
-	private Long requestedByUserId;
+	private String requestedByUserId;
 	private String requestedByUserName;
-	private Long assignedBySpId;
+	private String assignedBySpId;
 	private String assignedBySpName;
-	private Long approvedByManagerId;
+	private String approvedByManagerId;
 	private String approvedByManagerName;
 
 	// --- Workflow ---
@@ -163,11 +163,11 @@ public class AssetMappingResponse {
 		this.accessRequiredTill = accessRequiredTill;
 	}
 
-	public Long getRequestedByUserId() {
+	public String getRequestedByUserId() {
 		return requestedByUserId;
 	}
 
-	public void setRequestedByUserId(Long requestedByUserId) {
+	public void setRequestedByUserId(String requestedByUserId) {
 		this.requestedByUserId = requestedByUserId;
 	}
 
@@ -179,11 +179,11 @@ public class AssetMappingResponse {
 		this.requestedByUserName = requestedByUserName;
 	}
 
-	public Long getAssignedBySpId() {
+	public String getAssignedBySpId() {
 		return assignedBySpId;
 	}
 
-	public void setAssignedBySpId(Long assignedBySpId) {
+	public void setAssignedBySpId(String assignedBySpId) {
 		this.assignedBySpId = assignedBySpId;
 	}
 
@@ -195,11 +195,11 @@ public class AssetMappingResponse {
 		this.assignedBySpName = assignedBySpName;
 	}
 
-	public Long getApprovedByManagerId() {
+	public String getApprovedByManagerId() {
 		return approvedByManagerId;
 	}
 
-	public void setApprovedByManagerId(Long approvedByManagerId) {
+	public void setApprovedByManagerId(String approvedByManagerId) {
 		this.approvedByManagerId = approvedByManagerId;
 	}
 

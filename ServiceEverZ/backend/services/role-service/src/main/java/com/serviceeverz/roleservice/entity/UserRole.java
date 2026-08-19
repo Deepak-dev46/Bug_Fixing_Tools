@@ -14,14 +14,14 @@ public class UserRole {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     @Column(name = "user_id")
-    private Long userId;
+    private String userId;
     @Column(name = "role_id")
     private Long roleId;
     public UserRole() {}
-    public UserRole(Long userId, Long roleId) { this.userId = userId; this.roleId = roleId; }
+    public UserRole(String userId, Long roleId) { this.userId = userId; this.roleId = roleId; }
     public Long getId() { return id; }
-    public Long getUserId() { return userId; }
-    public void setUserId(Long v) { this.userId = v; }
+    public String getUserId() { return userId; }
+    public void setUserId(String v) { this.userId = v; }
     public Long getRoleId() { return roleId; }
     public void setRoleId(Long v) { this.roleId = v; }
  

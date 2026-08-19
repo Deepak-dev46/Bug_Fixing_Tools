@@ -11,7 +11,7 @@ import com.serviceeverz.userservice.usermanagement.entity.User;
  * caller's transaction -- the user record is the source of truth, and event
  * delivery is best-effort/asynchronous.
  */
-@Component
+@Component 
 public class UserEventPublisher {
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
@@ -27,7 +27,7 @@ public class UserEventPublisher {
 
     public void publishUserCreated(User user) {
         try {
-            UserCreatedEvent event = new UserCreatedEvent(
+            UserCreatedEvent event = new UserCreatedEvent( 
                     user.getId(),
                     user.getEmployeeId(),
                     user.getFirstName(),
@@ -36,7 +36,7 @@ public class UserEventPublisher {
                     user.getDepartment() != null ? user.getDepartment().getId() : null,
                     user.getDepartment() != null ? user.getDepartment().getName() : null,
                     user.getDesignation() != null ? user.getDesignation().getId() : null,
-                    user.getDesignation() != null ? user.getDesignation().getName() : null,
+                    user.getDesignation() != null ? user.getDesignation().getName(): null,
                     user.getStatus() != null ? user.getStatus().name() : null,
                     user.getCreatedBy(),
                     user.getCreatedAt()

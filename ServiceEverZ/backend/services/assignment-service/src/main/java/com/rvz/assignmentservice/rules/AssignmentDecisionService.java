@@ -26,7 +26,7 @@ public class AssignmentDecisionService {
      * Returns true if the given candidate is eligible for auto-assignment.
      * Mirrors the old "!onLeaveIds.contains(personId)" filter exactly.
      */
-    public boolean isEligibleForAutoAssignment(Long supportPersonId, boolean onLeave) {
+    public boolean isEligibleForAutoAssignment(String supportPersonId, boolean onLeave) {
         AssignmentEligibilityFacts facts = new AssignmentEligibilityFacts(supportPersonId, onLeave);
 
         KieSession session = kieContainer.newKieSession();
@@ -75,7 +75,7 @@ public class AssignmentDecisionService {
             session.dispose();
         }
         return facts;
-    }
+    } 
 
     /**
      * Returns true if a new SupportPersonnelCapacity entry should be

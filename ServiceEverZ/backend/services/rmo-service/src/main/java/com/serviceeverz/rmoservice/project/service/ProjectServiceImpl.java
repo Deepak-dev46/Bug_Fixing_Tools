@@ -46,7 +46,7 @@ public class ProjectServiceImpl implements IProjectService {
         }
     }
  
-    private void validateUserRole(Long userId, String label, String expectedRole) {
+    private void validateUserRole(String userId, String label, String expectedRole) {
         try {
             boolean active = userServiceClient.isUserActive(userId);
             if (!active) {
@@ -68,7 +68,7 @@ public class ProjectServiceImpl implements IProjectService {
     }
  
     @Override
-    public ProjectResponse createProject(CreateProjectRequest req, Long createdBy) {
+    public ProjectResponse createProject(CreateProjectRequest req, String createdBy) {
  
         if (projectRepository.existsByProjectName(req.getProjectName())) {
             throw new DuplicateResourceException("Project name already exists: " + req.getProjectName());
@@ -78,15 +78,15 @@ public class ProjectServiceImpl implements IProjectService {
         
         MapRoleRequest l1=new MapRoleRequest();
         l1.setRoleId((long) 6);
-        l1.setUserId((long) req.getL1ManagerId());
+        l1.setUserId(req.getL1ManagerId());
         
         MapRoleRequest l2=new MapRoleRequest();
         l2.setRoleId((long) 7);
-        l2.setUserId((long) req.getL2ManagerId());
+        l2.setUserId( req.getL2ManagerId());
         
         MapRoleRequest ro=new MapRoleRequest();
         ro.setRoleId((long) 8);
-        ro.setUserId((long) req.getResourceOwnerId());
+        ro.setUserId( req.getResourceOwnerId());
  
         // roleServiceClient.assignRole(l1);
         // roleServiceClient.assignRole(l2);
@@ -229,7 +229,7 @@ try { roleServiceClient.assignRole(ro); } catch (Exception e) {
         return "PRJ-" + String.format("%05d", maxId + 1);
     }
 
-	public List<ProjectResponse> getProjectsByUserId(Long userId) {
+	public List<ProjectResponse> getProjectsByUserId(String userId) {
 		List<ProjectResponse> response = new ArrayList<>();
 		List<Long> ids =projectMemberService.getProjectIdByUserId(userId);
 		for (Long long1 : ids) {

@@ -38,7 +38,7 @@ public interface AssetService {
 
 	List<AssetResponse> getAssetsByOwnershipType(AssetOwnershipType type);
 
-	List<AssetResponse> getAssetsByUser(Long userId);
+	List<AssetResponse> getAssetsByUser(String userId);
 
 	List<AssetResponse> searchAssets(String keyword);
 
@@ -52,13 +52,13 @@ public interface AssetService {
 
 	AssetStatsResponse getStats();
 
-	BulkImportResult bulkImport(MultipartFile file, Long spId);
+	BulkImportResult bulkImport(MultipartFile file, String spId);
 
 	List<AssetResponse> searchAssetsBySpecifications(Map<String, String> specs, String keyword, AssetCategory category);
 
 	SpecificationTemplateResponse getSpecificationTemplate(String category);
 
-	List<TicketSummaryResponse> getHardwareInProgressTicketsForSp(Long spUserId, String keyword);
+	List<TicketSummaryResponse> getHardwareInProgressTicketsForSp(String spUserId, String keyword);
 
 	byte[] generateBulkImportTemplate(String category);
 
