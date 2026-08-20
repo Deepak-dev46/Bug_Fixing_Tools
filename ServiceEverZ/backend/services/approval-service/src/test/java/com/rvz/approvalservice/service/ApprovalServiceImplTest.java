@@ -1,5 +1,7 @@
 package com.rvz.approvalservice.service;
 
+import com.rvz.approvalservice.client.MasterDataClient;
+import com.rvz.approvalservice.client.RmoClient;
 import com.rvz.approvalservice.config.ApprovalMapper;
 import com.rvz.approvalservice.dto.request.ApprovalActionRequest;
 import com.rvz.approvalservice.dto.request.InitiateApprovalRequest;
@@ -18,6 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,6 +31,8 @@ import static org.mockito.Mockito.*;
 class ApprovalServiceImplTest {
     @Mock private TicketApprovalRepository approvalRepository;
     @Mock private ApprovalMapper approvalMapper;
+    @Mock private MasterDataClient masterDataClient;
+    @Mock private RmoClient rmoClient;
     @Mock private RestTemplate restTemplate;
     @InjectMocks private ApprovalServiceImpl approvalService;
 
@@ -77,6 +82,49 @@ class ApprovalServiceImplTest {
 
         ApprovalResponse result = approvalService.initiateApproval(request);
         assertNotNull(result);
+    }
+
+    @Test
+    void initiateApproval_usesRmoProjectManagersForL1AndL2() {
+        InitiateApprovalRequest request = new InitiateApprovalRequest();
+        request.setTicketId(101L);
+        request.setProjectId(55L);
+        request.setL1ApproverId("fallback-l1");
+        request.setL1ApproverName("Fallback L1");
+        request.setL1ApproverEmail("fallback-l1@itsm.com");
+        request.setL2ApproverId("fallback-l2");
+        request.setL2ApproverName("Fallback L2");
+        request.setL2ApproverEmail("fallback-l2@itsm.com");
+        request.setRequiresResourceApproval(false);
+        request.setRequesterName("User A");
+        request.setRequesterEmail("user@itsm.com");
+        request.setTicketSubject("Access request");
+
+        when(approvalRepository.findByTicketId(101L)).thenReturn(Optional.empty());
+        when(rmoClient.getProjectById(55L)).thenReturn(Map.of(
+                "id", 55L,
+                "l1ManagerId", 1001L,
+                "l2ManagerId", 1002L,
+                "resourceOwnerId", 1003L
+        ));
+        when(masterDataClient.getUserById(1001L)).thenReturn(Map.of("data", Map.of(
+                "email", "l1@itsm.com",
+                "firstName", "L1",
+                "lastName", "Manager"
+        )));
+        when(masterDataClient.getUserById(1002L)).thenReturn(Map.of("data", Map.of(
+                "email", "l2@itsm.com",
+                "firstName", "L2",
+                "lastName", "Manager"
+        )));
+        when(approvalRepository.save(any(TicketApproval.class))).thenAnswer(i -> i.getArgument(0));
+        when(approvalMapper.toResponse(any(TicketApproval.class))).thenReturn(response);
+
+        ApprovalResponse result = approvalService.initiateApproval(request);
+
+        assertNotNull(result);
+        verify(rmoClient).getProjectById(55L);
+        verify(approvalRepository).save(any(TicketApproval.class));
     }
 
     @Test

@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rvz.approvalservice.client.AssignmentClient;
 import com.rvz.approvalservice.client.MailClient;
 import com.rvz.approvalservice.client.MasterDataClient;
+import com.rvz.approvalservice.client.RmoClient;
 import com.rvz.approvalservice.client.SlaClient;
 import com.rvz.approvalservice.client.TicketClient;
 import com.rvz.approvalservice.config.ApprovalConstants;
@@ -56,10 +57,12 @@ public class ApprovalServiceImpl implements ApprovalService {
 	private final AssignmentClient assignmentClient;
 	private final SlaClient slaClient;
 	private final TicketHistoryRepository historyRepository;
+	private final RmoClient rmoClient;
 
 	public ApprovalServiceImpl(TicketApprovalRepository approvalRepository, ApprovalMapper approvalMapper,
 			MailClient mailClient, MasterDataClient masterDataClient, TicketClient ticketClient,
-			AssignmentClient assignmentClient, SlaClient slaClient, TicketHistoryRepository historyRepository) {
+			AssignmentClient assignmentClient, SlaClient slaClient, TicketHistoryRepository historyRepository,
+			RmoClient rmoClient) {
 		this.approvalRepository = approvalRepository;
 		this.approvalMapper = approvalMapper;
 		this.mailClient = mailClient;
@@ -68,6 +71,7 @@ public class ApprovalServiceImpl implements ApprovalService {
 		this.assignmentClient = assignmentClient;
 		this.slaClient = slaClient;
 		this.historyRepository = historyRepository;
+		this.rmoClient = rmoClient;
 	}
 
 	// ═══════════════════════════════════════════════════════════════════════
@@ -494,6 +498,22 @@ public class ApprovalServiceImpl implements ApprovalService {
 			return new ProjectManagers(null, null, null);
 		}
 		try {
+			Map<String, Object> rmoProject = rmoClient.getProjectById(projectId);
+			if (rmoProject != null) {
+				Long l1ManagerId = toLong(rmoProject.get(KEY_L1_MGR));
+				Long l2ManagerId = toLong(rmoProject.get(KEY_L2_MGR));
+				Long resourceOwnerId = toLong(rmoProject.get(KEY_RO));
+				if (l1ManagerId != null || l2ManagerId != null || resourceOwnerId != null) {
+					log.info("Loaded project {} approvers from RMO: l1={}, l2={}, ro={}", projectId, l1ManagerId, l2ManagerId,
+							resourceOwnerId);
+					return new ProjectManagers(l1ManagerId, l2ManagerId, resourceOwnerId);
+				}
+			}
+		} catch (Exception ex) {
+			log.warn("Could not fetch project {} from RMO service: {}", projectId, ex.getMessage());
+		}
+
+		try {
 			Map<String, Object> body = masterDataClient.getProjectById(projectId);
 			if (body != null && body.get(KEY_DATA) instanceof Map<?, ?> dataRaw) {
 				Map<String, Object> data = (Map<String, Object>) dataRaw;
@@ -501,7 +521,7 @@ public class ApprovalServiceImpl implements ApprovalService {
 						toLong(data.get(KEY_RO)));
 			}
 		} catch (Exception ex) {
-			log.warn("Could not fetch project {} from master-service: {}", projectId, ex.getMessage());
+			log.warn("Could not fetch project {} from master-service fallback: {}", projectId, ex.getMessage());
 		}
 		return new ProjectManagers(null, null, null);
 	}

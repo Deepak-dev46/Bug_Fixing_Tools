@@ -89,6 +89,9 @@ public class DataSeeder implements ApplicationRunner {
             admin.setStatus(UserStatus.ACTIVE);
             admin.setFirstLogin(false);
             admin.setCreatedBy("0");
+            // Use the configured admin employee id as the DB primary key
+            // (IDs are assigned from Keycloak in normal flows).
+            admin.setId(adminEmployeeId);
  
             userRepository.save(admin);
             System.out.println("[DataSeeder] Admin user seeded: " + adminEmail);
